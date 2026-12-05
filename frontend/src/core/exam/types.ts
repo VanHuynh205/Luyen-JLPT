@@ -1,4 +1,5 @@
 import type { Level } from "../content/types";
+import type { ExtensionPackId } from "../extensions/types";
 
 export const EXAM_SECTION_KEYS = [
   "vocab",
@@ -9,6 +10,12 @@ export const EXAM_SECTION_KEYS = [
 export type ExamSectionKey = (typeof EXAM_SECTION_KEYS)[number];
 export type ExamAnswerSource = "official_key" | "solved";
 export type ExamAnswerSummary = "official_key" | "solved" | "mixed";
+
+export interface ExamAudioCue {
+  startSec: number;
+  endSec: number;
+  speaker?: string;
+}
 
 export interface ExamQuestion {
   id: string;
@@ -25,6 +32,8 @@ export interface ExamQuestion {
   scriptRuby?: string;
   scriptTranslation?: string;
   imageHint?: string;
+  audioTrackId?: string;
+  audioCues?: ExamAudioCue[];
 }
 
 export interface ExamQuestionGroup {
@@ -45,6 +54,7 @@ export interface ExamSection {
   durationSeconds: number;
   audioAvailable: boolean;
   audioNote?: string;
+  audioPackId?: ExtensionPackId;
   groups: ExamQuestionGroup[];
 }
 

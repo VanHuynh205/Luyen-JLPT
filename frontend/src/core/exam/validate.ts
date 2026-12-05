@@ -1,5 +1,7 @@
 import { LEVELS, type Level } from "../content/types";
 import { isVersion } from "../content/validate";
+import { EXTENSION_PACK_IDS } from "../extensions/types";
+import { isSafeEntryPath } from "../extensions/validate";
 import type { Result } from "../result";
 import {
   EXAM_SECTION_KEYS,
@@ -83,6 +85,25 @@ function isChoices(value: unknown): value is string[] {
   );
 }
 
+function isAudioCue(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (
+    typeof value.startSec !== "number" ||
+    !Number.isFinite(value.startSec) ||
+    value.startSec < 0
+  ) {
+    return false;
+  }
+  if (
+    typeof value.endSec !== "number" ||
+    !Number.isFinite(value.endSec) ||
+    value.endSec <= value.startSec
+  ) {
+    return false;
+  }
+  return isOptionalString(value.speaker);
+}
+
 function failDoc(
   code: ExamDocumentError["code"],
   detail: string,
@@ -141,6 +162,12 @@ export function validateExamDocument(
     }
     if (!isOptionalString(section.audioNote)) {
       return failDoc("schema", `${sPath}.audioNote`);
+    }
+    if (
+      section.audioPackId !== undefined &&
+      !EXTENSION_PACK_IDS.some((id) => id === section.audioPackId)
+    ) {
+      return failDoc("schema", `${sPath}.audioPackId`);
     }
     if (!Array.isArray(section.groups)) {
       return failDoc("schema", `${sPath}.groups`);
@@ -227,6 +254,19 @@ export function validateExamDocument(
           !isOptionalString(q.imageHint)
         ) {
           return failDoc("schema", `${qPath}.optional`);
+        }
+        if (
+          q.audioTrackId !== undefined &&
+          (typeof q.audioTrackId !== "string" ||
+            !isSafeEntryPath(q.audioTrackId))
+        ) {
+          return failDoc("schema", `${qPath}.audioTrackId`);
+        }
+        if (
+          q.audioCues !== undefined &&
+          (!Array.isArray(q.audioCues) || !q.audioCues.every(isAudioCue))
+        ) {
+          return failDoc("schema", `${qPath}.audioCues`);
         }
       }
     }

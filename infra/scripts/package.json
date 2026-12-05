@@ -7,6 +7,8 @@
     "content:n4": "tsx src/content-n4.ts",
     "packs:build": "tsx src/packs.ts build",
     "packs:verify": "tsx src/packs.ts verify",
+    "audio:build": "tsx src/build-audio-packs.ts",
+    "pitch:build": "tsx src/build-pitch-pack.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check": "biome check --indent-style=space src"
