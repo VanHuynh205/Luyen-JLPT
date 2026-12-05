@@ -1,3 +1,4 @@
+import { KanjiWritingSheetDialog } from "@/components/kanji-library/KanjiWritingSheetDialog";
 import { AnkiTransferDialog } from "@/components/notebook/AnkiTransferDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FsrsRatingBar } from "@/components/vocabulary/FsrsRatingBar";
+import type { KanjiEntry } from "@/core/content/types";
 import type { ImportedNotebookItem } from "@/core/notebook/ankiCodec";
 import {
   NOTEBOOK_ITEM_TYPES,
@@ -55,6 +57,7 @@ import {
   Brain,
   Pencil,
   Plus,
+  Printer,
   Search,
   Trash2,
 } from "lucide-react";
@@ -74,9 +77,50 @@ function newUuid(): string {
   return crypto.randomUUID();
 }
 
+export function resolveNotebookKanjiEntries(
+  items: readonly NotebookItemRecord[],
+  packKanji: readonly KanjiEntry[],
+): KanjiEntry[] {
+  const byChar = new Map(packKanji.map((k) => [k.kanji, k]));
+  const byId = new Map(packKanji.map((k) => [k.id, k]));
+  const seen = new Set<string>();
+  const out: KanjiEntry[] = [];
+
+  for (const item of items) {
+    if (item.itemType !== "kanji") continue;
+    const kanjiChar = [...item.front.trim()][0] ?? "";
+    if (!kanjiChar || seen.has(kanjiChar)) continue;
+    seen.add(kanjiChar);
+
+    const matched =
+      (item.itemRefId ? byId.get(item.itemRefId) : undefined) ??
+      byChar.get(kanjiChar);
+    if (matched) {
+      out.push(matched);
+      continue;
+    }
+
+    const readings = (item.reading ?? "")
+      .split(/[・·、,\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    out.push({
+      id: item.itemRefId || `nb-kanji-${item.id}`,
+      kanji: kanjiChar,
+      hanViet: item.hanViet?.trim() || "",
+      onyomi: readings,
+      kunyomi: [],
+      meaning: item.meaning,
+      lessons: [],
+    });
+  }
+
+  return out;
+}
+
 export default function NotebooksPage() {
   const owner = useNotebookOwner();
-  const { level } = useContent();
+  const { level, pack } = useContent();
   const notebooksQuery = useNotebooks();
   const notebooks = notebooksQuery.data ?? [];
 
@@ -111,6 +155,7 @@ export default function NotebooksPage() {
   // Item create dialog
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
   const [ankiDialogOpen, setAnkiDialogOpen] = useState(false);
+  const [writingSheetOpen, setWritingSheetOpen] = useState(false);
   const [itemType, setItemType] = useState<NotebookItemType>("vocab");
   const [front, setFront] = useState("");
   const [reading, setReading] = useState("");
@@ -134,6 +179,11 @@ export default function NotebooksPage() {
     }
     return map;
   }, [srsCardsQuery.data]);
+
+  const notebookKanjiEntries = useMemo(
+    () => resolveNotebookKanjiEntries(items, pack?.kanji ?? []),
+    [items, pack?.kanji],
+  );
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -542,6 +592,18 @@ export default function NotebooksPage() {
                       <ArrowLeftRight className="mr-2 h-4 w-4" />
                       Xuất / Nhập Anki
                     </Button>
+                    {notebookKanjiEntries.length > 0 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11"
+                        data-ocid="notebooks.print_kanji_sheet_button"
+                        onClick={() => setWritingSheetOpen(true)}
+                      >
+                        <Printer className="mr-2 h-4 w-4" aria-hidden="true" />
+                        In phiếu tập viết Kanji
+                      </Button>
+                    ) : null}
                   </div>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3 sm:flex-row">
@@ -807,13 +869,21 @@ export default function NotebooksPage() {
         </DialogContent>
       </Dialog>
       {activeNotebook ? (
-        <AnkiTransferDialog
-          open={ankiDialogOpen}
-          onOpenChange={setAnkiDialogOpen}
-          notebookTitle={activeNotebook.title}
-          items={items}
-          onImportItems={handleImportAnkiItems}
-        />
+        <>
+          <AnkiTransferDialog
+            open={ankiDialogOpen}
+            onOpenChange={setAnkiDialogOpen}
+            notebookTitle={activeNotebook.title}
+            items={items}
+            onImportItems={handleImportAnkiItems}
+          />
+          <KanjiWritingSheetDialog
+            open={writingSheetOpen}
+            onOpenChange={setWritingSheetOpen}
+            entries={notebookKanjiEntries}
+            lessonLabel={activeNotebook.title}
+          />
+        </>
       ) : null}
     </section>
   );
