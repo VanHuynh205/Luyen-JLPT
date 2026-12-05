@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { validateTauriCspConfig } from "./tauri-csp-contract";
 
@@ -55,5 +56,23 @@ describe("Tauri CSP contract (SEC-E9-03 / SEC-T09)", () => {
       releaseSupabaseOrigin: "https://short.supabase.co",
     });
     expect(badRef.some((e) => /20/i.test(e))).toBe(true);
+  });
+
+  it("verifies live desktop and mobile tauri.conf.json CSP include media-src blob:, worker-src 'self', and drop wss wildcard", () => {
+    for (const file of [
+      "../../../desktop/src-tauri/tauri.conf.json",
+      "../../../mobile/src-tauri/tauri.conf.json",
+    ]) {
+      const conf = JSON.parse(
+        readFileSync(new URL(file, import.meta.url), "utf8"),
+      );
+      const csp: string = conf.app.security.csp;
+      expect(csp).toContain("media-src 'self' blob:");
+      expect(csp).toContain("worker-src 'self'");
+      expect(csp).not.toContain("wss://*.supabase.co");
+      expect(csp).not.toContain("media-src *");
+      expect(csp).not.toContain("'unsafe-eval'");
+      expect(validateTauriCspConfig(csp, {})).toEqual([]);
+    }
   });
 });

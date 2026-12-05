@@ -10,7 +10,7 @@
     "withGlobalTauri": false,
     "security": {
       "capabilities": ["mobile-main", "android-update"],
-      "csp": "default-src 'self'; connect-src 'self' ipc: https://ipc.localhost https://*.supabase.co wss://*.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+      "csp": "default-src 'self'; connect-src 'self' ipc: https://ipc.localhost https://*.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; media-src 'self' blob: https://*.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
     },
     "windows": [
       {
