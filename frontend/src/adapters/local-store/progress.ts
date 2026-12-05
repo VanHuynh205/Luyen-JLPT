@@ -1,3 +1,4 @@
+import { LEVELS } from "../../core/content/types";
 import { mergeExamAttempts } from "../../core/exam/engine";
 import {
   EXAM_SECTION_KEYS,
@@ -21,6 +22,13 @@ import type { Cursor, PulledRow } from "../../core/sync";
 import { type ActiveExamDraft, db } from "./db";
 import { fromExamProgressRow, toExamProgressRow } from "./exams";
 import { isOwnerRetired, ownerRetirementKey } from "./retirement";
+import {
+  fromSrsCardProgressRow,
+  fromSrsReviewProgressRow,
+  srsMigratedKey,
+  toSrsCardProgressRow,
+  toSrsReviewProgressRow,
+} from "./srs";
 
 function newProgressId() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -191,12 +199,17 @@ export const progressStore = {
   },
 
   async hasGuestProgress() {
-    const [progressCount, examCount, draftCount] = await Promise.all([
-      db.progress.where("owner").equals(GUEST_OWNER).count(),
-      db.examAttempts.where("owner").equals(GUEST_OWNER).count(),
-      db.activeExamDrafts.where("owner").equals(GUEST_OWNER).count(),
-    ]);
-    return progressCount + examCount + draftCount > 0;
+    const [progressCount, examCount, draftCount, srsCardCount, srsReviewCount] =
+      await Promise.all([
+        db.progress.where("owner").equals(GUEST_OWNER).count(),
+        db.examAttempts.where("owner").equals(GUEST_OWNER).count(),
+        db.activeExamDrafts.where("owner").equals(GUEST_OWNER).count(),
+        db.srsCards.where("owner").equals(GUEST_OWNER).count(),
+        db.srsReviews.where("owner").equals(GUEST_OWNER).count(),
+      ]);
+    return (
+      progressCount + examCount + draftCount + srsCardCount + srsReviewCount > 0
+    );
   },
 
   isRetired: isOwnerRetired,
@@ -221,6 +234,10 @@ export const progressStore = {
       async () => {
         await db.settings.put({ key: ownerRetirementKey(owner), value: true });
         await db.settings.delete(`level:${owner}`);
+        await db.settings.delete(`dailyGoal:${owner}`);
+        await db.settings.bulkDelete(
+          LEVELS.map((level) => srsMigratedKey(owner, level)),
+        );
         await db.progress.where("owner").equals(owner).delete();
         await db.progressOutbox.where("owner").equals(owner).delete();
         await db.progressCursors.bulkDelete(
@@ -246,6 +263,8 @@ export const progressStore = {
         db.progressOutbox,
         db.examAttempts,
         db.activeExamDrafts,
+        db.srsCards,
+        db.srsReviews,
         db.settings,
       ],
       async () => {
@@ -342,8 +361,53 @@ export const progressStore = {
         }
         await db.activeExamDrafts.where("owner").equals(GUEST_OWNER).delete();
 
+        const guestSrsCards = await db.srsCards
+          .where("owner")
+          .equals(GUEST_OWNER)
+          .toArray();
+        for (const source of guestSrsCards) {
+          const migratedCard = { ...source, owner };
+          const existing = await db.srsCards.get([
+            owner,
+            migratedCard.level,
+            migratedCard.cardType,
+            migratedCard.itemId,
+          ]);
+          if (
+            existing &&
+            timestampKey(existing.updatedAt) >=
+              timestampKey(migratedCard.updatedAt)
+          ) {
+            continue;
+          }
+          const progressRow = toSrsCardProgressRow(migratedCard);
+          validateProgressRow(progressRow);
+          await db.srsCards.put(migratedCard);
+          await queue(progressRow);
+        }
+        await db.srsCards.where("owner").equals(GUEST_OWNER).delete();
+
+        const guestSrsReviews = await db.srsReviews
+          .where("owner")
+          .equals(GUEST_OWNER)
+          .toArray();
+        for (const source of guestSrsReviews) {
+          const existing = await db.srsReviews.get(source.id);
+          if (existing && existing.owner === owner) continue;
+          const migratedReview = { ...source, owner };
+          const progressRow = toSrsReviewProgressRow(migratedReview);
+          validateProgressRow(progressRow);
+          await db.srsReviews.put(migratedReview);
+          await queue(progressRow);
+        }
+        await db.srsReviews.where("owner").equals(GUEST_OWNER).delete();
+
         return (
-          rows.length > 0 || guestAttempts.length > 0 || guestDrafts.length > 0
+          rows.length > 0 ||
+          guestAttempts.length > 0 ||
+          guestDrafts.length > 0 ||
+          guestSrsCards.length > 0 ||
+          guestSrsReviews.length > 0
         );
       },
     );
@@ -383,6 +447,8 @@ export const progressStore = {
         db.progressCursors,
         db.examAttempts,
         db.activeExamDrafts,
+        db.srsCards,
+        db.srsReviews,
         db.settings,
       ],
       async () => {
@@ -442,6 +508,31 @@ export const progressStore = {
                 merged.level,
                 merged.examId,
               ]);
+            }
+            continue;
+          }
+          if (row.kind === "srs_cards") {
+            const incoming = fromSrsCardProgressRow(row);
+            const existing = await db.srsCards.get([
+              incoming.owner,
+              incoming.level,
+              incoming.cardType,
+              incoming.itemId,
+            ]);
+            if (
+              !existing ||
+              timestampKey(incoming.updatedAt) >=
+                timestampKey(existing.updatedAt)
+            ) {
+              await db.srsCards.put(incoming);
+            }
+            continue;
+          }
+          if (row.kind === "srs_reviews") {
+            const incoming = fromSrsReviewProgressRow(row);
+            const existing = await db.srsReviews.get(incoming.id);
+            if (!existing) {
+              await db.srsReviews.put(incoming);
             }
             continue;
           }
