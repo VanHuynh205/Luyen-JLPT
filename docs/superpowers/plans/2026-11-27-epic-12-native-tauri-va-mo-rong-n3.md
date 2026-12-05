@@ -50,7 +50,7 @@
   - `export function sanitizeLookupQuery(raw: string): string` (xóa `\0` và `[\u0000-\u001F\u007F]`, chuẩn hóa khoảng trắng, cắt cứng `<= 120` code points)
   - `export async function listenForAppDeepLinks(handlers: { onAuth: (callback: NonNullable<ReturnType<typeof parseAuthCallback>>) => void; onLookup: (query: string) => void; }): Promise<() => void>`
 
-- [ ] **Step 1: Write the failing test (`SEC-T12` & Review Focus #1)**
+- [x] **Step 1: Write the failing test (`SEC-T12` & Review Focus #1)**
 
 Tạo `frontend/src/adapters/native/deepLinkDispatcher.test.ts`:
 ```ts
@@ -90,12 +90,12 @@ describe("parseAppDeepLink host isolation (SEC-E12-02 / SEC-T12)", () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @luyen/frontend test -- src/adapters/native/deepLinkDispatcher.test.ts`
 Expected: FAIL vì `deepLinkDispatcher.ts` chưa tồn tại.
 
-- [ ] **Step 3: Implement `deepLinkDispatcher.ts`, update `App.tsx`, `mobile/src-tauri/tauri.conf.json`, and `validate-scaffold.mjs`**
+- [x] **Step 3: Implement `deepLinkDispatcher.ts`, update `App.tsx`, `mobile/src-tauri/tauri.conf.json`, and `validate-scaffold.mjs`**
 
 - Cài đặt `parseAppDeepLink`, `sanitizeLookupQuery`, `listenForAppDeepLinks` trong `frontend/src/adapters/native/deepLinkDispatcher.ts`:
   - Phân tích bằng `new URL(raw)` (sau khi kiểm `raw.length <= 4096`), chỉ chấp nhận `parsed.protocol === "luyenjlpt:"`.
@@ -112,17 +112,17 @@ Expected: FAIL vì `deepLinkDispatcher.ts` chưa tồn tại.
   ```
 - Cập nhật `mobile/scripts/validate-scaffold.mjs:17-18` kiểm tra cả hai host `"auth-callback"` và `"lookup"` đều được đăng ký với scheme `"luyenjlpt"`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @luyen/frontend test -- src/adapters/native/deepLinkDispatcher.test.ts src/adapters/auth/nativeAuth.test.ts && node mobile/scripts/validate-scaffold.mjs --config-only`
 Expected: PASS cả Vitest lẫn kiểm tra cấu hình mobile.
 
-- [ ] **Step 5: Security & QA Gate (`SEC-E12-02`)**
+- [x] **Step 5: Security & QA Gate (`SEC-E12-02`)**
 
 Run: `pnpm --filter @luyen/frontend typecheck && pnpm --filter @luyen/frontend check`
 Expected: PASS; xác nhận không làm vỡ đường dẫn `luyenjlpt://auth-callback` đã kiểm thử trong `tests/desktop/smoke.mjs`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add frontend/src/adapters/native/deepLinkDispatcher.ts frontend/src/adapters/native/deepLinkDispatcher.test.ts frontend/src/App.tsx mobile/src-tauri/tauri.conf.json mobile/scripts/validate-scaffold.mjs
@@ -153,7 +153,7 @@ git commit -m "feat(native): split deep-link dispatcher strictly by host for aut
   - `export interface TokenizerPort { tokenize(text: string, signal?: AbortSignal): Promise<Result<MorphemeToken[], { code: "pack-missing" | "input-too-large" | "wasm-unavailable" | "timeout"; detail: string }>>; dispose(): void; }`
   - `export function createWasmTokenizerClient(deps: { loadPackBytes: () => Promise<Uint8Array | null>; expectedSha256?: string; }): TokenizerPort` trong `frontend/src/adapters/worker-bridge/tokenizerClient.ts`.
 
-- [ ] **Step 1: Write the failing tests (`SEC-E12-01` & Review Focus #2)**
+- [x] **Step 1: Write the failing tests (`SEC-E12-01` & Review Focus #2)**
 
 Tạo `frontend/src/adapters/worker-bridge/tokenizerClient.test.ts`:
 ```ts
@@ -194,12 +194,12 @@ describe("createWasmTokenizerClient (AD-16 / SEC-E12-01)", () => {
 
 Tạo `infra/scripts/src/tokenizer-pack.test.ts`: kiểm tra `buildTokenizerPackManifest` chỉ chấp nhận từ điển khai báo giấy phép `"BSD-3-Clause"`, tính đúng SHA-256 và từ chối mọi từ điển `GPL-2.0` hoặc thiếu `NOTICE`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/adapters/worker-bridge/tokenizerClient.test.ts && pnpm --filter @luyen/infra-scripts test -- src/tokenizer-pack.test.ts`
 Expected: FAIL do các file chưa tồn tại.
 
-- [ ] **Step 3: Implement BSD-3 pack script, `tokenizerPort.ts`, lazy Web Worker & `NOTICE`**
+- [x] **Step 3: Implement BSD-3 pack script, `tokenizerPort.ts`, lazy Web Worker & `NOTICE`**
 
 - Cài đặt `infra/scripts/src/tokenizer-pack.ts`: đóng gói bộ từ điển hình thái học **BSD-3** (IPADIC/UniDic phát hành dưới giấy phép `BSD-3-Clause` cho Lindera-WASM) thành gói `tokenizer-wasm` rời, ghi `sha256`, `sizeBytes`, `license: "BSD-3-Clause"` vào `extensions-index.json`.
 - Cài đặt `frontend/src/adapters/worker-bridge/tokenizer.worker.ts`:
@@ -209,19 +209,19 @@ Expected: FAIL do các file chưa tồn tại.
 - Cài đặt `frontend/src/adapters/worker-bridge/tokenizerClient.ts`: bọc `TokenizerPort`, enforce `maxChars <= 50_000`, `workerTimeoutMs = 5_000` (gọi `worker.terminate()` khi quá giờ), bắt mọi lỗi `WebAssembly`/`RangeError` trả `{ ok: false, error: { code: "wasm-unavailable" } }`.
 - Cập nhật `NOTICE` (nguyên văn giấy phép `BSD-3-Clause` của IPADIC/UniDic) và `frontend/src/pages/AboutPage.tsx`: ghi chú **IPADIC/UniDic (BSD-3-Clause)** bằng văn bản thuần (không thêm `<ExternalLink>` ngoài mới để không mở rộng `opener:allow-open-url`).
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @luyen/frontend test -- src/adapters/worker-bridge/tokenizerClient.test.ts && pnpm --filter @luyen/infra-scripts test -- src/tokenizer-pack.test.ts`
 Expected: PASS.
 
-- [ ] **Step 5: Security & QA Gate (`SEC-E12-01`)**
+- [x] **Step 5: Security & QA Gate (`SEC-E12-01`)**
 
 - Kiểm tra tĩnh: `tokenizer.worker.ts` không chứa `fetch(`, `XMLHttpRequest`, `importScripts("http")`, hay `eval(`.
 - Kiểm tra CSP trên `frontend/public/_headers`, `desktop/src-tauri/tauri.conf.json` và `mobile/src-tauri/tauri.conf.json`: xác minh `worker-src 'self'` luôn hiện diện, `'unsafe-eval'` tuyệt đối vắng mặt; nếu kiểm thử khởi tạo Lindera-WASM trên Chromium/WebView2/Android WebView báo chặn `WebAssembly.instantiate`, chỉ thêm `'wasm-unsafe-eval'` vào `script-src` của đúng các tệp CSP trên và chạy lại contract test CSP của Epic 9.
 - Run: `pnpm --filter @luyen/frontend typecheck && pnpm --filter @luyen/frontend check && pnpm --filter @luyen/infra-scripts test -- src/tauri-csp-contract.test.ts`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add infra/scripts/src/tokenizer-pack.ts infra/scripts/src/tokenizer-pack.test.ts frontend/src/core/reader/tokenizerPort.ts frontend/src/adapters/worker-bridge/tokenizer.worker.ts frontend/src/adapters/worker-bridge/tokenizerClient.ts frontend/src/adapters/worker-bridge/tokenizerClient.test.ts frontend/src/pages/AboutPage.tsx NOTICE
@@ -251,7 +251,7 @@ git commit -m "feat(reader): add lazy WASM tokenizer Web Worker with BSD-3 dicti
   - `export function decodeReaderFileBytes(bytes: Uint8Array, filename: string): Result<string, { code: "unsupported-ext" | "file-too-large" | "invalid-utf8" | "text-too-long"; detail: string }>`
   - Route `/tu-doc` (`LocalReaderPage.tsx`).
 
-- [ ] **Step 1: Write the failing tests (`SEC-E12-01` & Review Focus #2)**
+- [x] **Step 1: Write the failing tests (`SEC-E12-01` & Review Focus #2)**
 
 Tạo `frontend/src/core/reader/localReader.test.ts`:
 ```ts
@@ -281,12 +281,12 @@ Tạo `frontend/src/pages/LocalReaderPage.test.tsx`:
 - Kiểm tra khi `tokenizerClient` trả `pack-missing` hoặc `wasm-unavailable` (Review Focus #2), trang vẫn hiển thị nguyên văn đoạn văn người dùng dán, cho phép chọn từ để mở `WordLookupHost` và hiện thông báo gợi ý tải gói `tokenizer-wasm` trong `/tai-khoan`.
 - Kiểm tra dán chuỗi chứa `<script>alert(1)</script>日本語` chỉ xuất ra text node an toàn, không chèn phần tử `<script>` vào DOM.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/reader/localReader.test.ts src/pages/LocalReaderPage.test.tsx`
 Expected: FAIL do chưa có file.
 
-- [ ] **Step 3: Implement `localReader.ts`, `LocalReaderPage.tsx`, and route `/tu-doc`**
+- [x] **Step 3: Implement `localReader.ts`, `LocalReaderPage.tsx`, and route `/tu-doc`**
 
 - Cài đặt `decodeReaderFileBytes` (chỉ chấp nhận đuôi `.txt`/`.md`, `<= 512 KB`, `TextDecoder("utf-8", { fatal: true })`, `<= 50_000` ký tự) và `annotateMorphemes` (gắn `ruby` khi token chứa Kanji và khác cách đọc, gắn nhãn màu JLPT `N5`/`N4`/`N3+` và `pitch` từ `UnifiedSearchIndex`).
 - Cài đặt `LocalReaderPage.tsx` (phong cách giấy Washi, `lang="ja"` cho vùng đọc):
@@ -296,17 +296,17 @@ Expected: FAIL do chưa có file.
   - Fallback an toàn khi chưa tải `tokenizer-wasm` hoặc WASM hết bộ nhớ.
 - Đăng ký route `/tu-doc` trong `frontend/src/App.tsx` và lối vào gọn trong nhóm `Đọc hiểu` / `Luyện đề` (không làm thay đổi cấu trúc 5 tab `MOBILE_TABS` đã chốt ở FR-39).
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/reader/ src/pages/LocalReaderPage.test.tsx`
 Expected: PASS.
 
-- [ ] **Step 5: Security & QA Gate**
+- [x] **Step 5: Security & QA Gate**
 
 Run: `pnpm --filter @luyen/frontend typecheck && pnpm --filter @luyen/frontend check`
 Expected: PASS; 0 `innerHTML`/`dangerouslySetInnerHTML`, 0 lời gọi mạng ngoài.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add frontend/src/core/reader/localReader.ts frontend/src/core/reader/localReader.test.ts frontend/src/pages/LocalReaderPage.tsx frontend/src/pages/LocalReaderPage.test.tsx frontend/src/App.tsx frontend/src/components/Layout.tsx
@@ -337,7 +337,7 @@ git commit -m "feat(reader): add offline local furigana reader page /tu-doc with
   - `export function filterClipboardForLookup(raw: string, optInEnabled: boolean): string | null` trong `frontend/src/core/native/clipboardGuard.ts`.
   - Route `/tra-nhanh` (`QuickLookupPage.tsx`): chế độ cửa sổ mini nổi gọn, bấm `Esc` ẩn cửa sổ (`getCurrentWindow().hide()`), không lưu clipboard vào Dexie/Supabase/log.
 
-- [ ] **Step 1: Write the failing tests (`SEC-E12-03`, `SEC-T09`, `SEC-T12` & Review Focus #3)**
+- [x] **Step 1: Write the failing tests (`SEC-E12-03`, `SEC-T09`, `SEC-T12` & Review Focus #3)**
 
 Tạo `frontend/src/core/native/clipboardGuard.test.ts`:
 ```ts
@@ -370,12 +370,12 @@ Tạo `tests/desktop/capability-contract.test.mjs` (`SEC-T09`):
 - Khẳng định `quick-lookup.json` có `"windows": ["quick-lookup"]`, `"local": true`, và **KHÔNG chứa** bất kỳ quyền nào có tiền tố `updater:`, `opener:`, `deep-link:`, `fs:`, `http:`, `shell:`.
 - Khẳng định CSP không có `'unsafe-eval'`, không có `media-src *` hay `script-src *`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/native/clipboardGuard.test.ts && node --test tests/desktop/capability-contract.test.mjs`
 Expected: FAIL vì các file chưa tồn tại.
 
-- [ ] **Step 3: Implement Desktop Tauri shortcut, least-privilege capability, `clipboardGuard.ts`, and `/tra-nhanh`**
+- [x] **Step 3: Implement Desktop Tauri shortcut, least-privilege capability, `clipboardGuard.ts`, and `/tra-nhanh`**
 
 - Thêm `tauri-plugin-global-shortcut` vào `desktop/src-tauri/Cargo.toml` bằng `cargo add --manifest-path desktop/src-tauri/Cargo.toml tauri-plugin-global-shortcut@2 --pin` (ghim chính xác dấu `=` khớp `tauri = "=2.12.7"`) và khóa `desktop/src-tauri/Cargo.lock`.
 - Tạo `desktop/src-tauri/capabilities/quick-lookup.json`:
@@ -403,17 +403,17 @@ Expected: FAIL vì các file chưa tồn tại.
   - **Đọc clipboard an toàn:** Chỉ gọi `navigator.clipboard.readText()` đúng thời điểm nhận sự kiện `"quick-lookup:open"` khi `quickLookupReadClipboard === true`, bọc `try/catch` bỏ qua im lặng `NotAllowedError` (mất focus hoặc từ chối quyền) mà không ném lỗi/bật toast ồn, lọc qua `filterClipboardForLookup`, và không bao giờ lưu clipboard vào Dexie, Supabase hay log.
 - Thêm tùy chọn bật/tắt `Đọc clipboard khi mở Tra nhanh (Ctrl+Shift+J)` (mặc định `false`) trong `frontend/src/pages/AccountPage.tsx`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/native/clipboardGuard.test.ts && node --test tests/desktop/capability-contract.test.mjs`
 Expected: PASS 100%.
 
-- [ ] **Step 5: Security & QA Gate (`SEC-E12-03`, `SEC-T09`, `SEC-T12`)**
+- [x] **Step 5: Security & QA Gate (`SEC-E12-03`, `SEC-T09`, `SEC-T12`)**
 
 Run: `cargo check --manifest-path desktop/src-tauri/Cargo.toml --locked && pnpm --filter @luyen/frontend typecheck`
 Expected: Biên dịch Rust thành công không cảnh báo mới; `capability-contract.test.mjs` xác nhận `quick-lookup` hoàn toàn cô lập khỏi `updater`/`opener`/`deep-link`/`fs`/`http`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add desktop/src-tauri/Cargo.toml desktop/src-tauri/Cargo.lock desktop/src-tauri/tauri.conf.json desktop/src-tauri/capabilities/quick-lookup.json desktop/src-tauri/src/main.rs frontend/src/core/native/clipboardGuard.ts frontend/src/core/native/clipboardGuard.test.ts frontend/src/pages/QuickLookupPage.tsx frontend/src/App.tsx frontend/src/pages/AccountPage.tsx tests/desktop/capability-contract.test.mjs
@@ -436,7 +436,7 @@ git commit -m "feat(desktop): add Ctrl+Shift+J quick lookup window with least-pr
   - `mobile/android-bridge/ProcessTextBridgeActivity.kt`: Activity trong gói `vn.luyenjlpt.app` đăng ký `ACTION_PROCESS_TEXT` và `ACTION_SEND` (chỉ `mimeType="text/plain"`, `android:label="Tra bằng Ôn JLPT"`), lọc sạch chuỗi theo `SEC-E12-02` và chuyển tiếp `Intent(Intent.ACTION_VIEW, Uri.parse("luyenjlpt://lookup?q=" + Uri.encode(sanitized)))` tới `MainActivity` rồi `finish()`.
   - `export function sanitizeAndroidIntentText(mimeType: string | null, extraText: string | null): string | null` và `export function patchAndroidProject(genAndroidDir: string): void` trong `mobile/scripts/patch-android-intents.mjs` (idempotent, chạy ngay sau `pnpm tauri:mobile android init` trong CI và máy dev).
 
-- [ ] **Step 1: Write the failing test (`SEC-E12-02`, `SEC-T12` & Review Focus #4)**
+- [x] **Step 1: Write the failing test (`SEC-E12-02`, `SEC-T12` & Review Focus #4)**
 
 Tạo `tests/mobile/android-intent-bridge.test.mjs`:
 - Kiểm tra `sanitizeAndroidIntentText`:
@@ -449,12 +449,12 @@ Tạo `tests/mobile/android-intent-bridge.test.mjs`:
   3. Bảo toàn nguyên vẹn các khai báo bảo mật từ Epic 7 trong `AndroidManifest.xml`: `android:usesCleartextTraffic="false"`, `android:networkSecurityConfig="@xml/network_security_config"`, và `<provider android:name="androidx.core.content.FileProvider" android:exported="false" ...>` (`updates/`).
   4. Chép `ProcessTextBridgeActivity.kt` vào `app/src/main/java/vn/luyenjlpt/app/` và xác nhận mã Kotlin không đọc `EXTRA_STREAM`, có lọc ký tự điều khiển, cắt `120` code points và gọi `Uri.encode()`.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node --test tests/mobile/android-intent-bridge.test.mjs`
 Expected: FAIL vì `patch-android-intents.mjs` chưa tồn tại.
 
-- [ ] **Step 3: Implement Kotlin bridge, idempotent patch script, and wire into `native.yml`**
+- [x] **Step 3: Implement Kotlin bridge, idempotent patch script, and wire into `native.yml`**
 
 - Viết `mobile/android-bridge/ProcessTextBridgeActivity.kt`:
   - Kiểm `intent?.type == "text/plain"` (bỏ qua nếu khác hoặc nếu có `Intent.EXTRA_STREAM` mà không có text hợp lệ).
@@ -464,18 +464,18 @@ Expected: FAIL vì `patch-android-intents.mjs` chưa tồn tại.
 - Viết `mobile/scripts/patch-android-intents.mjs` sao chép `ProcessTextBridgeActivity.kt` và vá `mobile/src-tauri/gen/android/app/src/main/AndroidManifest.xml` một cách idempotent, chỉ chèn `<activity android:name=".ProcessTextBridgeActivity">` trước thẻ đóng `</application>` và **giữ nguyên tuyệt đối** các thuộc tính/thẻ bảo mật đã được Epic 7 vá (`android:usesCleartextTraffic="false"`, `android:networkSecurityConfig`, và `FileProvider` `exported="false"` cho `updates/`).
 - Gọi `node mobile/scripts/patch-android-intents.mjs` trong `.github/workflows/native.yml` ngay sau bước `pnpm tauri:mobile android init --ci --skip-targets-install`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `node --test tests/mobile/android-intent-bridge.test.mjs && node --test tests/mobile/android-release.test.mjs`
 Expected: PASS 100%.
 
-- [ ] **Step 5: Security & QA Gate (`SEC-E12-02`)**
+- [x] **Step 5: Security & QA Gate (`SEC-E12-02`)**
 
 - Xác minh `ProcessTextBridgeActivity.kt` luôn ràng buộc `.setPackage(packageName)` khi phát `ACTION_VIEW` (không cho app ngoài chặn bắt Intent nội bộ) và không ghi log `Log.d` chứa văn bản người dùng.
 - Run: `node mobile/scripts/validate-scaffold.mjs --config-only`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add mobile/android-bridge/ProcessTextBridgeActivity.kt mobile/scripts/patch-android-intents.mjs tests/mobile/android-intent-bridge.test.mjs .github/workflows/native.yml
@@ -507,7 +507,7 @@ git commit -m "feat(android): add sanitized ACTION_PROCESS_TEXT and ACTION_SEND 
     - Nếu tồn tại `infra/content/n3/VERSION` (dữ liệu N3 thật đã được chủ dự án nạp sau khi Phase 2 hoàn tất): `buildPacks` và `verifyPacks` tự động đóng gói & kiểm chuẩn cả `n4` và `n3` (không cần `EXPERIMENTAL_LEVELS=1`), đồng thời giữ audio/KanjiVG N3 ở `extensions-index.json` (`kanjivg-n3`, `audio-n3-vocab`, `audio-n3-exams`) để APK cơ bản giữ `<= 30 MB`.
     - Nếu chưa tồn tại `infra/content/n3/VERSION`: giữ nguyên hành vi hiện tại (`n3-sample` chỉ bật khi `EXPERIMENTAL_LEVELS=1`).
 
-- [ ] **Step 1: Write the failing tests (Review Focus #5)**
+- [x] **Step 1: Write the failing tests (Review Focus #5)**
 
 Tạo `infra/scripts/src/verify-n3.test.ts`:
 ```ts
@@ -567,28 +567,28 @@ describe("importN3Dataset & verifyN3AgainstDataset", () => {
 
 Mở rộng `infra/scripts/src/packs.test.ts` kiểm tra: khi không có `infra/content/n3/VERSION`, `buildPacks(root, false)` chỉ xuất N4; khi có `infra/content/n3/VERSION` hợp lệ, `buildPacks(root, false)` và `verifyPacks(root)` tự động xuất & kiểm chứng cả `n4` lẫn `n3` mà không phá vỡ kiểm tra dataset N4.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/infra-scripts test -- src/verify-n3.test.ts src/packs.test.ts`
 Expected: FAIL do `import-n3.ts` và `verify-n3.ts` chưa tồn tại.
 
-- [ ] **Step 3: Implement `import-n3.ts`, `verify-n3.ts`, and update `packs.ts`**
+- [x] **Step 3: Implement `import-n3.ts`, `verify-n3.ts`, and update `packs.ts`**
 
 - Cài đặt `infra/scripts/src/import-n3.ts` chuyển đổi đủ 9 bảng JSONL từ `infra/dataset_n3/jsonl/` sang `infra/content/n3/` với tiền tố `n3-` (`n3-vocab-*`, `n3-kanji-*`, `n3-compound-*`, `n3-grammar-*`, `n3-comparison-*`, `n3-conjugation-*`, `n3-keigo-*`, `n3-verbpair-*`, `n3-reading-*`), tái sử dụng `importDatasetTables` cho 4 bảng ngữ pháp mở rộng và `writeTable`.
 - Cài đặt `infra/scripts/src/verify-n3.ts`: đối chiếu đầy đủ số lượng, ID duy nhất, không dùng ID trùng N4, kiểm tra `kanjiIds` hợp lệ và phát hiện mất ID giữa các phiên bản N3.
 - Cập nhật `infra/scripts/src/packs.ts`: thêm `n3Release(root)` đọc `infra/content/n3/VERSION` (nếu tồn tại); chỉ dùng `n3-sample` khi `infra/content/n3/VERSION` chưa tồn tại và `EXPERIMENTAL_LEVELS === "1"`. Thêm script `"content:n3": "tsx src/import-n3.ts"` vào `infra/scripts/package.json`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @luyen/infra-scripts test -- src/verify-n3.test.ts src/packs.test.ts && pnpm packs:verify`
 Expected: PASS 100%, gói N4 giữ nguyên vẹn không thay đổi byte nào.
 
-- [ ] **Step 5: Security & QA Gate (`SEC-E12-04`)**
+- [x] **Step 5: Security & QA Gate (`SEC-E12-04`)**
 
 Run: `pnpm --filter @luyen/infra-scripts typecheck && pnpm --filter @luyen/infra-scripts check`
 Expected: PASS; mọi hàng N3 đi qua `validatePack()` và SHA-256 trước khi xuất bản.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add infra/scripts/src/import-n3.ts infra/scripts/src/verify-n3.ts infra/scripts/src/verify-n3.test.ts infra/scripts/src/packs.ts infra/scripts/src/packs.test.ts infra/scripts/package.json infra/content/n3-sample/README.md
@@ -614,23 +614,23 @@ git commit -m "feat(packs): add N3 real dataset ingestion and verification pipel
     2. Chuyển đổi cấp độ `N4 ↔ N3` (dưới `EXPERIMENTAL_LEVELS=1` hoặc N3 thật) giữ nguyên dữ liệu tiến độ tách biệt theo cấp độ.
   - Bộ Desktop smoke `tests/desktop/quick-lookup-smoke.mjs`: mở `#/tra-nhanh?q=食べる`, xác nhận hiển thị nghĩa + 13 thể ngoại tuyến, và xác nhận gọi IPC ngoài phạm vi `quick-lookup-capability` bị từ chối.
 
-- [ ] **Step 1: Write the failing E2E & supply-chain audit checks**
+- [x] **Step 1: Write the failing E2E & supply-chain audit checks**
 
 Tạo `tests/web/local-reader-n3.spec.ts` với network interceptor ghi nhận mọi request ngoài `localhost`/`127.0.0.1` (khẳng định `externalRequests.length === 0`, khóa `AD-18`).
 Tạo `tests/desktop/quick-lookup-smoke.mjs` kiểm tra cửa sổ tra nhanh và tường ACL `quick-lookup-capability`.
 
-- [ ] **Step 2: Run E2E before final workflow wiring to verify baseline**
+- [x] **Step 2: Run E2E before final workflow wiring to verify baseline**
 
 Run: `pnpm e2e:web -- tests/web/local-reader-n3.spec.ts`
 Expected: PASS trên nhánh đã hoàn thành Task 1..6 (hoặc FAIL nếu thiếu route `/tu-doc` / bộ lọc mạng).
 
-- [ ] **Step 3: Harden `.github/workflows/ci.yml` and `.github/workflows/native.yml` (`SEC-E12-04`)**
+- [x] **Step 3: Harden `.github/workflows/ci.yml` and `.github/workflows/native.yml` (`SEC-E12-04`)**
 
 - Trong `.github/workflows/native.yml:62`: đổi `runs-on: windows-latest` sang `runs-on: windows-2025`.
 - Trong `.github/workflows/native.yml:360`: thay `brew install xcodegen` chưa ghim bằng tải release `yonaskolb/XcodeGen` bản cố định `2.42.0` (`xcodegen.zip`) kèm kiểm chứng `shasum -a 256` trước khi giải nén.
 - Trong `.github/workflows/ci.yml`: thêm job/step `pnpm audit --prod --audit-level=high` và `cargo audit` cho cả `desktop/src-tauri/Cargo.lock` và `mobile/src-tauri/Cargo.lock`, đồng thời chạy `node --test tests/desktop/capability-contract.test.mjs tests/mobile/android-intent-bridge.test.mjs`.
 
-- [ ] **Step 4: Run full verification suite across Web, Packs, Config Contracts & Audits**
+- [x] **Step 4: Run full verification suite across Web, Packs, Config Contracts & Audits**
 
 Run:
 ```bash
@@ -642,12 +642,12 @@ pnpm audit --prod --audit-level=high
 ```
 Expected: Tất cả lệnh thoát với mã `0`; `externalRequests.length === 0` trong `local-reader-n3.spec.ts`; kích thước APK cơ bản giữ `<= 30 MB`.
 
-- [ ] **Step 5: Security & QA Gate (Epic 12 & v2 Closure)**
+- [x] **Step 5: Security & QA Gate (Epic 12 & v2 Closure)**
 
 - Xác nhận toàn bộ 4 kiểm soát bảo mật `SEC-E12-01..04` và 2 ca kiểm thử lạm dụng `SEC-T09`, `SEC-T12` đều đã được bao phủ tự động.
 - Xác nhận không có bất kỳ dependency hay endpoint AI/LLM nào trong `package.json`, `Cargo.toml` và mã nguồn (`AD-18`).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add .github/workflows/ci.yml .github/workflows/native.yml tests/web/local-reader-n3.spec.ts tests/desktop/quick-lookup-smoke.mjs
