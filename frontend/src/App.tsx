@@ -25,6 +25,7 @@ import GrammarVerbPairsPage from "@/pages/GrammarVerbPairsPage";
 import HomePage from "@/pages/HomePage";
 import KanjiLibraryPage from "@/pages/KanjiLibraryPage";
 import KanjiQuizPage from "@/pages/KanjiQuizPage";
+import NotebooksPage from "@/pages/NotebooksPage";
 import ProgressPage from "@/pages/ProgressPage";
 import ReadingDetailPage from "@/pages/ReadingDetailPage";
 import ReadingListPage from "@/pages/ReadingListPage";
@@ -190,6 +191,11 @@ const routes = [
     getParentRoute: () => rootRoute,
     path: "/luyen-de/$examId",
     component: ExamRunnerPage,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/so-tay",
+    component: NotebooksPage,
   }),
   createRoute({
     getParentRoute: () => rootRoute,

@@ -10,6 +10,10 @@ import type {
   ExtensionPackId,
   InstalledExtensionMeta,
 } from "../../core/extensions/types";
+import type {
+  NotebookItemRecord,
+  NotebookRecord,
+} from "../../core/notebook/types";
 import type { ProgressKind, ProgressRow } from "../../core/progress";
 import type {
   SrsCardRecord,
@@ -65,20 +69,6 @@ export interface UserMnemonicRow {
   deleted: boolean;
   updatedAt: string;
 }
-// Reserved AD-14 v4 store row shapes (fully modeled in Epic 11)
-type NotebookPlaceholder = {
-  id: string;
-  owner: string;
-  updatedAt: string;
-  [key: string]: unknown;
-};
-type NotebookItemPlaceholder = {
-  id: string;
-  owner: string;
-  notebookId: string;
-  itemType: string;
-  [key: string]: unknown;
-};
 
 type LegacyExamAttemptRow = Omit<
   ExamAttemptRecord,
@@ -124,8 +114,17 @@ export const db = new Dexie("luyen-jlpt") as Dexie & {
   srsReviews: Table<SrsReviewRecord, string>;
   extensionPacks: Table<ExtensionPackRow, [string, string]>;
   userMnemonics: Table<UserMnemonicRow, [string, Level, string]>;
-  notebooks: Table<NotebookPlaceholder, string>;
-  notebookItems: Table<NotebookItemPlaceholder, string>;
+  notebooks: Table<
+    NotebookRecord,
+    string,
+    NotebookRecord | Pick<NotebookRecord, "id" | "owner" | "updatedAt">
+  >;
+  notebookItems: Table<
+    NotebookItemRecord,
+    string,
+    | NotebookItemRecord
+    | Pick<NotebookItemRecord, "id" | "owner" | "notebookId" | "itemType">
+  >;
 };
 
 db.version(1).stores({ packs: "[level+version]", settings: "key" });

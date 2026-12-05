@@ -6,6 +6,7 @@ import type {
   ExamAttemptStatus,
   ExamSectionAttemptSummary,
 } from "../../core/exam/types";
+import type { NotebookItemType } from "../../core/notebook/types";
 import {
   PROGRESS_KINDS,
   type ProgressKind,
@@ -17,97 +18,174 @@ import type { KanjiQuizMode } from "../../core/progress/types";
 import type { SrsCardType, SrsRating, SrsState } from "../../core/srs/types";
 import type { ProgressRemote } from "../../core/sync";
 
-type WireBase = { user_id: string; level: Level; client_updated_at: string };
-type WireRow = WireBase &
-  (
-    | { item_id: string; known: boolean }
-    | { item_id: string; learned: boolean }
-    | {
-        id: string;
-        mode: KanjiQuizMode;
-        score: number;
-        total: number;
-        wrong_item_ids: string[];
-      }
-    | { id: string; item_id: string; score: number; total: number }
-    | {
-        id: string;
-        exam_id: string;
-        status: ExamAttemptStatus;
-        attempt_number: number;
-        total_score: number;
-        total_questions: number;
-        sections: ExamSectionAttemptSummary[];
-        answers: Record<string, number>;
-        started_at: string;
-        completed_at: string | null;
-      }
-    | {
-        card_type: SrsCardType;
-        item_id: string;
-        state: SrsState;
-        stability: number;
-        difficulty: number;
-        reps: number;
-        lapses: number;
-        due_at: string;
-        last_review_at: string | null;
-      }
-    | {
-        id: string;
-        card_type: SrsCardType;
-        item_id: string;
-        rating: SrsRating;
-        state_before: SrsState;
-        state_after: SrsState;
-        stability_after: number;
-        difficulty_after: number;
-        duration_ms: number;
-      }
-    | {
-        kanji_id: string;
-        mnemonic: string;
-        deleted: boolean;
-      }
-  );
+type WireLevelBase = {
+  user_id: string;
+  level: Level;
+  client_updated_at: string;
+};
+type WireOwnerBase = {
+  user_id: string;
+  client_updated_at: string;
+};
+type WireRow =
+  | (WireLevelBase &
+      (
+        | { item_id: string; known: boolean }
+        | { item_id: string; learned: boolean }
+        | {
+            id: string;
+            mode: KanjiQuizMode;
+            score: number;
+            total: number;
+            wrong_item_ids: string[];
+          }
+        | { id: string; item_id: string; score: number; total: number }
+        | {
+            id: string;
+            exam_id: string;
+            status: ExamAttemptStatus;
+            attempt_number: number;
+            total_score: number;
+            total_questions: number;
+            sections: ExamSectionAttemptSummary[];
+            answers: Record<string, number>;
+            started_at: string;
+            completed_at: string | null;
+          }
+        | {
+            card_type: SrsCardType;
+            item_id: string;
+            state: SrsState;
+            stability: number;
+            difficulty: number;
+            reps: number;
+            lapses: number;
+            due_at: string;
+            last_review_at: string | null;
+          }
+        | {
+            id: string;
+            card_type: SrsCardType;
+            item_id: string;
+            rating: SrsRating;
+            state_before: SrsState;
+            state_after: SrsState;
+            stability_after: number;
+            difficulty_after: number;
+            duration_ms: number;
+          }
+        | {
+            kanji_id: string;
+            mnemonic: string;
+            deleted: boolean;
+          }
+      ))
+  | (WireOwnerBase & {
+      id: string;
+      title: string;
+      description: string;
+      deleted_at: string | null;
+    })
+  | (WireOwnerBase & {
+      id: string;
+      notebook_id: string;
+      item_type: NotebookItemType;
+      item_ref_id: string | null;
+      front: string;
+      reading: string;
+      han_viet: string;
+      meaning: string;
+      note: string;
+      payload: Record<string, unknown>;
+      deleted_at: string | null;
+    });
 type RemoteRow = WireRow & { server_updated_at: string };
 
 const MAX_PUSH_BATCH = 100;
 
-const columns = {
-  card_status: "item_id,known",
-  grammar_learned: "item_id,learned",
-  kanji_quiz_attempts: "id,mode,score,total,wrong_item_ids",
-  reading_attempts: "id,item_id,score,total",
-  exam_attempts:
-    "id,exam_id,status,attempt_number,total_score,total_questions,sections,answers,started_at,completed_at",
-  srs_cards:
-    "card_type,item_id,state,stability,difficulty,reps,lapses,due_at,last_review_at",
-  srs_reviews:
-    "id,card_type,item_id,rating,state_before,state_after,stability_after,difficulty_after,duration_ms",
-  user_mnemonics: "kanji_id,mnemonic,deleted",
-} satisfies Record<ProgressKind, string>;
+interface KindSyncMeta {
+  hasLevel: boolean;
+  columns: string;
+  onConflict: string;
+  ignoreDuplicates: boolean;
+  cursorIdColumn: string;
+}
 
-const onConflictByKind: Record<ProgressKind, string> = {
-  card_status: "user_id,level,item_id",
-  grammar_learned: "user_id,level,item_id",
-  kanji_quiz_attempts: "id",
-  reading_attempts: "id",
-  exam_attempts: "id",
-  srs_cards: "user_id,level,card_type,item_id",
-  srs_reviews: "id",
-  user_mnemonics: "user_id,level,kanji_id",
-};
-
-const ignoreDuplicatesByKind: Record<ProgressKind, boolean> = {
-  card_status: false,
-  grammar_learned: false,
-  kanji_quiz_attempts: true,
-  reading_attempts: true,
-  exam_attempts: false,
-  srs_cards: false,
-  srs_reviews: true,
-  user_mnemonics: false,
+const kindMeta: Record<ProgressKind, KindSyncMeta> = {
+  card_status: {
+    hasLevel: true,
+    columns: "item_id,known",
+    onConflict: "user_id,level,item_id",
+    ignoreDuplicates: false,
+    cursorIdColumn: "item_id",
+  },
+  grammar_learned: {
+    hasLevel: true,
+    columns: "item_id,learned",
+    onConflict: "user_id,level,item_id",
+    ignoreDuplicates: false,
+    cursorIdColumn: "item_id",
+  },
+  kanji_quiz_attempts: {
+    hasLevel: true,
+    columns: "id,mode,score,total,wrong_item_ids",
+    onConflict: "id",
+    ignoreDuplicates: true,
+    cursorIdColumn: "id",
+  },
+  reading_attempts: {
+    hasLevel: true,
+    columns: "id,item_id,score,total",
+    onConflict: "id",
+    ignoreDuplicates: true,
+    cursorIdColumn: "id",
+  },
+  exam_attempts: {
+    hasLevel: true,
+    columns:
+      "id,exam_id,status,attempt_number,total_score,total_questions,sections,answers,started_at,completed_at",
+    onConflict: "id",
+    ignoreDuplicates: false,
+    cursorIdColumn: "id",
+  },
+  srs_cards: {
+    hasLevel: true,
+    columns:
+      "card_type,item_id,state,stability,difficulty,reps,lapses,due_at,last_review_at",
+    onConflict: "user_id,level,card_type,item_id",
+    ignoreDuplicates: false,
+    cursorIdColumn: "item_id",
+  },
+  srs_reviews: {
+    hasLevel: true,
+    columns:
+      "id,card_type,item_id,rating,state_before,state_after,stability_after,difficulty_after,duration_ms",
+    onConflict: "id",
+    ignoreDuplicates: true,
+    cursorIdColumn: "id",
+  },
+  user_mnemonics: {
+    hasLevel: true,
+    columns: "kanji_id,mnemonic,deleted",
+    onConflict: "user_id,level,kanji_id",
+    ignoreDuplicates: false,
+    cursorIdColumn: "kanji_id",
+  },
+  notebooks: {
+    hasLevel: false,
+    columns: "id,title,description,deleted_at",
+    onConflict: "id",
+    ignoreDuplicates: false,
+    cursorIdColumn: "id",
+  },
+  notebook_items: {
+    hasLevel: false,
+    columns:
+      "id,notebook_id,item_type,item_ref_id,front,reading,han_viet,meaning,note,payload,deleted_at",
+    onConflict: "id",
+    ignoreDuplicates: false,
+    cursorIdColumn: "id",
+  },
 };
 
 function isStatus(kind: ProgressKind) {
@@ -115,16 +193,40 @@ function isStatus(kind: ProgressKind) {
     kind === "card_status" ||
     kind === "grammar_learned" ||
     kind === "srs_cards" ||
-    kind === "user_mnemonics"
+    kind === "user_mnemonics" ||
+    kind === "notebooks" ||
+    kind === "notebook_items"
   );
 }
 
-function cursorIdColumn(kind: ProgressKind): string {
-  if (kind === "user_mnemonics") return "kanji_id";
-  return isStatus(kind) ? "item_id" : "id";
-}
-
 function toWire(row: ProgressRow): WireRow {
+  if (row.kind === "notebooks") {
+    return {
+      user_id: row.owner,
+      client_updated_at: row.updatedAt,
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      deleted_at: row.deletedAt ?? null,
+    };
+  }
+  if (row.kind === "notebook_items") {
+    return {
+      user_id: row.owner,
+      client_updated_at: row.updatedAt,
+      id: row.id,
+      notebook_id: row.notebookId,
+      item_type: row.itemType,
+      item_ref_id: row.itemRefId ?? null,
+      front: row.front,
+      reading: row.reading ?? "",
+      han_viet: row.hanViet ?? "",
+      meaning: row.meaning,
+      note: row.note,
+      payload: row.payload,
+      deleted_at: row.deletedAt ?? null,
+    };
+  }
   const base = {
     user_id: row.owner,
     level: row.level,
@@ -203,6 +305,38 @@ function toWire(row: ProgressRow): WireRow {
 }
 
 function fromWire(kind: ProgressKind, wire: RemoteRow): ProgressRow {
+  if (kind === "notebooks" && "title" in wire) {
+    return {
+      owner: wire.user_id,
+      kind,
+      id: wire.id,
+      title: wire.title,
+      description: wire.description,
+      deletedAt: wire.deleted_at,
+      updatedAt: wire.client_updated_at,
+    };
+  }
+  if (kind === "notebook_items" && "notebook_id" in wire) {
+    return {
+      owner: wire.user_id,
+      kind,
+      id: wire.id,
+      notebookId: wire.notebook_id,
+      itemType: wire.item_type,
+      ...(wire.item_ref_id !== null ? { itemRefId: wire.item_ref_id } : {}),
+      front: wire.front,
+      reading: wire.reading,
+      hanViet: wire.han_viet,
+      meaning: wire.meaning,
+      note: wire.note,
+      payload: wire.payload,
+      deletedAt: wire.deleted_at,
+      updatedAt: wire.client_updated_at,
+    };
+  }
+  if (!("level" in wire)) {
+    throw new Error("Unexpected progress row");
+  }
   const base = {
     owner: wire.user_id,
     level: wire.level,
@@ -363,7 +497,7 @@ async function fetchExamAttemptById(
   const { data, error } = await client
     .from("exam_attempts")
     .select(
-      `user_id,level,client_updated_at,server_updated_at,${columns.exam_attempts}`,
+      `user_id,level,client_updated_at,server_updated_at,${kindMeta.exam_attempts.columns}`,
     )
     .eq("user_id", owner)
     .eq("id", id)
@@ -384,7 +518,7 @@ async function fetchInProgressExamAttempt(
   const { data, error } = await client
     .from("exam_attempts")
     .select(
-      `user_id,level,client_updated_at,server_updated_at,${columns.exam_attempts}`,
+      `user_id,level,client_updated_at,server_updated_at,${kindMeta.exam_attempts.columns}`,
     )
     .eq("user_id", owner)
     .eq("level", level)
@@ -469,12 +603,17 @@ export function createSupabaseProgressRemote(
         throw new Error("Progress push scope mismatch");
       }
       for (const kind of PROGRESS_KINDS) {
+        const meta = kindMeta[kind];
         const status = isStatus(kind);
         const isExamAttempt = kind === "exam_attempts";
         const batch = new Map<string, ProgressRow>();
         for (const { row } of entries) {
           if (row.kind !== kind) continue;
-          const key = status ? `${row.level}:${row.id}` : row.id;
+          const key = status
+            ? meta.hasLevel && "level" in row
+              ? `${row.level}:${row.id}`
+              : row.id
+            : row.id;
           const previous = batch.get(key);
           if (!previous) {
             batch.set(key, row);
@@ -505,8 +644,8 @@ export function createSupabaseProgressRemote(
           const { error } = await client
             .from(kind)
             .upsert(chunk.map(toWire), {
-              onConflict: onConflictByKind[kind],
-              ignoreDuplicates: ignoreDuplicatesByKind[kind],
+              onConflict: meta.onConflict,
+              ignoreDuplicates: meta.ignoreDuplicates,
             })
             .abortSignal(signal);
           if (error) {
@@ -549,12 +688,14 @@ export function createSupabaseProgressRemote(
     },
 
     async pull(owner, kind, after, limit, signal) {
-      const idColumn = cursorIdColumn(kind);
+      const meta = kindMeta[kind];
+      const idColumn = meta.cursorIdColumn;
+      const selectColumns = meta.hasLevel
+        ? `user_id,level,client_updated_at,server_updated_at,${meta.columns}`
+        : `user_id,client_updated_at,server_updated_at,${meta.columns}`;
       const query = client
         .from(kind)
-        .select(
-          `user_id,level,client_updated_at,server_updated_at,${columns[kind]}`,
-        )
+        .select(selectColumns)
         .eq("user_id", owner)
         .order("server_updated_at", { ascending: true })
         .order(idColumn, { ascending: true })

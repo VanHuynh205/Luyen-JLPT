@@ -1011,3 +1011,123 @@ it("pushes user_mnemonics with merge-duplicates on user_id,level,kanji_id and pu
   );
   expect(pullUrl.searchParams.get("or")).toContain("kanji_id.gt.");
 });
+
+it("pushes notebooks before notebook_items without level column and pulls with id cursor", async () => {
+  const notebookId = "61000000-0000-4000-8000-000000000001";
+  const itemId = "62000000-0000-4000-8000-000000000001";
+  const notebookRow: Extract<ProgressRow, { kind: "notebooks" }> = {
+    owner,
+    kind: "notebooks",
+    id: notebookId,
+    title: "Bài 38",
+    description: "Từ hay quên",
+    deletedAt: null,
+    updatedAt: time,
+  };
+  const itemRow: Extract<ProgressRow, { kind: "notebook_items" }> = {
+    owner,
+    kind: "notebook_items",
+    id: itemId,
+    notebookId,
+    itemType: "vocab",
+    itemRefId: "vocab-01",
+    front: "届ける",
+    reading: "とどける",
+    hanViet: "GIỚI",
+    meaning: "giao đến",
+    note: "",
+    payload: { lesson: 38 },
+    deletedAt: null,
+    updatedAt: time,
+  };
+
+  const { remote, requests } = setupHandler(async (request, url) => {
+    if (request.method === "POST") {
+      return Response.json(null);
+    }
+    if (url.pathname.endsWith("/notebooks")) {
+      return Response.json([
+        {
+          id: notebookId,
+          user_id: owner,
+          title: "Bài 38",
+          description: "Từ hay quên",
+          deleted_at: null,
+          client_updated_at: time,
+          server_updated_at: time,
+        },
+      ]);
+    }
+    if (url.pathname.endsWith("/notebook_items")) {
+      return Response.json([
+        {
+          id: itemId,
+          user_id: owner,
+          notebook_id: notebookId,
+          item_type: "vocab",
+          item_ref_id: "vocab-01",
+          front: "届ける",
+          reading: "とどける",
+          han_viet: "GIỚI",
+          meaning: "giao đến",
+          note: "",
+          payload: { lesson: 38 },
+          deleted_at: null,
+          client_updated_at: time,
+          server_updated_at: time,
+        },
+      ]);
+    }
+    throw new Error(`Unexpected ${request.method} ${url.toString()}`);
+  });
+
+  const signal = new AbortController().signal;
+  // Pass item BEFORE notebook in outbox to verify PROGRESS_KINDS ordering pushes parent first.
+  await remote.push(
+    owner,
+    [
+      { owner, opId: "op-item", row: itemRow },
+      { owner, opId: "op-nb", row: notebookRow },
+    ],
+    signal,
+  );
+
+  const postPaths = requests
+    .filter((r) => r.method === "POST")
+    .map((r) => new URL(r.url).pathname);
+  expect(postPaths[0].endsWith("/notebooks")).toBe(true);
+  expect(postPaths[1].endsWith("/notebook_items")).toBe(true);
+
+  const nbPush = requests[0];
+  expect(new URL(nbPush.url).searchParams.get("on_conflict")).toBe("id");
+  expect(nbPush.headers.get("prefer")).toContain("resolution=merge-duplicates");
+  expect(await nbPush.json()).toEqual([
+    {
+      user_id: owner,
+      id: notebookId,
+      title: "Bài 38",
+      description: "Từ hay quên",
+      deleted_at: null,
+      client_updated_at: time,
+    },
+  ]);
+
+  const pulledNb = await remote.pull(owner, "notebooks", null, 10, signal);
+  expect(pulledNb[0].row).toEqual(notebookRow);
+  const nbPullUrl = new URL(requests[requests.length - 1].url);
+  expect(nbPullUrl.searchParams.get("select")).not.toContain("level");
+  expect(nbPullUrl.searchParams.get("order")).toBe(
+    "server_updated_at.asc,id.asc",
+  );
+
+  const pulledItems = await remote.pull(
+    owner,
+    "notebook_items",
+    null,
+    10,
+    signal,
+  );
+  expect(pulledItems[0].row).toEqual(itemRow);
+  const itemPullUrl = new URL(requests[requests.length - 1].url);
+  expect(itemPullUrl.searchParams.get("select")).not.toContain("level");
+});

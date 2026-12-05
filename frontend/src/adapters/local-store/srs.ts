@@ -118,6 +118,51 @@ export function fromSrsReviewProgressRow(
 }
 
 export const srsStore = {
+  async ensureCard(
+    scope: ProgressScope,
+    input: {
+      cardType: SrsCardType;
+      itemId: string;
+      nowIso?: string;
+    },
+  ): Promise<SrsCardRecord> {
+    const rawNow = input.nowIso ?? new Date().toISOString();
+    return db.transaction(
+      "rw",
+      [db.srsCards, db.progressOutbox, db.settings],
+      async () => {
+        if (await isOwnerRetired(scope.owner)) {
+          throw new Error("Owner is retired");
+        }
+        const existing = await db.srsCards.get([
+          scope.owner,
+          scope.level,
+          input.cardType,
+          input.itemId,
+        ]);
+        if (existing) return existing;
+
+        const card = createEmptyCard(
+          scope.owner,
+          scope.level,
+          input.cardType,
+          input.itemId,
+          rawNow,
+        );
+        validateSrsCard(card);
+        await db.srsCards.put(card);
+        if (scope.owner !== GUEST_OWNER) {
+          await db.progressOutbox.add({
+            opId: newUuidV4(),
+            owner: scope.owner,
+            row: toSrsCardProgressRow(card),
+          });
+        }
+        return card;
+      },
+    );
+  },
+
   async reviewCard(
     scope: ProgressScope,
     input: {

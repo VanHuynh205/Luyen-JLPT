@@ -5,6 +5,11 @@ import {
   type ExamSectionAttemptStatus,
   type ExamSectionAttemptSummary,
 } from "../exam/types";
+import type { NotebookItemType } from "../notebook/types";
+import {
+  validateNotebookItemRecord,
+  validateNotebookRecord,
+} from "../notebook/validate";
 import type { SrsCardRecord, SrsReviewRecord } from "../srs/types";
 import { validateSrsCard, validateSrsReview } from "../srs/validate";
 import {
@@ -54,29 +59,50 @@ export type ExamAttemptProgressInput = {
   answers: Record<string, number>;
 };
 
-type Base = ProgressScope & { id: string; updatedAt: string };
-export type ProgressRow = Base &
-  (
-    | { kind: "card_status"; known: boolean }
-    | { kind: "grammar_learned"; learned: boolean }
-    | ({ kind: "kanji_quiz_attempts" } & Omit<KanjiQuizInput, "id">)
-    | ({ kind: "reading_attempts" } & Omit<ReadingAttemptInput, "id">)
-    | ({ kind: "exam_attempts" } & Omit<ExamAttemptProgressInput, "id">)
-    | ({ kind: "srs_cards" } & Omit<
-        SrsCardRecord,
-        "owner" | "level" | "updatedAt"
-      >)
-    | ({ kind: "srs_reviews" } & Omit<
-        SrsReviewRecord,
-        "id" | "owner" | "level" | "reviewedAt"
-      >)
-    | {
-        kind: "user_mnemonics";
-        kanjiId: string;
-        mnemonic: string;
-        deleted: boolean;
-      }
-  );
+type LevelScopedBase = ProgressScope & { id: string; updatedAt: string };
+type OwnerScopedBase = { owner: string; id: string; updatedAt: string };
+export type ProgressRow =
+  | (LevelScopedBase &
+      (
+        | { kind: "card_status"; known: boolean }
+        | { kind: "grammar_learned"; learned: boolean }
+        | ({ kind: "kanji_quiz_attempts" } & Omit<KanjiQuizInput, "id">)
+        | ({ kind: "reading_attempts" } & Omit<ReadingAttemptInput, "id">)
+        | ({ kind: "exam_attempts" } & Omit<ExamAttemptProgressInput, "id">)
+        | ({ kind: "srs_cards" } & Omit<
+            SrsCardRecord,
+            "owner" | "level" | "updatedAt"
+          >)
+        | ({ kind: "srs_reviews" } & Omit<
+            SrsReviewRecord,
+            "id" | "owner" | "level" | "reviewedAt"
+          >)
+        | {
+            kind: "user_mnemonics";
+            kanjiId: string;
+            mnemonic: string;
+            deleted: boolean;
+          }
+      ))
+  | (OwnerScopedBase & {
+      kind: "notebooks";
+      title: string;
+      description: string;
+      deletedAt?: string | null;
+    })
+  | (OwnerScopedBase & {
+      kind: "notebook_items";
+      notebookId: string;
+      itemType: NotebookItemType;
+      itemRefId?: string;
+      front: string;
+      reading?: string;
+      hanViet?: string;
+      meaning: string;
+      note: string;
+      payload: Record<string, unknown>;
+      deletedAt?: string | null;
+    });
 
 export type ProgressKind = ProgressRow["kind"];
 export const PROGRESS_KINDS: readonly ProgressKind[] = [
@@ -88,6 +114,8 @@ export const PROGRESS_KINDS: readonly ProgressKind[] = [
   "srs_cards",
   "srs_reviews",
   "user_mnemonics",
+  "notebooks",
+  "notebook_items",
 ];
 
 export function isState(row: ProgressRow) {
@@ -95,7 +123,9 @@ export function isState(row: ProgressRow) {
     row.kind === "card_status" ||
     row.kind === "grammar_learned" ||
     row.kind === "srs_cards" ||
-    row.kind === "user_mnemonics"
+    row.kind === "user_mnemonics" ||
+    row.kind === "notebooks" ||
+    row.kind === "notebook_items"
   );
 }
 
@@ -123,13 +153,39 @@ export function validateProgressRow(row: ProgressRow) {
     !value.includes("\0");
   const uuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-  if (
-    typeof row.owner !== "string" ||
-    !row.owner ||
-    !LEVELS.includes(row.level)
-  )
+  if (typeof row.owner !== "string" || !row.owner)
     throw new Error("Invalid progress scope");
   timestampKey(row.updatedAt);
+  if (row.kind === "notebooks") {
+    validateNotebookRecord({
+      id: row.id,
+      owner: row.owner,
+      title: row.title,
+      description: row.description,
+      deletedAt: row.deletedAt ?? null,
+      updatedAt: row.updatedAt,
+    });
+    return;
+  }
+  if (row.kind === "notebook_items") {
+    validateNotebookItemRecord({
+      id: row.id,
+      owner: row.owner,
+      notebookId: row.notebookId,
+      itemType: row.itemType,
+      ...(row.itemRefId !== undefined ? { itemRefId: row.itemRefId } : {}),
+      front: row.front,
+      reading: row.reading ?? "",
+      hanViet: row.hanViet ?? "",
+      meaning: row.meaning,
+      note: row.note,
+      payload: row.payload,
+      deletedAt: row.deletedAt ?? null,
+      updatedAt: row.updatedAt,
+    });
+    return;
+  }
+  if (!LEVELS.includes(row.level)) throw new Error("Invalid progress scope");
   if (row.kind === "card_status" || row.kind === "grammar_learned") {
     if (
       !itemId(row.id) ||
@@ -368,6 +424,8 @@ export function summarizeProgress(rows: ProgressRow[]): ProgressSummary {
       case "srs_cards":
       case "srs_reviews":
       case "user_mnemonics":
+      case "notebooks":
+      case "notebook_items":
         break;
     }
   }

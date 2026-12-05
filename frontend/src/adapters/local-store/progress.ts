@@ -1,4 +1,4 @@
-import { LEVELS } from "../../core/content/types";
+import { LEVELS, type Level } from "../../core/content/types";
 import { mergeExamAttempts } from "../../core/exam/engine";
 import {
   EXAM_SECTION_KEYS,
@@ -21,6 +21,12 @@ import {
 import type { Cursor, PulledRow } from "../../core/sync";
 import { type ActiveExamDraft, type UserMnemonicRow, db } from "./db";
 import { fromExamProgressRow, toExamProgressRow } from "./exams";
+import {
+  fromNotebookItemProgressRow,
+  fromNotebookProgressRow,
+  toNotebookItemProgressRow,
+  toNotebookProgressRow,
+} from "./notebooks";
 import { isOwnerRetired, ownerRetirementKey } from "./retirement";
 import {
   fromSrsCardProgressRow,
@@ -47,13 +53,15 @@ function newProgressId() {
     .join("-");
 }
 
+type LevelScopedProgressRow = Extract<ProgressRow, { level: Level }>;
+
 function rowKey(
-  row: ProgressRow,
+  row: LevelScopedProgressRow,
 ): [string, ProgressScope["level"], ProgressKind, string] {
   return [row.owner, row.level, row.kind, row.id];
 }
 
-function getPrevious(row: ProgressRow) {
+function getPrevious(row: LevelScopedProgressRow) {
   return isState(row)
     ? db.progress.get(rowKey(row))
     : db.progress
@@ -72,7 +80,7 @@ async function queue(row: ProgressRow) {
   }
 }
 
-async function write(row: ProgressRow) {
+async function write(row: LevelScopedProgressRow) {
   validateProgressRow(row);
   return db.transaction(
     "rw",
@@ -84,7 +92,7 @@ async function write(row: ProgressRow) {
       const previous = await getPrevious(row);
       if (previous) {
         if (!isState(row)) {
-          if (previous.level !== row.level)
+          if ("level" in previous && previous.level !== row.level)
             throw new Error("Progress attempt belongs to a different level");
           return previous;
         }
@@ -330,6 +338,8 @@ export const progressStore = {
       srsCardCount,
       srsReviewCount,
       mnemonicCount,
+      notebookCount,
+      notebookItemCount,
     ] = await Promise.all([
       db.progress.where("owner").equals(GUEST_OWNER).count(),
       db.examAttempts.where("owner").equals(GUEST_OWNER).count(),
@@ -337,6 +347,8 @@ export const progressStore = {
       db.srsCards.where("owner").equals(GUEST_OWNER).count(),
       db.srsReviews.where("owner").equals(GUEST_OWNER).count(),
       db.userMnemonics.where("owner").equals(GUEST_OWNER).count(),
+      db.notebooks.where("owner").equals(GUEST_OWNER).count(),
+      db.notebookItems.where("owner").equals(GUEST_OWNER).count(),
     ]);
     return (
       progressCount +
@@ -344,7 +356,9 @@ export const progressStore = {
         draftCount +
         srsCardCount +
         srsReviewCount +
-        mnemonicCount >
+        mnemonicCount +
+        notebookCount +
+        notebookItemCount >
       0
     );
   },
@@ -403,6 +417,8 @@ export const progressStore = {
         db.srsCards,
         db.srsReviews,
         db.userMnemonics,
+        db.notebooks,
+        db.notebookItems,
         db.settings,
       ],
       async () => {
@@ -411,7 +427,8 @@ export const progressStore = {
         const guest = db.progress.where("owner").equals(GUEST_OWNER);
         const rows = await guest.toArray();
         for (const source of rows) {
-          const row = { ...source, owner };
+          if (!("level" in source)) continue;
+          const row: LevelScopedProgressRow = { ...source, owner };
           const previous = await getPrevious(row);
           if (
             previous &&
@@ -564,13 +581,57 @@ export const progressStore = {
         }
         await db.userMnemonics.where("owner").equals(GUEST_OWNER).delete();
 
+        const guestNotebooks = await db.notebooks
+          .where("owner")
+          .equals(GUEST_OWNER)
+          .toArray();
+        for (const source of guestNotebooks) {
+          const migrated = { ...source, owner };
+          const existing = await db.notebooks.get(migrated.id);
+          if (
+            existing &&
+            existing.owner === owner &&
+            timestampKey(existing.updatedAt) >= timestampKey(migrated.updatedAt)
+          ) {
+            continue;
+          }
+          const progressRow = toNotebookProgressRow(migrated);
+          validateProgressRow(progressRow);
+          await db.notebooks.put(migrated);
+          await queue(progressRow);
+        }
+        await db.notebooks.where("owner").equals(GUEST_OWNER).delete();
+
+        const guestNotebookItems = await db.notebookItems
+          .where("owner")
+          .equals(GUEST_OWNER)
+          .toArray();
+        for (const source of guestNotebookItems) {
+          const migrated = { ...source, owner };
+          const existing = await db.notebookItems.get(migrated.id);
+          if (
+            existing &&
+            existing.owner === owner &&
+            timestampKey(existing.updatedAt) >= timestampKey(migrated.updatedAt)
+          ) {
+            continue;
+          }
+          const progressRow = toNotebookItemProgressRow(migrated);
+          validateProgressRow(progressRow);
+          await db.notebookItems.put(migrated);
+          await queue(progressRow);
+        }
+        await db.notebookItems.where("owner").equals(GUEST_OWNER).delete();
+
         return (
           rows.length > 0 ||
           guestAttempts.length > 0 ||
           guestDrafts.length > 0 ||
           guestSrsCards.length > 0 ||
           guestSrsReviews.length > 0 ||
-          guestMnemonics.length > 0
+          guestMnemonics.length > 0 ||
+          guestNotebooks.length > 0 ||
+          guestNotebookItems.length > 0
         );
       },
     );
@@ -613,6 +674,8 @@ export const progressStore = {
         db.srsCards,
         db.srsReviews,
         db.userMnemonics,
+        db.notebooks,
+        db.notebookItems,
         db.settings,
       ],
       async () => {
@@ -716,8 +779,34 @@ export const progressStore = {
             }
             continue;
           }
+          if (row.kind === "notebooks") {
+            const incoming = fromNotebookProgressRow(row);
+            const existing = await db.notebooks.get(incoming.id);
+            if (
+              !existing ||
+              (existing.owner === owner &&
+                timestampKey(incoming.updatedAt) >=
+                  timestampKey(existing.updatedAt))
+            ) {
+              await db.notebooks.put(incoming);
+            }
+            continue;
+          }
+          if (row.kind === "notebook_items") {
+            const incoming = fromNotebookItemProgressRow(row);
+            const existing = await db.notebookItems.get(incoming.id);
+            if (
+              !existing ||
+              (existing.owner === owner &&
+                timestampKey(incoming.updatedAt) >=
+                  timestampKey(existing.updatedAt))
+            ) {
+              await db.notebookItems.put(incoming);
+            }
+            continue;
+          }
           const previous = await getPrevious(row);
-          if (previous && previous.level !== row.level)
+          if (previous && "level" in previous && previous.level !== row.level)
             await db.progress.delete(rowKey(previous));
           if (
             !previous ||
