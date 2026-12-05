@@ -65,6 +65,10 @@ export default function AboutPage() {
             từ dự án JMdict/EDICT của Electronic Dictionary Research and
             Development Group (EDRDG) theo giấy phép CC BY-SA 4.0.
           </p>
+          <p>
+            Gói tách từ hình thái học tiếng Nhật ngoại tuyến (tùy chọn tải rời)
+            sử dụng từ điển IPADIC/UniDic phát hành theo giấy phép BSD-3-Clause.
+          </p>
           <div className="flex flex-wrap gap-x-6 gap-y-1">
             <ExternalLink href="https://www.edrdg.org/wiki/KANJIDIC_Project.html">
               Nguồn KANJIDIC2
