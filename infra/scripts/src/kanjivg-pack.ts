@@ -1,3 +1,13 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { gzipSync } from "node:zlib";
+import type {
+  ExtensionPackEntry,
+  ExtensionsIndex,
+} from "../../../frontend/src/core/extensions/types";
+import { safeJsonParse } from "../../../frontend/src/core/extensions/validate";
 import type {
   KanjiStroke,
   KanjiVgEntry,
@@ -6,6 +16,7 @@ import type {
   StrokeIndexEntry,
 } from "../../../frontend/src/core/kanji/kanjivgTypes";
 import { validateKanjiVgEntry } from "../../../frontend/src/core/kanji/svgSanitizer";
+import { EXTENSIONS_INDEX_FILE, writeExtensionsIndex } from "./extensions";
 
 const FORBIDDEN_XML_REGEX =
   /<!ENTITY|<script\b|<foreignObject\b|<use\b|<image\b|\bon[a-z]+\s*=/i;
@@ -471,4 +482,83 @@ export function buildKanjiVgPack(
     entries,
     strokeIndex,
   };
+}
+
+export function writeKanjiVgPack(options: {
+  root: string;
+  kanjivgDir: string;
+  packId?: "kanjivg-n4" | "kanjivg-joyo";
+  version?: string;
+}): { outPath: string; entryCount: number; sha256: string } {
+  const packId = options.packId ?? "kanjivg-n4";
+  const version = options.version ?? "1.0.0";
+  const kanjiPath = join(options.root, "infra/content/n4/kanji.json");
+  const kanjiRows = JSON.parse(readFileSync(kanjiPath, "utf8")) as Array<{
+    kanji: string;
+  }>;
+
+  const compiled: KanjiVgEntry[] = [];
+  for (const row of kanjiRows) {
+    const cp = row.kanji.codePointAt(0);
+    if (cp === undefined) continue;
+    const svgPath = join(
+      options.kanjivgDir,
+      `${cp.toString(16).padStart(5, "0")}.svg`,
+    );
+    if (!existsSync(svgPath)) continue;
+    compiled.push(compileKanjiVgXml(readFileSync(svgPath, "utf8"), row.kanji));
+  }
+
+  const pack = buildKanjiVgPack(compiled, version);
+  const outDir = join(options.root, "infra/extensions-dist");
+  mkdirSync(outDir, { recursive: true });
+  const rawJson = Buffer.from(`${JSON.stringify(pack)}\n`, "utf8");
+  const compressed = gzipSync(rawJson);
+  const outPath = join(outDir, `${packId}.json.gz`);
+  writeFileSync(outPath, compressed);
+  writeFileSync(
+    join(outDir, "NOTICE-KANJIVG.txt"),
+    NOTICE_KANJIVG_TEXT,
+    "utf8",
+  );
+
+  const sha256 = createHash("sha256").update(compressed).digest("hex");
+  const indexPath = join(outDir, EXTENSIONS_INDEX_FILE);
+  const existingPacks: ExtensionPackEntry[] = existsSync(indexPath)
+    ? ((safeJsonParse(readFileSync(indexPath, "utf8")) as ExtensionsIndex)
+        .packs ?? [])
+    : [];
+  const nextEntry: ExtensionPackEntry = {
+    id: packId,
+    version,
+    level: packId === "kanjivg-n4" ? "n4" : "all",
+    access: "public",
+    url: `https://raw.githubusercontent.com/luyen-jlpt/extensions/main/${packId}.json.gz`,
+    sha256,
+    sizeBytes: compressed.byteLength,
+    uncompressedSizeBytes: rawJson.byteLength,
+    format: "json-gzip",
+    license: "CC-BY-SA-3.0",
+    descriptionVi:
+      packId === "kanjivg-n4"
+        ? "Dữ liệu thứ tự nét & bộ thủ KanjiVG cho 118 chữ Kanji N4"
+        : "Dữ liệu thứ tự nét & bộ thủ KanjiVG Joyo",
+  };
+  writeExtensionsIndex(outDir, {
+    version: "1.0.0",
+    updatedAt: new Date().toISOString(),
+    packs: [...existingPacks.filter((p) => p.id !== packId), nextEntry],
+  });
+
+  return { outPath, entryCount: compiled.length, sha256 };
+}
+
+if (
+  process.argv[1] &&
+  pathToFileURL(process.argv[1]).href === import.meta.url
+) {
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const kanjivgDir = process.argv[2] ?? join(root, "infra/sources/kanjivg");
+  const result = writeKanjiVgPack({ root, kanjivgDir });
+  console.log(JSON.stringify(result, null, 2));
 }
