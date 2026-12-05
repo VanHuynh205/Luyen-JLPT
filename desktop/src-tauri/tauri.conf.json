@@ -19,10 +19,21 @@
         "minHeight": 640,
         "resizable": true,
         "fullscreen": false
+      },
+      {
+        "label": "quick-lookup",
+        "title": "Tra nhanh JLPT",
+        "url": "index.html#/tra-nhanh",
+        "width": 480,
+        "height": 560,
+        "resizable": true,
+        "visible": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true
       }
     ],
     "security": {
-      "capabilities": ["main-capability"],
+      "capabilities": ["main-capability", "quick-lookup-capability"],
       "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://*.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; media-src 'self' blob: https://*.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
       "devCsp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://*.supabase.co ws://localhost:5173; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob: https://*.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
     }

@@ -483,6 +483,7 @@ export default function AccountPage() {
 
       <StudyGoalSettingsCard owner={session?.user.id ?? GUEST_OWNER} />
       <StudyReminderSettingsCard />
+      <QuickLookupSettingsCard />
       <MotionSettingsCard />
       <ExtensionPackManagerCard />
       {isTauri() && <AppVersionCard />}
@@ -771,6 +772,66 @@ function AppVersionCard() {
           {statusMessage}
         </output>
       )}
+    </section>
+  );
+}
+
+function QuickLookupSettingsCard() {
+  const [readClipboard, setReadClipboard] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void db.settings
+      .get("quickLookupReadClipboard")
+      .then((row) => {
+        if (active) setReadClipboard(row?.value === true);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleToggle = (checked: boolean) => {
+    setReadClipboard(checked);
+    void db.settings
+      .put({ key: "quickLookupReadClipboard", value: checked })
+      .catch(() => undefined);
+  };
+
+  return (
+    <section
+      aria-labelledby="account-quick-lookup-title"
+      data-ocid="account.quick_lookup.card"
+      className="rounded-xl border bg-card p-5 shadow-subtle"
+    >
+      <h2
+        id="account-quick-lookup-title"
+        className="font-display text-xl font-semibold"
+      >
+        Tra nhanh toàn hệ thống
+      </h2>
+      <div className="mt-3 flex min-h-11 items-center justify-between gap-4">
+        <div className="min-w-0 space-y-1">
+          <Label
+            htmlFor="account-quick-lookup-clipboard-switch"
+            className="cursor-pointer text-sm font-medium text-foreground"
+          >
+            Đọc clipboard khi mở Tra nhanh (Ctrl+Shift+J)
+          </Label>
+          <p className="text-xs text-muted-foreground">
+            Tự điền từ vừa sao chép vào ô tra cứu khi nhấn Ctrl+Shift+J trên
+            Desktop. Bỏ qua đường dẫn, token/JWT và không bao giờ lưu hay gửi
+            nội dung clipboard ra ngoài.
+          </p>
+        </div>
+        <Switch
+          id="account-quick-lookup-clipboard-switch"
+          data-ocid="account.quick_lookup.clipboard_switch"
+          checked={readClipboard}
+          onCheckedChange={handleToggle}
+        />
+      </div>
     </section>
   );
 }

@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "quick-lookup-capability",
+  "description": "Least-privilege local capability for the Quick Lookup overlay window",
+  "windows": ["quick-lookup"],
+  "local": true,
+  "permissions": [
+    "core:window:allow-hide",
+    "core:window:allow-set-focus",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}
