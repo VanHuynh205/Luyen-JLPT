@@ -51,9 +51,16 @@ export default function AboutPage() {
             Research and Development Group. Ứng dụng hiển thị phần dữ liệu này
             trong Gói N4 theo giấy phép CC BY-SA 4.0.
           </p>
+          <p>
+            Dữ liệu trọng âm cao độ (Pitch Accent) sử dụng từ dự án Kanjium theo
+            giấy phép CC BY-SA 4.0.
+          </p>
           <div className="flex flex-wrap gap-x-6 gap-y-1">
             <ExternalLink href="https://www.edrdg.org/wiki/KANJIDIC_Project.html">
               Nguồn KANJIDIC2
+            </ExternalLink>
+            <ExternalLink href="https://github.com/mifunetoshiro/kanjium">
+              Nguồn Kanjium (Pitch Accent)
             </ExternalLink>
             <ExternalLink href="https://creativecommons.org/licenses/by-sa/4.0/">
               Giấy phép CC BY-SA 4.0

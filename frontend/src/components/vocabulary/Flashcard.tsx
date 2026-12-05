@@ -1,3 +1,5 @@
+import { PitchBadge } from "@/components/audio/PitchBadge";
+import { SpeakButton } from "@/components/audio/SpeakButton";
 import { Badge } from "@/components/ui/badge";
 import type { VocabWord } from "@/core/content/types";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
@@ -33,6 +35,7 @@ export function Flashcard({
   word,
   status,
   flipped,
+  pitchAccent,
   onFlip,
   onPrev,
   onNext,
@@ -40,6 +43,7 @@ export function Flashcard({
   word: VocabWord;
   status: CardStatus;
   flipped: boolean;
+  pitchAccent?: number;
   onFlip: () => void;
   onPrev?: () => void;
   onNext?: () => void;
@@ -190,18 +194,38 @@ export function Flashcard({
         >
           <StatusBadge status={status} />
           <div className="min-w-0 pr-20">
-            <p
-              lang="ja"
-              className="font-jp text-2xl text-foreground sm:text-3xl"
-            >
-              {word.word}
-            </p>
-            <p
-              lang="ja"
-              className="font-jp-sans mt-0.5 text-base text-primary sm:mt-1 sm:text-lg"
-            >
-              {word.reading}
-            </p>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p
+                  lang="ja"
+                  className="font-jp text-2xl text-foreground sm:text-3xl"
+                >
+                  {word.word}
+                </p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 sm:mt-1">
+                  <p
+                    lang="ja"
+                    className="font-jp-sans text-base text-primary sm:text-lg"
+                  >
+                    {word.reading}
+                  </p>
+                  {word.reading && (
+                    <PitchBadge
+                      reading={word.reading}
+                      downstep={pitchAccent ?? 0}
+                      ocid="flashcard.pitch_badge"
+                    />
+                  )}
+                </div>
+              </div>
+              <SpeakButton
+                textJa={word.reading || word.word}
+                packId="audio-n4-vocab"
+                entryKey={`${word.id}.opus`}
+                label={word.word}
+                ocid="flashcard.speak_button"
+              />
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <Badge variant="outline" className="rounded-md">

@@ -122,6 +122,7 @@ test("opens only the approved About links on Android and iOS", () => {
   assert.deepEqual(capability.platforms, ["android", "iOS"]);
   assert.deepEqual(opener.allow.map(({ url }) => url).slice(1), [
     "https://www.edrdg.org/wiki/KANJIDIC_Project.html",
+    "https://github.com/mifunetoshiro/kanjium",
     "https://creativecommons.org/licenses/by-sa/4.0/",
     "https://github.com/VanHuynh205/Luyen-JLPT/releases",
   ]);

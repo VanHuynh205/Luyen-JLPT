@@ -1,3 +1,4 @@
+import { SpeakButton } from "@/components/audio/SpeakButton";
 import { RubyText } from "@/components/exam/RubyText";
 import { DetailSection } from "@/components/grammar/DetailSection";
 import { GrammarQuiz } from "@/components/grammar/GrammarQuiz";
@@ -279,7 +280,7 @@ export default function GrammarDetailPage() {
                   <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">
                     {i + 1}
                   </span>
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 flex-1 space-y-1">
                     {furiganaMode !== "off" && rubyReading ? (
                       <RubyText
                         text={rubyReading}
@@ -306,6 +307,11 @@ export default function GrammarDetailPage() {
                     )}
                     <p className="text-foreground">{example.meaning}</p>
                   </div>
+                  <SpeakButton
+                    textJa={example.japanese}
+                    label={`ví dụ ${i + 1}`}
+                    ocid={`grammar_detail.example.speak.${i + 1}`}
+                  />
                 </li>
               );
             })}
