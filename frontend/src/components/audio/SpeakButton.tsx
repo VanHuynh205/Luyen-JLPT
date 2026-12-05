@@ -3,7 +3,7 @@ import type { AudioSourceSpec } from "@/core/audio/types";
 import { useAudio } from "@/hooks/useAudio";
 import { cn } from "@/lib/utils";
 import { Loader2, Square, Volume2 } from "lucide-react";
-import type { KeyboardEvent, MouseEvent } from "react";
+import { type KeyboardEvent, type MouseEvent, useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 export interface SpeakButtonProps {
@@ -26,12 +26,29 @@ export function SpeakButton({
   const { state, play, stop } = useAudio();
   const isPlaying = state.status === "playing";
   const isLoading = state.status === "loading";
+  const userTriggeredRef = useRef(false);
+
+  useEffect(() => {
+    if (!userTriggeredRef.current || state.status !== "error") return;
+    userTriggeredRef.current = false;
+    if (state.errorCode === "missing-ja-voice") {
+      toast.info(
+        "Thiết bị chưa có giọng đọc tiếng Nhật (ja-JP). Hãy cài gói giọng đọc trong cài đặt hệ thống.",
+      );
+    } else if (state.errorCode === "autoplay-blocked") {
+      toast.info(
+        "Trình duyệt đang chặn tự phát âm thanh. Hãy nhấn lại nút loa.",
+      );
+    }
+  }, [state.status, state.errorCode]);
 
   const trigger = () => {
     if (isPlaying || isLoading) {
+      userTriggeredRef.current = false;
       stop();
       return;
     }
+    userTriggeredRef.current = true;
     void play({
       packId,
       entryKey,
@@ -40,16 +57,6 @@ export function SpeakButton({
         title: textJa,
         subtitle: "Phát âm tiếng Nhật",
       },
-    }).then(() => {
-      if (state.errorCode === "missing-ja-voice") {
-        toast.info(
-          "Thiết bị chưa có giọng đọc tiếng Nhật (ja-JP). Hãy cài gói giọng đọc trong cài đặt hệ thống.",
-        );
-      } else if (state.errorCode === "autoplay-blocked") {
-        toast.info(
-          "Trình duyệt đang chặn tự phát âm thanh. Hãy nhấn lại nút loa.",
-        );
-      }
     });
   };
 

@@ -202,7 +202,7 @@ test.describe("Epic 9: ExtensionPackStore, Choukai Shadowing & Flashcard Audio",
     await abBtn.click();
     await expect(abBtn).toContainText("Tắt lặp A–B");
 
-    // 4. Flashcard back face shows SpeakButton & PitchBadge without flipping on Speak click
+    // 4. Flashcard back face shows SpeakButton (and omits PitchBadge when pitchAccent is unknown) without flipping on Speak click
     await page.goto("/tu-vung");
     const flashcard = page.locator('[data-ocid="flashcard.card"]');
     await expect(flashcard).toBeVisible();
@@ -210,7 +210,7 @@ test.describe("Epic 9: ExtensionPackStore, Choukai Shadowing & Flashcard Audio",
     await expect(flashcard).toHaveAttribute("aria-pressed", "true");
     await expect(
       page.locator('[data-ocid="flashcard.pitch_badge"]'),
-    ).toBeVisible();
+    ).toHaveCount(0);
     const speakBtn = page.locator('[data-ocid="flashcard.speak_button"]');
     await expect(speakBtn).toBeVisible();
     await speakBtn.click();

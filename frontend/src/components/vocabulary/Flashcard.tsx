@@ -209,10 +209,10 @@ export function Flashcard({
                   >
                     {word.reading}
                   </p>
-                  {word.reading && (
+                  {word.reading && pitchAccent !== undefined && (
                     <PitchBadge
                       reading={word.reading}
-                      downstep={pitchAccent ?? 0}
+                      downstep={pitchAccent}
                       ocid="flashcard.pitch_badge"
                     />
                   )}

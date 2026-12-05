@@ -39,7 +39,8 @@ test("vocabulary search normalizes kana/diacritics and persists lesson/section/o
   await page.getByRole("option", { name: /^Hội thoại \(/ }).click();
 
   await expect(position).toHaveText("1 / 9");
-  await page.locator('[data-ocid="vocabulary.mark_known_button"]').click();
+  await page.locator('[data-ocid="flashcard.card"]').click();
+  await page.locator('[data-ocid="vocabulary.fsrs.rate_3"]').click();
   await page.locator('[data-ocid="vocabulary.only_unknown.switch"]').click();
   await expect(position).toHaveText("1 / 8");
 

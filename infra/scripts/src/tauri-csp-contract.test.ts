@@ -1,6 +1,9 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { validateTauriCspConfig } from "./tauri-csp-contract";
+import { validateNativeEnv } from "./validate-native-env.mjs";
 
 const VALID_DEV_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co; media-src 'self' blob: https://*.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'self'";
@@ -73,6 +76,57 @@ describe("Tauri CSP contract (SEC-E9-03 / SEC-T09)", () => {
       expect(csp).not.toContain("media-src *");
       expect(csp).not.toContain("'unsafe-eval'");
       expect(validateTauriCspConfig(csp, {})).toEqual([]);
+    }
+  });
+
+  it("validateNativeEnv enforces pinned release CSP via TAURI_RELEASE_CSP and --check-csp configs", () => {
+    const validEnv = {
+      VITE_SUPABASE_URL: "https://abcdefghij1234567890.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_testkey123",
+    };
+
+    expect(() => validateNativeEnv(validEnv)).not.toThrow();
+    expect(() =>
+      validateNativeEnv({
+        ...validEnv,
+        TAURI_RELEASE_CSP: VALID_RELEASE_CSP,
+      }),
+    ).not.toThrow();
+    expect(() =>
+      validateNativeEnv({
+        ...validEnv,
+        TAURI_RELEASE_CSP: VALID_DEV_CSP,
+      }),
+    ).toThrow(/wildcard \*\.supabase\.co/i);
+
+    const dir = mkdtempSync(join(tmpdir(), "luyen-csp-check-"));
+    try {
+      const pinnedPath = join(dir, "pinned.tauri.conf.json");
+      const wildcardPath = join(dir, "wildcard.tauri.conf.json");
+      writeFileSync(
+        pinnedPath,
+        JSON.stringify({ app: { security: { csp: VALID_RELEASE_CSP } } }),
+      );
+      writeFileSync(
+        wildcardPath,
+        JSON.stringify({ app: { security: { csp: VALID_DEV_CSP } } }),
+      );
+
+      expect(() =>
+        validateNativeEnv(validEnv, {
+          checkCsp: true,
+          cspConfigs: [pinnedPath],
+        }),
+      ).not.toThrow();
+
+      expect(() =>
+        validateNativeEnv(validEnv, {
+          checkCsp: true,
+          cspConfigs: [wildcardPath],
+        }),
+      ).toThrow(/wildcard \*\.supabase\.co/i);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

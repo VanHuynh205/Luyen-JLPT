@@ -106,11 +106,11 @@ select throws_ok(
   'SEC-T07: rejects empty mnemonic when not deleted'
 );
 
--- PostgreSQL rejects NUL bytes in text via 0A000 (null character not permitted) before CHECK evaluation
+-- PostgreSQL rejects NUL bytes in text via 54000 (null character not permitted) before CHECK evaluation
 select throws_ok(
   $$insert into user_mnemonics (user_id, level, kanji_id, mnemonic, client_updated_at) values
     (auth.uid(), 'n4', 'kanji-nul', 'bad' || chr(0) || 'text', '2026-11-27T08:00:00Z')$$,
-  '0A000',
+  '54000',
   null,
   'SEC-T07: rejects mnemonic containing NUL byte chr(0)'
 );

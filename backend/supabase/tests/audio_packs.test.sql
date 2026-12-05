@@ -34,7 +34,7 @@ select is(
   'SEC-T06: unconfirmed email user sees 0 rows in audio-packs'
 );
 
--- SEC-T06(c): Confirmed user can SELECT valid path, gets 42501 on INSERT/UPDATE/DELETE
+-- SEC-T06(c): Confirmed user can SELECT valid path, cannot INSERT/UPDATE/DELETE
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 select is(
   (select count(*) from storage.objects where bucket_id = 'audio-packs' and name = 'n4/audio-n4-exams-1.0.0.tar'),
@@ -47,10 +47,13 @@ select throws_ok(
   null,
   'SEC-T06: authenticated user cannot INSERT into audio-packs'
 );
-select throws_ok(
-  $$update storage.objects set name = 'n4/hijacked.tar' where bucket_id = 'audio-packs' and name = 'n4/audio-n4-exams-1.0.0.tar'$$,
-  '42501',
-  null,
+-- Without an UPDATE RLS policy on storage.objects, Postgres silently affects 0 rows
+update storage.objects
+  set name = 'n4/hijacked.tar'
+  where bucket_id = 'audio-packs' and name = 'n4/audio-n4-exams-1.0.0.tar';
+select ok(
+  (select count(*) = 1 from storage.objects where bucket_id = 'audio-packs' and name = 'n4/audio-n4-exams-1.0.0.tar')
+    and (select count(*) = 0 from storage.objects where bucket_id = 'audio-packs' and name = 'n4/hijacked.tar'),
   'SEC-T06: authenticated user cannot UPDATE audio-packs'
 );
 select throws_ok(
@@ -75,15 +78,16 @@ select is(
   (
     select count(*)
     from generate_series(1, 30) as g
-    cross join lateral public.consume_audio_sign_quota('10000000-0000-4000-8000-000000000001'::uuid) as q
-    where q.allowed = true
+    cross join lateral public.consume_audio_sign_quota(
+      case when g > 0 then '10000000-0000-4000-8000-000000000001'::uuid end
+    ) as q
+    where q.allowed = true and q.remaining = 30 - g
   ),
   30::bigint,
   'SEC-T06: consume_audio_sign_quota allows first 30 requests per hour'
 );
-select is(
-  (select allowed from public.consume_audio_sign_quota('10000000-0000-4000-8000-000000000001'::uuid)),
-  false,
+select ok(
+  (select allowed = false and remaining = 0 from public.consume_audio_sign_quota('10000000-0000-4000-8000-000000000001'::uuid)),
   'SEC-T06: consume_audio_sign_quota denies 31st request in same hour'
 );
 

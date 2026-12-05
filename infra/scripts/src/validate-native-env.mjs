@@ -1,4 +1,15 @@
-import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { validateTauriCspConfig } from "./tauri-csp-contract.mjs";
+
+const DEFAULT_TAURI_CONFIGS = [
+  fileURLToPath(
+    new URL("../../../desktop/src-tauri/tauri.conf.json", import.meta.url),
+  ),
+  fileURLToPath(
+    new URL("../../../mobile/src-tauri/tauri.conf.json", import.meta.url),
+  ),
+];
 
 export function isAnonKey(key) {
   if (/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)) return true;
@@ -14,7 +25,7 @@ export function isAnonKey(key) {
   }
 }
 
-export function validateNativeEnv(env = process.env) {
+export function validateNativeEnv(env = process.env, options = {}) {
   const url = env.VITE_SUPABASE_URL;
   const publicKey = env.VITE_SUPABASE_PUBLISHABLE_KEY;
   if (
@@ -25,6 +36,31 @@ export function validateNativeEnv(env = process.env) {
       "Configure a hosted Supabase URL and a publishable/anon key for native release builds.",
     );
   }
+
+  const releaseSupabaseOrigin = url.replace(/\/$/, "");
+  const releaseCsp = options.releaseCsp ?? env.TAURI_RELEASE_CSP;
+  if (releaseCsp !== undefined) {
+    const errors = validateTauriCspConfig(releaseCsp, {
+      releaseSupabaseOrigin,
+    });
+    if (errors.length > 0) {
+      throw new Error(`Invalid Tauri release CSP: ${errors.join("; ")}`);
+    }
+  }
+
+  if (options.checkCsp) {
+    const configs = options.cspConfigs ?? DEFAULT_TAURI_CONFIGS;
+    for (const configPath of configs) {
+      const conf = JSON.parse(readFileSync(configPath, "utf8"));
+      const csp = conf?.app?.security?.csp;
+      const errors = validateTauriCspConfig(csp, { releaseSupabaseOrigin });
+      if (errors.length > 0) {
+        throw new Error(
+          `Invalid Tauri release CSP in ${configPath}: ${errors.join("; ")}`,
+        );
+      }
+    }
+  }
 }
 
 const isMain =
@@ -32,5 +68,7 @@ const isMain =
   pathToFileURL(process.argv[1]).href === import.meta.url;
 
 if (isMain) {
-  validateNativeEnv(process.env);
+  validateNativeEnv(process.env, {
+    checkCsp: process.argv.includes("--check-csp"),
+  });
 }

@@ -22,7 +22,7 @@ test("ships Cloudflare Web security headers including strict CSP and /tai-khoan 
     "Referrer-Policy: strict-origin-when-cross-origin",
   );
   expect(headers).toContain(
-    "Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()",
+    "Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()",
   );
   expect(headers).toMatch(/\/tai-khoan\s+Cache-Control:\s*no-store/);
 });

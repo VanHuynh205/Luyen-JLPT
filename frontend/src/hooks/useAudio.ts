@@ -19,15 +19,15 @@ export function useAudio(portOverride?: AudioPort) {
   const portRef = useRef<AudioPort | null>(portOverride ?? null);
   const ownsPortRef = useRef(!portOverride);
 
-  if (!portRef.current) {
-    portRef.current = createWebAudioAdapter();
-  }
-
   const [state, setState] = useState<AudioPlaybackState>(INITIAL_STATE);
 
   useEffect(() => {
-    const port = portRef.current;
-    if (!port) return;
+    let port = portRef.current;
+    if (!port) {
+      port = createWebAudioAdapter();
+      portRef.current = port;
+      ownsPortRef.current = true;
+    }
     const unsubscribe = port.subscribe(setState);
     return () => {
       unsubscribe();
