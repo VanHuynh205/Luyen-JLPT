@@ -16,6 +16,7 @@ import {
   writeIndex,
 } from "./build-packs";
 import { buildExams, verifyExams } from "./exams";
+import { verifyExtensionsIndex } from "./extensions";
 import {
   auditFuriganaString,
   findUnannotatedKanji,
@@ -223,6 +224,7 @@ export function verifyPacks(root: string, previousN4?: string): void {
       errors.push(error instanceof Error ? error.message : String(error));
     }
   }
+  errors.push(...verifyExtensionsIndex(root));
   if (errors.length) throw new Error(errors.join("\n"));
 }
 
