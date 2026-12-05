@@ -64,8 +64,8 @@ function tapNode(xml, predicate) {
     const [left, top, right, bottom] = bounds.slice(1).map(Number);
     if (left >= right || top >= bottom) continue;
     const y = Math.floor((top + bottom) / 2);
-    // A node clipped at the bottom edge sits under the gesture bar, where a tap never reaches the app.
-    if (y > height * 0.85) {
+    // A node in the bottom 25% sits under the fixed mobile bottom tab bar or system nav bar, where taps miss the content.
+    if (y > height * 0.75) {
       scrollDown();
       return;
     }

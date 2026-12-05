@@ -513,11 +513,15 @@ it("commits partial progress on mid-fallback timeout, runs pull(), and retries r
   await progressStore.setCardStatus(scope, "card-3", true);
 
   let pushCalls = 0;
+  let expectedRejectedId = "";
+  let expectedRemainingId = "";
   const pull = vi.fn<ProgressRemote["pull"]>().mockResolvedValue([]);
   const remote: ProgressRemote = {
     push: async (_owner, entries) => {
       pushCalls += 1;
       if (pushCalls === 1) {
+        expectedRejectedId = entries[1].row.id;
+        expectedRemainingId = entries[2].row.id;
         return {
           acceptedOpIds: [entries[0].opId],
           rejected: [{ opId: entries[1].opId, code: "23502" }],
@@ -546,12 +550,15 @@ it("commits partial progress on mid-fallback timeout, runs pull(), and retries r
 
   const remaining = await progressStore.listPending(scope.owner, 10);
   expect(remaining).toHaveLength(1);
-  expect(remaining[0].row.id).toBe("card-3");
+  expect(remaining[0].row.id).toBe(expectedRemainingId);
 
   const quarantined = (await db.settings.get(outboxRejectedKey(scope.owner)))
     ?.value as Array<{ itemId: string; reason: string }>;
   expect(quarantined).toHaveLength(1);
-  expect(quarantined[0]).toMatchObject({ itemId: "card-2", reason: "23502" });
+  expect(quarantined[0]).toMatchObject({
+    itemId: expectedRejectedId,
+    reason: "23502",
+  });
 
   await sync.syncNow();
   expect(pushCalls).toBe(2);

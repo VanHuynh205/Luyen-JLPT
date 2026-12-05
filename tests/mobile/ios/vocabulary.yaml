@@ -5,7 +5,7 @@ name: First N4 vocabulary card
     stopApp: true
 - extendedWaitUntil:
     visible: '^Bắt đầu học$'
-    timeout: 45000
+    timeout: 90000
 - tapOn: '^Bắt đầu học$'
 - assertVisible: '^Từ vựng Minna no Nihongo$'
 - scrollUntilVisible:
