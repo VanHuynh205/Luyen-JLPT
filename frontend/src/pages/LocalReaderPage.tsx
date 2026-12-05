@@ -67,7 +67,7 @@ const JLPT_BAND_CLASSES: Record<JlptBand, string> = {
 
 const FALLBACK_MESSAGES: Record<TokenizerErrorCode, string> = {
   "pack-missing":
-    "Chưa cài gói từ điển tách từ tokenizer-wasm. Văn bản gốc vẫn hiển thị đầy đủ để bạn chạm tra từ và tạo thẻ Cloze — bạn có thể tải gói tokenizer-wasm trong trang Tài khoản để tự động gắn Furigana.",
+    "Chế độ đọc trực tiếp đang bật. Văn bản gốc vẫn hiển thị đầy đủ để bạn chạm tra từ và tạo thẻ Cloze (gói tự động gắn Furigana tokenizer-wasm sẽ được mở sau bản v0.4.0).",
   "wasm-unavailable":
     "Trình duyệt hoặc thiết bị hiện không đủ bộ nhớ để chạy WASM tokenizer-wasm. Đã chuyển sang chế độ đọc trực tiếp an toàn; bạn vẫn có thể chạm tra từ và tạo thẻ Cloze.",
   timeout:

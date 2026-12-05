@@ -1,5 +1,6 @@
 import { db } from "@/adapters/local-store/db";
 import { isOwnerRetired } from "@/adapters/local-store/retirement";
+import { isQuickLookupOverlayWindow } from "@/adapters/native/windowContext";
 import { type Session, createClient } from "@supabase/supabase-js";
 import { isTauri } from "@tauri-apps/api/core";
 import { getAuthRedirectUrl } from "./nativeAuth";
@@ -165,15 +166,21 @@ export function parseWebAuthCallback(href: string) {
   };
 }
 
+const overlayWindow = isQuickLookupOverlayWindow();
+
 const callback =
-  url && key && !isTauri() && globalThis.window?.location?.href
+  !overlayWindow &&
+  url &&
+  key &&
+  !isTauri() &&
+  globalThis.window?.location?.href
     ? parseWebAuthCallback(window.location.href)
     : null;
 if (callback)
   window.history.replaceState(window.history.state, "", callback.cleanUrl);
 
 export const supabase =
-  url && key
+  !overlayWindow && url && key
     ? createClient(url, key, {
         auth: {
           flowType: "pkce",

@@ -379,3 +379,51 @@ describe("account login", () => {
     expect(await sessionStorage.getItem(key)).toBeNull();
   });
 });
+
+describe("Quick Lookup overlay isolation", () => {
+  it("does not instantiate Supabase client or refresh a near-expiry session in quick-lookup overlay", async () => {
+    vi.resetModules();
+    vi.doUnmock("@supabase/supabase-js");
+    vi.stubEnv("VITE_SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test_key");
+    native.isTauri.mockReturnValue(true);
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.stubGlobal("window", {
+      location: {
+        origin: "https://jlpt.test",
+        href: "https://jlpt.test/tra-nhanh",
+      },
+      __TAURI_INTERNALS__: {
+        metadata: {
+          currentWindow: { label: "quick-lookup" },
+          currentWebview: { label: "quick-lookup" },
+        },
+      },
+    });
+
+    const { db } = await import("../local-store/db");
+    const seededKey = "auth:sb-example-auth-token";
+    await db.settings.put({
+      key: seededKey,
+      value: JSON.stringify({
+        access_token: "near-expiry-access",
+        refresh_token: "refresh-token",
+        expires_at: Math.floor(Date.now() / 1000) + 5,
+        expires_in: 3600,
+        token_type: "bearer",
+        user: { id: "overlay-user" },
+      }),
+    });
+
+    try {
+      const mod = await import("./client");
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      expect(mod.supabase).toBeNull();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      await db.settings.delete(seededKey);
+      vi.doMock("@supabase/supabase-js", () => ({ createClient: () => sdk }));
+    }
+  });
+});

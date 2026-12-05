@@ -254,7 +254,7 @@ export function createWebAudioAdapter(
 
     const voices = speechSynthesis.getVoices?.() ?? [];
     const jaVoice = voices.find(
-      (v) => v.lang?.toLowerCase().startsWith("ja") && v.localService !== false,
+      (v) => v.lang?.toLowerCase().startsWith("ja") && v.localService === true,
     );
     if (!jaVoice) {
       emit({

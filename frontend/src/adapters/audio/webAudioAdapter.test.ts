@@ -174,6 +174,42 @@ describe("webAudioAdapter", () => {
     expect(lastError).toBe("missing-ja-voice");
   });
 
+  it("rejects Japanese voice with unverified localService: undefined without calling speak()", async () => {
+    const store = makeStore();
+    const speak = vi.fn();
+    const cancel = vi.fn();
+
+    class FakeUtterance {
+      text: string;
+      lang = "";
+      rate = 1;
+      constructor(text: string) {
+        this.text = text;
+      }
+    }
+
+    vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
+    vi.stubGlobal("speechSynthesis", {
+      getVoices: () => [{ lang: "ja-JP", localService: undefined }],
+      speak,
+      cancel,
+    });
+
+    const adapter = createWebAudioAdapter({
+      store,
+      signAudioUrl: vi.fn().mockResolvedValue(null),
+    });
+
+    let lastError: string | undefined;
+    adapter.subscribe((s) => {
+      if (s.status === "error") lastError = s.errorCode;
+    });
+
+    await adapter.play({ fallbackTextJa: "食べる" });
+    expect(speak).not.toHaveBeenCalled();
+    expect(lastError).toBe("missing-ja-voice");
+  });
+
   it("handles NotAllowedError from audio.play() as autoplay-blocked cleanly", async () => {
     const blob = new Blob([new Uint8Array([1, 2])], { type: "audio/ogg" });
     const store = makeStore({ getEntryBlob: vi.fn().mockResolvedValue(blob) });
