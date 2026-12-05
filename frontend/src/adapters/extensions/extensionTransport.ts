@@ -1,0 +1,237 @@
+import {
+  isAllowedExtensionUrl,
+  isSafeEntryPath,
+  MAX_EXTENSION_BYTES,
+} from "../../core/extensions/validate";
+
+export const EXTENSION_META_KEY = "__meta__";
+
+const DOWNLOAD_TIMEOUT_MS = 60_000;
+const SHA256_RE = /^[a-f0-9]{64}$/;
+
+export class PackTooLargeError extends Error {
+  constructor(limitBytes: number) {
+    super(`Extension pack too large (exceeds ${limitBytes} bytes)`);
+    this.name = "PackTooLargeError";
+  }
+}
+
+function concatChunks(
+  chunks: Uint8Array[],
+  totalBytes: number,
+): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(new ArrayBuffer(totalBytes));
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
+async function computeSha256Hex(
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+export async function downloadAndVerifyPack(
+  url: string,
+  expectedSha256: string,
+  maxBytes: number,
+  options?: {
+    signal?: AbortSignal;
+    onProgress?: (loaded: number, total: number) => void;
+    allowLocalhost?: boolean;
+  },
+): Promise<Uint8Array<ArrayBuffer>> {
+  if (!isAllowedExtensionUrl(url, options?.allowLocalhost === true)) {
+    throw new Error("Disallowed extension pack URL");
+  }
+  const normalizedSha = expectedSha256.toLowerCase();
+  if (!SHA256_RE.test(normalizedSha)) {
+    throw new Error("Invalid expected SHA-256 digest");
+  }
+  const effectiveMax = Math.min(
+    Math.max(0, Math.floor(maxBytes)),
+    MAX_EXTENSION_BYTES,
+  );
+
+  const timeoutSignal = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
+  const signal = options?.signal
+    ? AbortSignal.any([options.signal, timeoutSignal])
+    : timeoutSignal;
+
+  const response = await fetch(url, {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok) {
+    throw new Error(`Extension download failed with HTTP ${response.status}`);
+  }
+
+  const contentLengthHeader = response.headers.get("content-length");
+  const declaredTotal = contentLengthHeader
+    ? Number.parseInt(contentLengthHeader, 10)
+    : Number.NaN;
+  if (Number.isFinite(declaredTotal) && declaredTotal > effectiveMax) {
+    await response.body?.cancel().catch(() => {});
+    throw new PackTooLargeError(effectiveMax);
+  }
+
+  const totalForProgress =
+    Number.isFinite(declaredTotal) && declaredTotal > 0
+      ? declaredTotal
+      : effectiveMax;
+
+  let bytes: Uint8Array<ArrayBuffer>;
+  if (response.body) {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loaded = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.byteLength === 0) continue;
+        loaded += value.byteLength;
+        if (loaded > effectiveMax) {
+          await reader.cancel().catch(() => {});
+          throw new PackTooLargeError(effectiveMax);
+        }
+        chunks.push(value);
+        options?.onProgress?.(loaded, totalForProgress);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    bytes = concatChunks(chunks, loaded);
+  } else {
+    const buf = await response.arrayBuffer();
+    if (buf.byteLength > effectiveMax) {
+      throw new PackTooLargeError(effectiveMax);
+    }
+    bytes = new Uint8Array(buf);
+    options?.onProgress?.(bytes.byteLength, totalForProgress);
+  }
+
+  const actualSha = await computeSha256Hex(bytes);
+  if (actualSha !== normalizedSha) {
+    throw new Error("Extension pack SHA-256 mismatch");
+  }
+  return bytes;
+}
+
+export async function gunzipWithLimit(
+  compressed: Uint8Array<ArrayBuffer>,
+  maxUncompressedBytes = MAX_EXTENSION_BYTES,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const limit = Math.min(
+    Math.max(0, Math.floor(maxUncompressedBytes)),
+    MAX_EXTENSION_BYTES,
+  );
+  const ds = new DecompressionStream("gzip");
+  const writer = ds.writable.getWriter();
+  const writePromise = writer
+    .write(compressed)
+    .then(() => writer.close())
+    .catch(() => {
+      // Ignore write/close abort errors caused by reader cancellation when limit is exceeded.
+    });
+
+  const reader = ds.readable.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel().catch(() => {});
+        await writer.abort().catch(() => {});
+        throw new Error(`Exceeded decompression limit (${limit} bytes)`);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+    await writePromise;
+  }
+
+  return concatChunks(chunks, total);
+}
+
+const decoder = new TextDecoder();
+
+function readTarString(bytes: Uint8Array, start: number, length: number): string {
+  let end = start;
+  const max = start + length;
+  while (end < max && bytes[end] !== 0) end++;
+  return decoder.decode(bytes.subarray(start, end));
+}
+
+function isZeroBlock(bytes: Uint8Array, offset: number): boolean {
+  for (let i = 0; i < 512; i++) {
+    if (bytes[offset + i] !== 0) return false;
+  }
+  return true;
+}
+
+export function unpackTarEntries(
+  bytes: Uint8Array<ArrayBuffer>,
+  maxTotalBytes = MAX_EXTENSION_BYTES,
+): Map<string, Uint8Array<ArrayBuffer>> {
+  const limit = Math.min(
+    Math.max(0, Math.floor(maxTotalBytes)),
+    MAX_EXTENSION_BYTES,
+  );
+  const entries = new Map<string, Uint8Array<ArrayBuffer>>();
+  let offset = 0;
+  let totalUnpacked = 0;
+
+  while (offset + 512 <= bytes.byteLength) {
+    if (isZeroBlock(bytes, offset)) break;
+
+    const rawName = readTarString(bytes, offset, 100);
+    const prefix = readTarString(bytes, offset + 345, 155);
+    const fullName = prefix ? `${prefix}/${rawName}` : rawName;
+    const sizeText = readTarString(bytes, offset + 124, 12).trim();
+    const size = sizeText ? Number.parseInt(sizeText, 8) : 0;
+    if (!Number.isSafeInteger(size) || size < 0) {
+      throw new Error("Invalid tar entry size");
+    }
+
+    const typeFlag = bytes[offset + 156];
+    const dataStart = offset + 512;
+    const dataEnd = dataStart + size;
+    if (dataEnd > bytes.byteLength) {
+      throw new Error("Truncated tar entry");
+    }
+
+    const isRegularFile = typeFlag === 0 || typeFlag === 48; // '\0' or '0'
+    if (isRegularFile) {
+      const normalized = fullName.replace(/^\.\//, "");
+      if (!isSafeEntryPath(normalized)) {
+        throw new Error(`Unsafe tar entry path: ${fullName}`);
+      }
+      totalUnpacked += size;
+      if (totalUnpacked > limit) {
+        throw new PackTooLargeError(limit);
+      }
+      const copy = new Uint8Array(new ArrayBuffer(size));
+      copy.set(bytes.subarray(dataStart, dataEnd));
+      entries.set(normalized, copy);
+    }
+
+    const paddedSize = Math.ceil(size / 512) * 512;
+    offset = dataStart + paddedSize;
+  }
+
+  return entries;
+}
