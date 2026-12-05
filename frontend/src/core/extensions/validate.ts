@@ -43,7 +43,7 @@ function isNonNegInt(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-export function safeJsonParse(text: string, maxDepth = 16): unknown {
+export function safeJsonParse<T = unknown>(text: string, maxDepth = 16): T {
   const parsed: unknown = JSON.parse(text, (key, value: unknown) => {
     if (FORBIDDEN_KEYS.has(key)) return undefined;
     return value;
@@ -76,7 +76,7 @@ export function safeJsonParse(text: string, maxDepth = 16): unknown {
       }
     }
   }
-  return parsed;
+  return parsed as T;
 }
 
 export function isSafeEntryPath(path: string): boolean {

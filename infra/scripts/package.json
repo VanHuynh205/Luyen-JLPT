@@ -10,6 +10,8 @@
     "audio:build": "tsx src/build-audio-packs.ts",
     "pitch:build": "tsx src/build-pitch-pack.ts",
     "kanjivg:build": "tsx src/kanjivg-pack.ts",
+    "dict:build": "tsx src/dict-pack.ts build",
+    "dict:audit": "tsx src/dict-pack.ts audit",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check": "biome check --indent-style=space src"
