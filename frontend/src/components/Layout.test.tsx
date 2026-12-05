@@ -150,3 +150,15 @@ it("disables the header global search button while a timed exam section is locke
   expect(lockedBtn).toMatch(/\sdisabled(?:=""|[\s>])/);
   expect(lockedBtn).toContain('aria-disabled="true"');
 });
+
+it("keeps desktop header navigation links and sync indicator single-line with whitespace-nowrap", () => {
+  state.signedIn = true;
+  const html = renderToStaticMarkup(<Layout />);
+  const headerHtml = html.split("</header>")[0] ?? "";
+  expect(headerHtml).toContain("whitespace-nowrap");
+  expect(headerHtml).not.toContain("Tiến độ của tôi");
+  const syncOutput = headerHtml.match(
+    /<output[^>]*data-ocid="sync\.status"[^>]*>/,
+  )?.[0];
+  expect(syncOutput).toContain("whitespace-nowrap");
+});

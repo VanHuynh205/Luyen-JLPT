@@ -39,7 +39,7 @@ export function SyncIndicator() {
 
   return (
     <output
-      className="flex items-center gap-1.5 text-xs leading-tight text-muted-foreground"
+      className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs leading-tight text-muted-foreground"
       data-ocid="sync.status"
     >
       <Icon className="size-4 shrink-0" aria-hidden="true" />

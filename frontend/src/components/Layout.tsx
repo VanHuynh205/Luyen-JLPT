@@ -45,7 +45,7 @@ const NAV_ITEMS = [
   { to: "/tu-doc", label: "Tự đọc", id: "reader", exact: false },
   { to: "/luyen-de", label: "Luyện đề", id: "exam", exact: false },
   { to: "/so-tay", label: "Sổ tay", id: "notebooks", exact: false },
-  { to: "/tien-do", label: "Tiến độ của tôi", id: "progress", exact: false },
+  { to: "/tien-do", label: "Tiến độ", id: "progress", exact: false },
 ] as const;
 
 type MobileMenuKey = "study" | "exam";
@@ -215,7 +215,10 @@ function AuthButton({
 }: { className?: string; onClick?: () => void }) {
   const { session } = useAuth();
   return (
-    <Button asChild className={className}>
+    <Button
+      asChild
+      className={`shrink-0 whitespace-nowrap${className ? ` ${className}` : ""}`}
+    >
       <Link to="/tai-khoan" data-ocid="auth.button" onClick={onClick}>
         <LogIn aria-hidden="true" />
         {session ? "Tài khoản" : "Đăng nhập"}
@@ -225,7 +228,7 @@ function AuthButton({
 }
 
 const linkBase =
-  "rounded-md px-3 py-2 text-sm font-medium transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "whitespace-nowrap rounded-md px-2 py-2 text-[13px] font-medium transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:px-2.5 xl:text-sm";
 
 const mobileTabBase =
   "flex min-h-12 min-w-11 w-full flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[0.6875rem] leading-tight font-medium transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -294,10 +297,13 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-background pl-safe pr-safe supports-[height:100dvh]:min-h-dvh">
       <header className="sticky top-0 z-40 border-b bg-card/95 pt-safe shadow-subtle backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 md:h-16 md:gap-4 md:px-6">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 md:h-16 md:gap-3 md:px-6">
           <Logo />
-          <nav aria-label="Điều hướng chính" className="hidden lg:block">
-            <ul className="flex items-center gap-1">
+          <nav
+            aria-label="Điều hướng chính"
+            className="hidden min-w-0 lg:block"
+          >
+            <ul className="flex items-center gap-0.5 xl:gap-1">
               {NAV_ITEMS.map((item) => (
                 <li key={item.id}>
                   <Link
@@ -316,7 +322,7 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
               ))}
             </ul>
           </nav>
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -324,17 +330,22 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
               disabled={examLocked}
               aria-disabled={examLocked ? "true" : undefined}
               onClick={openGlobalSearch}
+              title={
+                examLocked
+                  ? "Tra nhanh bị khóa khi đang làm bài thi tính giờ"
+                  : "Tra nhanh (Ctrl+K)"
+              }
               aria-label={
                 examLocked
                   ? "Tra nhanh bị khóa khi đang làm bài thi tính giờ"
                   : "Tra nhanh (Ctrl+K)"
               }
               data-ocid="nav.search.button"
-              className="min-h-11 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground"
+              className="min-h-11 shrink-0 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground"
             >
               <Search className="size-4 shrink-0" aria-hidden="true" />
-              <span className="hidden xl:inline">Tra nhanh</span>
-              <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground xl:inline">
+              <span className="hidden 2xl:inline">Tra nhanh</span>
+              <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground 2xl:inline">
                 Ctrl+K
               </kbd>
             </Button>

@@ -85,7 +85,7 @@ function RootShell() {
   return (
     <>
       <Layout routeKey={pathname} />
-      <Toaster theme={resolved} position="top-center" closeButton />
+      <Toaster theme={resolved} position="bottom-right" closeButton />
       <NativeUpdates />
       <StudyReminderSync />
       <PwaUpdatePrompt />

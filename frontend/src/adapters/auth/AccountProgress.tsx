@@ -107,6 +107,7 @@ function OwnerProgress({
       })
       .catch(() => toast.error("Không đọc được tiến độ khách."));
     const remote = createSupabaseProgressRemote(supabase);
+    let errorShown = false;
     const sync = createProgressSync({
       owner,
       store: progressStore,
@@ -125,18 +126,26 @@ function OwnerProgress({
         void cache.invalidateQueries({ queryKey: ["activity", owner] });
         void cache.invalidateQueries({ queryKey: ["kanji-mnemonics", owner] });
       },
-      onComplete: () => setPulled(true),
+      onComplete: () => {
+        errorShown = false;
+        toast.dismiss("progress-sync-error");
+        setPulled(true);
+      },
       onError: () => {
         setPulled(false);
-        toast.error(
-          "Chưa đồng bộ được. Tiến độ vẫn còn trên máy; ứng dụng sẽ thử lại.",
-          { id: "progress-sync-error" },
-        );
+        if (!errorShown) {
+          errorShown = true;
+          toast.error(
+            "Chưa đồng bộ được. Tiến độ vẫn còn trên máy; ứng dụng sẽ thử lại.",
+            { id: "progress-sync-error" },
+          );
+        }
       },
     });
     sync.start();
     return () => {
       active = false;
+      toast.dismiss("progress-sync-error");
       subscription.unsubscribe();
       rejectedSubscription.unsubscribe();
       sync.stop();
