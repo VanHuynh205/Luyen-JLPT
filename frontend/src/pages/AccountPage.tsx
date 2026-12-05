@@ -13,6 +13,7 @@ import { db } from "@/adapters/local-store/db";
 import { progressStore } from "@/adapters/local-store/progress";
 import { syncLocalStudyReminder } from "@/adapters/native/localNotifications";
 import { checkForNativeUpdate } from "@/components/NativeUpdates";
+import { ExtensionPackManagerCard } from "@/components/account/ExtensionPackManagerCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -483,6 +484,7 @@ export default function AccountPage() {
       <StudyGoalSettingsCard owner={session?.user.id ?? GUEST_OWNER} />
       <StudyReminderSettingsCard />
       <MotionSettingsCard />
+      <ExtensionPackManagerCard />
       {isTauri() && <AppVersionCard />}
     </section>
   );
