@@ -1,6 +1,7 @@
 import { miniPack } from "@/core/content/__fixtures__/mini-pack";
 import type { ExamAttemptRecord, ExamIndex } from "@/core/exam/types";
 import type { ProgressSummary } from "@/core/progress/types";
+import type { SrsReviewRecord } from "@/core/srs/types";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,6 +26,7 @@ const state = vi.hoisted(() => ({
   attempts: [] as ExamAttemptRecord[],
   attemptsPending: false,
   examIndex: null as ExamIndex | null,
+  srsReviews: [] as SrsReviewRecord[],
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -80,11 +82,24 @@ vi.mock("@/hooks/useExams", () => ({
   }),
 }));
 
+vi.mock("@/hooks/useSrs", () => ({
+  useSrsReviews: () => ({
+    data: state.srsReviews,
+    isPending: false,
+    isError: false,
+  }),
+}));
+
+vi.mock("@/adapters/auth/session", () => ({
+  useAuth: () => ({ session: null }),
+}));
+
 beforeEach(() => {
   state.progress = { ...emptyProgress };
   state.attempts = [];
   state.attemptsPending = false;
   state.examIndex = null;
+  state.srsReviews = [];
 });
 
 describe("ProgressPage", () => {
@@ -93,6 +108,10 @@ describe("ProgressPage", () => {
     expect(html).toContain('data-ocid="progress.empty_state"');
     expect(html).toContain("Bạn chưa có tiến độ nào ở cấp độ này");
     expect(html).not.toContain('data-ocid="progress.exam_attempts.section"');
+    expect(html).not.toContain('data-ocid="progress.heatmap"');
+    expect(html).not.toContain('data-ocid="progress.daily_goal"');
+    expect(html).not.toContain("0%");
+    expect(html).not.toContain("0 ngày");
   });
 
   it("shows exam history instead of empty state when only exam attempts exist", () => {

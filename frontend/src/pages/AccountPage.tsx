@@ -9,12 +9,18 @@ import {
 } from "@/adapters/auth/client";
 import { getAuthRedirectUrl } from "@/adapters/auth/nativeAuth";
 import { useAuth } from "@/adapters/auth/session";
+import { db } from "@/adapters/local-store/db";
 import { progressStore } from "@/adapters/local-store/progress";
 import { checkForNativeUpdate } from "@/components/NativeUpdates";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { GUEST_OWNER } from "@/core/progress";
+import {
+  DAILY_GOAL_OPTIONS,
+  DEFAULT_DAILY_GOAL,
+} from "@/core/progress/activity";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import {
   type ThemePreference,
@@ -431,8 +437,72 @@ export default function AccountPage() {
         </>
       )}
 
+      <StudyGoalSettingsCard owner={session?.user.id ?? GUEST_OWNER} />
       <MotionSettingsCard />
       {isTauri() && <AppVersionCard />}
+    </section>
+  );
+}
+
+function StudyGoalSettingsCard({ owner }: { owner: string }) {
+  const [goal, setGoal] = useState<number>(DEFAULT_DAILY_GOAL);
+
+  useEffect(() => {
+    let active = true;
+    void db.settings
+      .get(`dailyGoal:${owner}`)
+      .then((row) => {
+        if (!active) return;
+        const val = row?.value;
+        setGoal(
+          typeof val === "number" && Number.isInteger(val) && val > 0
+            ? val
+            : DEFAULT_DAILY_GOAL,
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [owner]);
+
+  const selectGoal = (next: number) => {
+    setGoal(next);
+    void db.settings
+      .put({ key: `dailyGoal:${owner}`, value: next })
+      .catch(() => undefined);
+  };
+
+  return (
+    <section
+      aria-labelledby="account-daily-goal-title"
+      data-ocid="account.daily_goal.card"
+      className="rounded-xl border bg-card p-5 shadow-subtle"
+    >
+      <h2
+        id="account-daily-goal-title"
+        className="font-display text-xl font-semibold"
+      >
+        Mục tiêu học mỗi ngày
+      </h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Số lượt ôn thẻ và bài tập mục tiêu mỗi ngày trên trang Tiến độ.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {DAILY_GOAL_OPTIONS.map((option) => (
+          <Button
+            key={option}
+            type="button"
+            variant={goal === option ? "default" : "outline"}
+            aria-pressed={goal === option}
+            data-ocid={`account.daily_goal.${option}.button`}
+            className="min-h-11 min-w-16 tabular-nums"
+            onClick={() => selectGoal(option)}
+          >
+            {option} lượt
+          </Button>
+        ))}
+      </div>
     </section>
   );
 }

@@ -1,8 +1,11 @@
+import { useAuth } from "@/adapters/auth/session";
+import { db } from "@/adapters/local-store/db";
 import {
   countKnownVocabulary,
   currentKanjiResults,
   currentReadingResults,
 } from "@/components/home/sections";
+import { DailyGoalCard } from "@/components/progress/DailyGoalCard";
 import {
   ProgressStatCard,
   percentOf,
@@ -11,15 +14,28 @@ import {
   KanjiResultsList,
   ReadingResultsList,
 } from "@/components/progress/ResultLists";
+import { StudyHeatmap } from "@/components/progress/StudyHeatmap";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ExamAttemptRecord } from "@/core/exam/types";
+import { GUEST_OWNER } from "@/core/progress";
+import {
+  type ActivityEvent,
+  DEFAULT_DAILY_GOAL,
+  computeStudyActivity,
+} from "@/core/progress/activity";
 import { useReadyPack } from "@/hooks/useContent";
 import { useExamAttempts, useExamIndex } from "@/hooks/useExams";
-import { useIsSignedIn, useMyProgress } from "@/hooks/useProgress";
+import {
+  timestampToDate,
+  useIsSignedIn,
+  useMyProgress,
+} from "@/hooks/useProgress";
+import { useSrsReviews } from "@/hooks/useSrs";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, ArrowUpRight, RotateCw, Sprout } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
 const SKELETON_IDS = Array.from({ length: 4 }, (_, i) => `skeleton-${i}`);
 
@@ -182,12 +198,40 @@ function LoadingState() {
 
 function ProgressContent() {
   const pack = useReadyPack();
+  const { session } = useAuth();
+  const owner = session?.user.id ?? GUEST_OWNER;
   const { data, isPending, isError, refetch, isRefetching } = useMyProgress();
   const examAttemptsQuery = useExamAttempts();
+  const sinceIso = useMemo(
+    () => new Date(Date.now() - 90 * 86_400_000).toISOString(),
+    [],
+  );
+  const srsReviewsQuery = useSrsReviews(sinceIso);
+  const [dailyGoal, setDailyGoal] = useState(DEFAULT_DAILY_GOAL);
+
+  useEffect(() => {
+    let active = true;
+    void db.settings
+      .get(`dailyGoal:${owner}`)
+      .then((row) => {
+        if (!active) return;
+        const val = row?.value;
+        if (typeof val === "number" && Number.isInteger(val) && val > 0) {
+          setDailyGoal(val);
+        } else {
+          setDailyGoal(DEFAULT_DAILY_GOAL);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [owner]);
 
   if (
     (isPending && !isError) ||
-    (examAttemptsQuery.isPending && !examAttemptsQuery.isError)
+    (examAttemptsQuery.isPending && !examAttemptsQuery.isError) ||
+    (srsReviewsQuery.isPending && !srsReviewsQuery.isError)
   ) {
     return <LoadingState />;
   }
@@ -254,13 +298,15 @@ function ProgressContent() {
   const kanjiAsked = kanjiResults.reduce((sum, r) => sum + Number(r.total), 0);
 
   const examAttempts = examAttemptsQuery.data ?? [];
+  const srsReviews = srsReviewsQuery.data ?? [];
 
   const isEmpty =
     knownCount === 0 &&
     learnedGrammar === 0 &&
     readingResults.length === 0 &&
     kanjiResults.length === 0 &&
-    examAttempts.length === 0;
+    examAttempts.length === 0 &&
+    srsReviews.length === 0;
 
   if (isEmpty) {
     return (
@@ -285,10 +331,63 @@ function ProgressContent() {
     );
   }
 
+  const activityEvents: ActivityEvent[] = [];
+  for (const review of srsReviews) {
+    activityEvents.push({ occurredAtIso: review.reviewedAt, weight: 1 });
+  }
+  for (const result of kanjiResults) {
+    const date = timestampToDate(result.takenAt);
+    if (date) {
+      activityEvents.push({
+        occurredAtIso: date.toISOString(),
+        weight: Math.max(1, Number(result.total)),
+      });
+    }
+  }
+  for (const result of readingResults) {
+    const date = timestampToDate(result.lastAttemptAt);
+    if (date) {
+      activityEvents.push({
+        occurredAtIso: date.toISOString(),
+        weight: Math.max(1, Number(result.total)),
+      });
+    }
+  }
+  for (const attempt of examAttempts) {
+    let addedSection = false;
+    for (const section of attempt.sections) {
+      if (
+        (section.status === "submitted" || section.status === "timed_out") &&
+        section.submittedAt
+      ) {
+        activityEvents.push({
+          occurredAtIso: section.submittedAt,
+          weight: Math.max(1, section.total),
+        });
+        addedSection = true;
+      }
+    }
+    if (!addedSection && attempt.completedAt) {
+      activityEvents.push({
+        occurredAtIso: attempt.completedAt,
+        weight: Math.max(1, attempt.totalQuestions),
+      });
+    }
+  }
+  const activitySummary = computeStudyActivity(
+    activityEvents,
+    new Date(),
+    dailyGoal,
+  );
+
   const kanjiTotal = pack.kanji.length + pack.compounds.length;
 
   return (
     <div className="flex flex-col gap-6">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <DailyGoalCard summary={activitySummary} />
+        <StudyHeatmap cells={activitySummary.heatmap} />
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <ProgressStatCard
           index={1}
