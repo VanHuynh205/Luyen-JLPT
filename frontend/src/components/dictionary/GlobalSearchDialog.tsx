@@ -14,6 +14,7 @@ import type {
   UnifiedSearchSource,
 } from "@/core/dictionary/search";
 import type { WordClass } from "@/core/japanese/conjugate";
+import { isExamTimedLocked, useExamTimedLock } from "@/hooks/useExamTimedLock";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import { Link } from "@tanstack/react-router";
 import { BookMarked, Search, TableProperties } from "lucide-react";
@@ -23,7 +24,7 @@ import { ConjugationDrawer } from "./ConjugationDrawer";
 export const OPEN_GLOBAL_SEARCH_EVENT = "luyen:open-global-search";
 
 export function openGlobalSearch(): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || isExamTimedLocked()) return;
   window.dispatchEvent(new CustomEvent(OPEN_GLOBAL_SEARCH_EVENT));
 }
 
@@ -32,6 +33,7 @@ export function isGlobalSearchShortcut(event: {
   ctrlKey: boolean;
   metaKey: boolean;
 }): boolean {
+  if (isExamTimedLocked()) return false;
   return (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
 }
 
@@ -127,7 +129,7 @@ export function GlobalSearchResults({
                   to={hit.route.to}
                   params={hit.route.params}
                   onClick={onSelectHit}
-                  className="inline-flex min-h-8 items-center text-primary underline underline-offset-4"
+                  className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
                 >
                   Mở trong giáo trình
                 </Link>
@@ -172,16 +174,29 @@ export function GlobalSearchDialog() {
   const [conjugationTarget, setConjugationTarget] =
     useState<ConjugationTarget | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const examLocked = useExamTimedLock();
   const { hits, hasExtDict } = useGlobalSearch(query, 24);
+
+  useEffect(() => {
+    if (examLocked) {
+      setOpen(false);
+    }
+  }, [examLocked]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!isGlobalSearchShortcut(event)) return;
+      if (
+        !((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k")
+      ) {
+        return;
+      }
       event.preventDefault();
+      if (isExamTimedLocked()) return;
       setOpen((prev) => !prev);
     };
     const handleOpenEvent = () => {
+      if (isExamTimedLocked()) return;
       setOpen(true);
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -193,16 +208,25 @@ export function GlobalSearchDialog() {
   }, []);
 
   useEffect(() => {
-    if (!open) {
+    if (!open || examLocked) {
       setConjugationTarget(null);
       return;
     }
     const timer = window.setTimeout(() => inputRef.current?.focus(), 20);
     return () => window.clearTimeout(timer);
-  }, [open]);
+  }, [open, examLocked]);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open && !examLocked}
+      onOpenChange={(next) => {
+        if (examLocked) {
+          setOpen(false);
+          return;
+        }
+        setOpen(next);
+      }}
+    >
       <DialogContent
         data-ocid="dictionary.global_search.dialog"
         className="max-w-2xl"

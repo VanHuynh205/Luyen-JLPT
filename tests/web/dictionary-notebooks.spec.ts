@@ -130,15 +130,31 @@ test.describe("Epic 11: Dictionary, Click-to-Lookup, Cloze Mining & Notebooks", 
       page.locator('[data-ocid="exam_runner.timer_bar"]'),
     ).toBeVisible();
 
-    // Review Focus #2: zero lookup tokens and no lookup host while timed section is running
+    // Review Focus #2: zero lookup tokens, no lookup host, and global Ctrl+K locked while timed section is running
     await expect(page.locator("[data-lookup-token]")).toHaveCount(0);
     await expect(page.locator('[data-ocid="word_lookup.host"]')).toHaveCount(0);
+    const searchBtn = page.locator('[data-ocid="nav.search.button"]');
+    await expect(searchBtn).toBeDisabled();
+    await expect(searchBtn).toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("Control+k");
+    await expect(
+      page.locator('[data-ocid="dictionary.global_search.dialog"]'),
+    ).toHaveCount(0);
 
-    // Submit section -> review mode unlocks lookup tokens
+    // Submit section -> review mode unlocks lookup tokens and Ctrl+K global search
     await page.locator('[data-ocid="exam_runner.submit_section_button"]').click();
     await expect(
       page.locator('[data-ocid="exam_runner.section_result"]'),
     ).toBeVisible();
+
+    await expect(searchBtn).toBeEnabled();
+    await page.keyboard.press("Control+k");
+    const globalSearchDialog = page.locator(
+      '[data-ocid="dictionary.global_search.dialog"]',
+    );
+    await expect(globalSearchDialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(globalSearchDialog).toHaveCount(0);
 
     const unlockedTokens = page.locator("[data-lookup-token]");
     expect(await unlockedTokens.count()).toBeGreaterThan(0);

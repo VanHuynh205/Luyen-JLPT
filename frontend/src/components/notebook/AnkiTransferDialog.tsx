@@ -38,11 +38,14 @@ export interface AnkiTransferDialogProps {
   onImportItems: (items: ImportedNotebookItem[]) => Promise<void>;
 }
 
-function detectFormatFromName(filename: string): AnkiFormat {
+export function detectExplicitFormatFromName(
+  filename: string,
+): AnkiFormat | null {
   const lower = filename.toLowerCase();
   if (lower.endsWith(".json")) return "json";
   if (lower.endsWith(".csv")) return "csv";
-  return "tsv";
+  if (lower.endsWith(".tsv")) return "tsv";
+  return null;
 }
 
 function triggerDownload(filename: string, mimeType: string, content: string) {
@@ -63,9 +66,24 @@ export function AnkiTransferDialog({
   onImportItems,
 }: AnkiTransferDialogProps) {
   const [importFormat, setImportFormat] = useState<AnkiFormat>("tsv");
+  const [uploadedFile, setUploadedFile] = useState<{
+    name: string;
+    bytes: Uint8Array;
+  } | null>(null);
   const [previewItems, setPreviewItems] = useState<ImportedNotebookItem[]>([]);
   const [importError, setImportError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+
+  function parseBytesWithFormat(bytes: Uint8Array, format: AnkiFormat) {
+    setImportError(null);
+    setPreviewItems([]);
+    const parsed = parseAnkiImportBytes(bytes, format);
+    if (!parsed.ok) {
+      setImportError(parsed.error.detail);
+      return;
+    }
+    setPreviewItems(parsed.value);
+  }
 
   function handleExport(format: AnkiFormat) {
     if (items.length === 0) {
@@ -80,24 +98,31 @@ export function AnkiTransferDialog({
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     setImportError(null);
     setPreviewItems([]);
+    setUploadedFile(null);
     const file = event.target.files?.[0];
     if (!file) return;
 
-    const detected = detectFormatFromName(file.name);
-    setImportFormat(detected);
+    const detected = detectExplicitFormatFromName(file.name);
+    const activeFormat = detected ?? importFormat;
+    if (detected) {
+      setImportFormat(detected);
+    }
 
     if (file.size > ANKI_IMPORT_LIMITS.maxBytes) {
       setImportError("Tệp vượt quá giới hạn 5 MB.");
       return;
     }
 
-    const buffer = await file.arrayBuffer();
-    const parsed = parseAnkiImportBytes(new Uint8Array(buffer), detected);
-    if (!parsed.ok) {
-      setImportError(parsed.error.detail);
-      return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    setUploadedFile({ name: file.name, bytes });
+    parseBytesWithFormat(bytes, activeFormat);
+  }
+
+  function handleFormatChange(nextFormat: AnkiFormat) {
+    setImportFormat(nextFormat);
+    if (uploadedFile) {
+      parseBytesWithFormat(uploadedFile.bytes, nextFormat);
     }
-    setPreviewItems(parsed.value);
   }
 
   async function handleConfirmImport() {
@@ -107,6 +132,7 @@ export function AnkiTransferDialog({
       await onImportItems(previewItems);
       toast.success(`Đã nhập ${previewItems.length} mục vào sổ tay.`);
       setPreviewItems([]);
+      setUploadedFile(null);
       setImportError(null);
       onOpenChange(false);
     } catch (error) {
@@ -195,7 +221,7 @@ export function AnkiTransferDialog({
                 <Label htmlFor="anki-format">Định dạng</Label>
                 <Select
                   value={importFormat}
-                  onValueChange={(v) => setImportFormat(v as AnkiFormat)}
+                  onValueChange={(v) => handleFormatChange(v as AnkiFormat)}
                 >
                   <SelectTrigger id="anki-format" className="min-h-11">
                     <SelectValue />

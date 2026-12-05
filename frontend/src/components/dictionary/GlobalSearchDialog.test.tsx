@@ -1,6 +1,7 @@
 import type { UnifiedSearchHit } from "@/core/dictionary/search";
+import { setExamTimedLock } from "@/hooks/useExamTimedLock";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConjugationDrawer } from "./ConjugationDrawer";
 import {
   GlobalSearchDialog,
@@ -12,10 +13,16 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({
     children,
     to,
+    className,
   }: {
     children: React.ReactNode;
     to: string;
-  }) => <a href={to}>{children}</a>,
+    className?: string;
+  }) => (
+    <a href={to} className={className}>
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock("@/hooks/useAudio", () => ({
@@ -35,7 +42,11 @@ vi.mock("@/hooks/useContent", () => ({
 }));
 
 describe("GlobalSearchDialog & ConjugationDrawer", () => {
-  it("recognizes Ctrl+K and Cmd+K shortcuts", () => {
+  afterEach(() => {
+    setExamTimedLock(false);
+  });
+
+  it("recognizes Ctrl+K and Cmd+K shortcuts and blocks them during timed exam lock", () => {
     expect(
       isGlobalSearchShortcut({ key: "k", ctrlKey: true, metaKey: false }),
     ).toBe(true);
@@ -48,6 +59,19 @@ describe("GlobalSearchDialog & ConjugationDrawer", () => {
     expect(
       isGlobalSearchShortcut({ key: "j", ctrlKey: true, metaKey: false }),
     ).toBe(false);
+
+    setExamTimedLock(true);
+    expect(
+      isGlobalSearchShortcut({ key: "k", ctrlKey: true, metaKey: false }),
+    ).toBe(false);
+    expect(
+      isGlobalSearchShortcut({ key: "K", ctrlKey: false, metaKey: true }),
+    ).toBe(false);
+
+    setExamTimedLock(false);
+    expect(
+      isGlobalSearchShortcut({ key: "k", ctrlKey: true, metaKey: false }),
+    ).toBe(true);
   });
 
   it("renders SSR safely when pack is null", () => {
@@ -85,6 +109,10 @@ describe("GlobalSearchDialog & ConjugationDrawer", () => {
     expect(html).toContain("Chia 13 thể");
     expect(html).toContain("Nghe phát âm");
     expect(html).toContain("[2]");
+    const curriculumLink = html.match(/<a[^>]*>Mở trong giáo trình<\/a>/)?.[0];
+    expect(curriculumLink).toBeTruthy();
+    expect(curriculumLink).toContain("min-h-11");
+    expect(curriculumLink).not.toContain("min-h-8");
   });
 
   it("renders ConjugationDrawer with 13 conjugated forms and link to /ngu-phap/cach-chia", () => {

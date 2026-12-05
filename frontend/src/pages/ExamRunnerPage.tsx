@@ -41,6 +41,7 @@ import type {
 } from "@/core/exam/types";
 import { GUEST_OWNER } from "@/core/progress";
 import { useContent } from "@/hooks/useContent";
+import { setExamTimedLock } from "@/hooks/useExamTimedLock";
 import {
   useActiveExamAttempt,
   useExamAttempts,
@@ -762,6 +763,13 @@ function ExamRunnerSession({
   const runningDeadline = runningSection
     ? deadlineMs[runningSection.key]
     : undefined;
+
+  useEffect(() => {
+    setExamTimedLock(runningIndex >= 0);
+    return () => {
+      setExamTimedLock(false);
+    };
+  }, [runningIndex]);
 
   useEffect(() => {
     if (runningIndex < 0 || !runningSection || runningDeadline === undefined) {

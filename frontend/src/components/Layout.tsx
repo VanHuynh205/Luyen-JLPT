@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useContent } from "@/hooks/useContent";
+import { useExamTimedLock } from "@/hooks/useExamTimedLock";
 import { Link, Outlet, useMatch } from "@tanstack/react-router";
 import {
   BarChart3,
@@ -228,6 +229,7 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
     Partial<Record<MobileMenuKey, HTMLButtonElement | null>>
   >({});
   const year = new Date().getFullYear();
+  const examLocked = useExamTimedLock();
 
   const activePopoverTab =
     openMenu !== null
@@ -302,8 +304,14 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
               type="button"
               variant="outline"
               size="sm"
+              disabled={examLocked}
+              aria-disabled={examLocked ? "true" : undefined}
               onClick={openGlobalSearch}
-              aria-label="Tra nhanh (Ctrl+K)"
+              aria-label={
+                examLocked
+                  ? "Tra nhanh bị khóa khi đang làm bài thi tính giờ"
+                  : "Tra nhanh (Ctrl+K)"
+              }
               data-ocid="nav.search.button"
               className="min-h-11 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground"
             >

@@ -1,5 +1,6 @@
+import { setExamTimedLock } from "@/hooks/useExamTimedLock";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Layout } from "./Layout";
 
 const state = vi.hoisted(() => ({
@@ -48,6 +49,10 @@ beforeEach(() => {
   state.signedIn = false;
   state.progress = { synced: false, queued: 0 };
   state.preference = { synced: false, pending: false };
+});
+
+afterEach(() => {
+  setExamTimedLock(false);
 });
 
 it.each(["loading", "error"])(
@@ -114,4 +119,24 @@ it("includes Luyện đề in desktop/sheet nav while keeping 5 FR-39 mobile bot
   expect(bottomBar).toContain("Luyện đề");
   expect(bottomBar).toContain("Tra cứu");
   expect(bottomBar).toContain("Tiến độ");
+});
+
+it("disables the header global search button while a timed exam section is locked", () => {
+  setExamTimedLock(false);
+  const unlockedHtml = renderToStaticMarkup(<Layout />);
+  const unlockedBtn = unlockedHtml.match(
+    /<button[^>]*data-ocid="nav\.search\.button"[^>]*>/,
+  )?.[0];
+  expect(unlockedBtn).toBeTruthy();
+  expect(unlockedBtn).not.toMatch(/\sdisabled(?:=""|[\s>])/);
+  expect(unlockedBtn).not.toContain('aria-disabled="true"');
+
+  setExamTimedLock(true);
+  const lockedHtml = renderToStaticMarkup(<Layout />);
+  const lockedBtn = lockedHtml.match(
+    /<button[^>]*data-ocid="nav\.search\.button"[^>]*>/,
+  )?.[0];
+  expect(lockedBtn).toBeTruthy();
+  expect(lockedBtn).toMatch(/\sdisabled(?:=""|[\s>])/);
+  expect(lockedBtn).toContain('aria-disabled="true"');
 });

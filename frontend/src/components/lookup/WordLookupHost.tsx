@@ -43,6 +43,13 @@ const DEFAULT_CLOZE_NOTEBOOK_TITLE = "Câu khai thác";
 const DEFAULT_LOOKUP_NOTEBOOK_TITLE = "Từ đã tra";
 const KANJI_CHAR_RE = /[\u4e00-\u9faf]/g;
 
+export function buildClozeNotebookItemId(
+  notebookId: string,
+  dedupeKey: string,
+): string {
+  return buildDeterministicUuidV4(`cloze|${notebookId}|${dedupeKey}`);
+}
+
 function truncateChars(value: string, maxChars: number): string {
   const chars = [...value];
   return chars.length <= maxChars ? value : chars.slice(0, maxChars).join("");
@@ -210,12 +217,12 @@ export function WordLookupHost({
         audioKey: selection.audioKey,
       });
       const dedupeKey = buildClozeDedupeKey(cloze.sentenceJa, cloze.targetWord);
-      const itemId = buildDeterministicUuidV4(dedupeKey);
       const notebookId = await ensureDefaultNotebook(
         owner,
         DEFAULT_CLOZE_NOTEBOOK_TITLE,
         "Thẻ Cloze điền khuyết khai thác 1 chạm từ bài đọc, ví dụ ngữ pháp và đề thi.",
       );
+      const itemId = buildClozeNotebookItemId(notebookId, dedupeKey);
       await notebookStore.upsertItem(owner, {
         id: itemId,
         notebookId,

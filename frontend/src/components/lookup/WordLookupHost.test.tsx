@@ -1,4 +1,5 @@
 import { ExamQuestionCard } from "@/components/exam/ExamQuestionCard";
+import { buildClozeDedupeKey } from "@/core/cloze/extract";
 import { miniPack } from "@/core/content/__fixtures__/mini-pack";
 import type { ExamQuestion } from "@/core/exam/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -6,7 +7,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { InteractiveJaText } from "./InteractiveJaText";
-import { WordLookupHost } from "./WordLookupHost";
+import { WordLookupHost, buildClozeNotebookItemId } from "./WordLookupHost";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
@@ -172,5 +173,25 @@ describe("WordLookupHost", () => {
       <WordLookupHost selection={null} onClose={() => {}} />,
     );
     expect(html).toBe("");
+  });
+
+  it("scopes deterministic Cloze itemId per notebookId to avoid cross-user PK collisions and re-mine conflicts", () => {
+    const dedupeKey = buildClozeDedupeKey(
+      "図書館で日本語を勉強します。",
+      "勉強",
+    );
+    const nbA = "11111111-1111-4111-8111-111111111111";
+    const nbB = "22222222-2222-4222-8222-222222222222";
+    const uuidV4Re =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+    const idA1 = buildClozeNotebookItemId(nbA, dedupeKey);
+    const idA2 = buildClozeNotebookItemId(nbA, dedupeKey);
+    const idB = buildClozeNotebookItemId(nbB, dedupeKey);
+
+    expect(idA1).toMatch(uuidV4Re);
+    expect(idB).toMatch(uuidV4Re);
+    expect(idA1).toBe(idA2);
+    expect(idA1).not.toBe(idB);
   });
 });
