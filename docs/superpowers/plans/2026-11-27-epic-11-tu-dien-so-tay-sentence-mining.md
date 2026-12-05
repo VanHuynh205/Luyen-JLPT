@@ -49,7 +49,7 @@
   - `export function conjugateJapanese(word: string, reading: string, wordClass: WordClass): ConjugationRow[]`
   - `export function inferWordClass(word: string, reading: string, wordType?: string): WordClass | null`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Tạo `frontend/src/core/japanese/normalize.test.ts` kiểm tra:
 ```ts
@@ -142,12 +142,12 @@ describe("conjugateJapanese (13 forms + exceptions)", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/japanese/`
 Expected: FAIL với lỗi không tìm thấy module `./normalize` và `./conjugate`.
 
-- [ ] **Step 3: Implement `normalize.ts`, `conjugate.ts` and re-export from `kanji-library/search.ts`**
+- [x] **Step 3: Implement `normalize.ts`, `conjugate.ts` and re-export from `kanji-library/search.ts`**
 
 - Cài đặt `normalizeQuery` và `romajiToHiragana` trong `frontend/src/core/japanese/normalize.ts` (di chuyển logic từ `frontend/src/components/kanji-library/search.ts:4-18` và để `search.ts` tái xuất `normalizeQuery as normalize` nhằm tránh trùng lặp).
 - Cài đặt `conjugateJapanese` và `inferWordClass` trong `frontend/src/core/japanese/conjugate.ts`:
@@ -155,17 +155,17 @@ Expected: FAIL với lỗi không tìm thấy module `./normalize` và `./conjug
   - Xử lý rõ danh sách ngoại lệ nhóm I đuôi `-iru/-eru` (`帰る`, `走る`, `知る`, `切る`, `入る`, `要る`, `滑る`, `喋る`, `減る`, `焦る`, `限る`, `握る`), `行く/いく`, `ある`, `問う/請う`, `いらっしゃる/おっしゃる/くださる/なさる/ござる` (đuôi `-います`), `する`/`来る`, tính từ `いい`/`よい`.
   - Gắn `conjugationRuleId` khớp bảng `conjugations.json` (22 quy tắc trong gói N4) để UI liên kết thẳng về `/ngu-phap/cach-chia`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/japanese/ src/components/kanji-library/search.test.ts`
 Expected: PASS tất cả test case.
 
-- [ ] **Step 5: Security & QA Gate**
+- [x] **Step 5: Security & QA Gate**
 
 Run: `pnpm --filter @luyen/frontend typecheck && pnpm --filter @luyen/frontend check`
 Expected: 0 lỗi TypeScript và Biome; không phát sinh lời gọi mạng hay phụ thuộc React trong `frontend/src/core/japanese/`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add frontend/src/core/japanese/normalize.ts frontend/src/core/japanese/normalize.test.ts frontend/src/core/japanese/conjugate.ts frontend/src/core/japanese/conjugate.test.ts frontend/src/components/kanji-library/search.ts
@@ -195,7 +195,7 @@ git commit -m "feat(core): add pure TS 13-form Japanese conjugator and unified q
   - `export interface SemanticAuditReport { accepted: DictEntry[]; rejected: Array<{ id: string; word: string; reason: string }>; minnaOverlapCount: number; minnaMismatchWarnings: Array<{ word: string; dictVi: string; minnaVi: string }>; }`
   - `export function auditAndBuildDictPack(rawEntries: unknown[], minnaVocab: VocabWord[], kanjiumPitch: Map<string, number[]>): SemanticAuditReport` trong `infra/scripts/src/dict-pack.ts`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Tạo `frontend/src/core/dictionary/validate.test.ts` (khóa `SEC-E11-02`/`SEC-E11-03` và Review Focus #5):
 ```ts
@@ -275,12 +275,12 @@ describe("auditAndBuildDictPack semantic QA gate", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/dictionary/validate.test.ts && pnpm --filter @luyen/infra-scripts test -- src/dict-pack.test.ts`
 Expected: FAIL vì các module chưa tồn tại.
 
-- [ ] **Step 3: Harden `safeJsonParse` in `core/extensions/validate.ts`, implement `core/dictionary/validate.ts` and `infra/scripts/src/dict-pack.ts`**
+- [x] **Step 3: Harden `safeJsonParse` in `core/extensions/validate.ts`, implement `core/dictionary/validate.ts` and `infra/scripts/src/dict-pack.ts`**
 
 - Củng cố `safeJsonParse` trong `frontend/src/core/extensions/validate.ts` dùng reviver lọc khóa nguy hiểm (`__proto__`, `constructor`, `prototype`) kết hợp kiểm tra độ sâu đệ quy (trả về lỗi tường minh nếu sâu `> 16` hoặc JSON hỏng).
 - Cài đặt `validateDictPack` trong `frontend/src/core/dictionary/validate.ts`: kiểm tra `id === "dict-javi-core"`, `entryCount === entries.length`, mỗi mục có `sensesVi` khác rỗng không chứa thẻ HTML (`/<[^>]+>/`), không chứa ký tự `\0`, `license === "CC-BY-SA-4.0"`.
@@ -291,17 +291,17 @@ Expected: FAIL vì các module chưa tồn tại.
     2. Gắn cao độ Pitch Accent từ Kanjium theo khóa `word|reading`.
     3. Đối chiếu chéo 100% từ trùng với `infra/content/n4/vocabulary.json` (`1.182` từ): xuất báo cáo sai lệch nghĩa `minnaMismatchWarnings` để biên tập viên duyệt tay trước khi đóng gói và xuất `sha256` vào `extensions-index.json`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/dictionary/validate.test.ts && pnpm --filter @luyen/infra-scripts test -- src/dict-pack.test.ts`
 Expected: PASS 100%.
 
-- [ ] **Step 5: Security & QA Gate (`SEC-E11-03`)**
+- [x] **Step 5: Security & QA Gate (`SEC-E11-03`)**
 
 Run: `pnpm --filter @luyen/frontend typecheck && pnpm --filter @luyen/infra-scripts typecheck && pnpm --filter @luyen/infra-scripts check`
 Expected: PASS, 0 lỗi; `safeJsonParse` chặn được Prototype Pollution và `validateDictPack` từ chối mọi nội dung HTML.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add frontend/src/core/extensions/validate.ts frontend/src/core/dictionary/types.ts frontend/src/core/dictionary/validate.ts frontend/src/core/dictionary/validate.test.ts infra/scripts/src/dict-pack.ts infra/scripts/src/dict-pack.test.ts infra/scripts/package.json
@@ -336,7 +336,7 @@ git commit -m "feat(dictionary): harden safeJsonParse and add semantic-audited J
   - `export function buildUnifiedSearchIndex(pack: ContentPack, extEntries?: readonly DictEntry[]): UnifiedSearchIndex`
   - `export function GlobalSearchDialog(): JSX.Element` (lắng nghe `Ctrl+K` / `Cmd+K` và sự kiện mở từ nút kính lúp trên Header/Mobile tab `Tra cứu`).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Tạo `frontend/src/core/dictionary/search.test.ts` (khóa ưu tiên Minna + ngân sách `< 50 ms` trên `30.000` mục + Review Focus #5):
 ```ts
@@ -390,12 +390,12 @@ describe("buildUnifiedSearchIndex", () => {
 
 Tạo `frontend/src/components/dictionary/GlobalSearchDialog.test.tsx`: kiểm tra bấm `Ctrl+K` mở hộp thoại, gõ từ tiếng Nhật hoặc Việt bỏ dấu hiện kết quả có nút nghe, nút mở bảng chia 13 thể (khi là động từ/tính từ) và link về `/ngu-phap/cach-chia`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/dictionary/search.test.ts src/components/dictionary/GlobalSearchDialog.test.tsx`
 Expected: FAIL do các file chưa tồn tại.
 
-- [ ] **Step 3: Implement Unified Search Index, `GlobalSearchDialog`, Header button & License Attribution**
+- [x] **Step 3: Implement Unified Search Index, `GlobalSearchDialog`, Header button & License Attribution**
 
 - Cài đặt `buildUnifiedSearchIndex` trong `frontend/src/core/dictionary/search.ts`:
   - Lập chỉ mụcMap chính xác (`exactMap`) + danh sách chuỗi đã `normalizeQuery()` sẵn 1 lần lúc khởi tạo để mọi truy vấn JA→VI, VI→JA (bỏ dấu), Kana và Romaji đạt `< 50 ms` trên `30.000` mục.
@@ -404,17 +404,17 @@ Expected: FAIL do các file chưa tồn tại.
 - Gắn nút kính lúp `Tra nhanh (Ctrl+K)` vào `frontend/src/components/Layout.tsx:141-145` (không đổi route cũ).
 - Cập nhật `frontend/src/pages/AboutPage.tsx:44-63`: bổ sung ghi nguồn **JMdict/EDICT (EDRDG, CC BY-SA 4.0)** kèm liên kết `<ExternalLink href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">` (Kanjium đã có từ Epic 9), đồng thời bổ sung URL chính xác đó vào `opener:allow-open-url` ở `desktop/src-tauri/capabilities/default.json`, `mobile/src-tauri/capabilities/default.json` và cập nhật assertion tương ứng trong `tests/mobile/android-release.test.mjs:78-82`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/dictionary/ src/components/dictionary/ && node --test tests/mobile/android-release.test.mjs`
 Expected: PASS tất cả test, thời gian tìm `30.000` mục `< 50 ms`, opener allowlist khớp `android-release.test.mjs`.
 
-- [ ] **Step 5: Security & QA Gate**
+- [x] **Step 5: Security & QA Gate**
 
 Run: `pnpm --filter @luyen/frontend typecheck && pnpm --filter @luyen/frontend check`
 Expected: PASS; kiểm tra tĩnh không có `dangerouslySetInnerHTML`, không có fetch ra ngoài khi tìm kiếm.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add frontend/src/core/dictionary/search.ts frontend/src/core/dictionary/search.test.ts frontend/src/hooks/useGlobalSearch.ts frontend/src/components/dictionary/ frontend/src/components/Layout.tsx frontend/src/pages/AboutPage.tsx desktop/src-tauri/capabilities/default.json mobile/src-tauri/capabilities/default.json tests/mobile/android-release.test.mjs
@@ -438,7 +438,7 @@ git commit -m "feat(dictionary): add unified Ctrl+K search, 13-form conjugation 
   - `export interface MinnaKnowledgeGraph { forWord(word: string, reading?: string): CrossLinkTarget[]; forKanji(kanjiChar: string): CrossLinkTarget[]; forGrammarId(grammarId: string): CrossLinkTarget[]; forSentence(sentenceJa: string): CrossLinkTarget[]; }`
   - `export function buildMinnaKnowledgeGraph(pack: ContentPack): MinnaKnowledgeGraph`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Tạo `frontend/src/core/content/knowledgeGraph.test.ts`:
 ```ts
@@ -470,29 +470,29 @@ describe("buildMinnaKnowledgeGraph", () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/content/knowledgeGraph.test.ts`
 Expected: FAIL do `./knowledgeGraph` chưa tồn tại.
 
-- [ ] **Step 3: Implement `knowledgeGraph.ts`, `MinnaCrossLinks.tsx`, and build-pack summary report**
+- [x] **Step 3: Implement `knowledgeGraph.ts`, `MinnaCrossLinks.tsx`, and build-pack summary report**
 
 - Cài đặt `buildMinnaKnowledgeGraph(pack)` trong `frontend/src/core/content/knowledgeGraph.ts`:
   - Lập chỉ mục 2 chiều hoàn toàn xác định (0% AI) từ `pack`: từ vựng ↔ bài Minna (`/tu-vung`), chữ Kanji ↔ họ từ ghép & bài học (`/kanji/tra-cuu`), động từ ↔ `verbPairs` (`/ngu-phap/tu-dong-tha-dong`) & `keigo` (`/ngu-phap/kinh-ngu`) & `conjugations` (`/ngu-phap/cach-chia`), mẫu ngữ pháp ↔ `buildComparisonLinks()` (`/ngu-phap/so-sanh/$comparisonId`).
 - Cài đặt `MinnaCrossLinks.tsx`: hiển thị tối đa 6 chip liên kết 1 chạm (`min-h-11`, `lang="ja"` cho nhãn tiếng Nhật) để nhúng trong `GlobalSearchDialog`, `WordLookupHost` và `ReadingDetailPage`.
 - Mở rộng `infra/scripts/src/build-packs.ts` in thống kê kiểm chứng số cạnh đồ thị Minna khi chạy `pnpm packs:build` (không làm thay đổi schema hay làm hỏng `manifest.json` của N4).
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/content/knowledgeGraph.test.ts && pnpm --filter @luyen/infra-scripts test -- src/build-packs.test.ts`
 Expected: PASS.
 
-- [ ] **Step 5: Security & QA Gate**
+- [x] **Step 5: Security & QA Gate**
 
 Run: `pnpm packs:verify && pnpm --filter @luyen/frontend typecheck`
 Expected: `packs:verify` xanh 100%, giữ nguyên 1.182/118/388/148/403 N4.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add frontend/src/core/content/knowledgeGraph.ts frontend/src/core/content/knowledgeGraph.test.ts frontend/src/components/lookup/MinnaCrossLinks.tsx infra/scripts/src/build-packs.ts
@@ -526,7 +526,7 @@ git commit -m "feat(content): build deterministic Minna knowledge graph cross-li
   - `export function InteractiveJaText(props: { text: string; enabled: boolean; furiganaMode?: "all" | "adaptive" | "off"; mastered?: ReadonlySet<string>; sourceLabel: string; sentenceTranslationVi?: string; audioKey?: string; onSelectWord: (ctx: { surface: string; sentenceJa: string; sourceLabel: string; sentenceTranslationVi?: string; audioKey?: string }) => void; className?: string; }): JSX.Element`
   - `export function WordLookupHost(props: { selection: LookupSelection | null; onClose: () => void; onSaveToNotebook: (item: NotebookItemDraft) => Promise<void>; onCreateCloze: (payload: ClozeCardPayload) => Promise<void>; }): JSX.Element`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Tạo `frontend/src/core/cloze/extract.test.ts`:
 ```ts
@@ -567,12 +567,12 @@ Tạo `frontend/src/components/lookup/WordLookupHost.test.tsx` khóa Review Focu
 - Kiểm tra `ExamQuestionCard` với `locked={true}` (đã nộp bài) cho phép chạm vào từ để mở `WordLookupHost`, hiển thị Hán Việt, nghĩa, nút `Nghe`, nút `Lưu sổ tay` và nút `Tạo thẻ Cloze` (1 chạm).
 - Kiểm tra trên viewport hẹp (`< 768px`), `WordLookupHost` render dạng Bottom Sheet với class `max-h-[45dvh]`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/cloze/extract.test.ts src/components/lookup/WordLookupHost.test.tsx`
 Expected: FAIL vì chưa có file.
 
-- [ ] **Step 3: Implement Cloze extractor, `InteractiveJaText`, `WordLookupHost`, and page integrations**
+- [x] **Step 3: Implement Cloze extractor, `InteractiveJaText`, `WordLookupHost`, and page integrations**
 
 - Cài đặt `extractSentenceCloze` trong `frontend/src/core/cloze/extract.ts`: loại bỏ cú pháp `{base|reading}` và `[[...]]` trước khi tách câu theo dấu `[。！？\n]`, tìm câu chứa `targetWord` gần `offsetHint` nhất, thay bằng `【 ___ 】`, cắt tối đa `400` ký tự để luôn nằm gọn trong ngân sách payload `<= 4.096` bytes (`SEC-E11-01`).
 - Cài đặt `InteractiveJaText.tsx`: tách câu thành các token ứng viên khớp từ điển Minna/mở rộng (longest-match không gọi mạng, không dùng `innerHTML`) giữ nguyên `<RubyText>` khi có furigana; khi `enabled={false}` chỉ render `<RubyText>` thuần.
@@ -584,17 +584,17 @@ Expected: FAIL vì chưa có file.
   - `frontend/src/pages/GrammarDetailPage.tsx:215-247`: giữ nguyên `useFuriganaPreference` + `useMasteredKanji`; gắn `InteractiveJaText` với `text={furiganaMode === "off" ? example.japanese : (example.reading || example.japanese)}`, `furiganaMode` và `mastered` trong mục `Ví dụ` (tuyệt đối không thêm quiz hay thay đổi 4 phần cốt lõi của trang chi tiết ngữ pháp).
   - `frontend/src/pages/ExamRunnerPage.tsx:790-860` và `frontend/src/components/exam/ExamQuestionCard.tsx:46-55,187-238`: gắn `WordLookupHost` ở cấp phiên xem lại đề thi (`ExamRunnerPage`) và truyền `enabled={locked}` cho `promptText`/`scriptText` trong `ExamQuestionCard` để chỉ cho phép tra từ + Cloze sau khi nộp bài (`submitted`/`timed_out`), khóa tuyệt đối lúc đang đếm giờ (`in_progress`).
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/cloze/ src/components/lookup/ src/pages/ReadingDetailPage.test.tsx`
 Expected: PASS tất cả test, kể cả test Review Focus #2 (khóa tra từ khi `locked={false}`).
 
-- [ ] **Step 5: Security & QA Gate**
+- [x] **Step 5: Security & QA Gate**
 
 Run: `pnpm --filter @luyen/frontend typecheck && pnpm --filter @luyen/frontend check`
 Expected: PASS; kiểm tra không còn dùng `innerHTML`/`dangerouslySetInnerHTML`, tất cả nút trên sheet đạt `min-h-11` (`44px`).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add frontend/src/core/cloze/ frontend/src/components/lookup/ frontend/src/pages/ReadingDetailPage.tsx frontend/src/pages/GrammarDetailPage.tsx frontend/src/pages/ExamRunnerPage.tsx frontend/src/components/exam/ExamQuestionCard.tsx
@@ -633,7 +633,7 @@ git commit -m "feat(lookup): add click-to-lookup popover/sheet and 1-tap sentenc
   - `export const notebookStore: { listNotebooks(owner: string): Promise<NotebookRecord[]>; saveNotebook(owner: string, input: Pick<NotebookRecord, "id" | "title" | "description">): Promise<NotebookRecord>; softDeleteNotebook(owner: string, id: string): Promise<void>; listItems(owner: string, notebookId: string): Promise<NotebookItemRecord[]>; upsertItem(owner: string, item: Omit<NotebookItemRecord, "owner" | "updatedAt">): Promise<NotebookItemRecord>; softDeleteItem(owner: string, itemId: string): Promise<void>; }`
   - Route `/so-tay` (`NotebooksPage.tsx`) cho CRUD sổ tay, lọc/tìm mục và nút **"Ôn FSRS sổ tay này"**.
 
-- [ ] **Step 1: Write the failing tests (pgTAP RLS/IDOR/Cap + Dexie `purgeOwner`)**
+- [x] **Step 1: Write the failing tests (pgTAP RLS/IDOR/Cap + Dexie `purgeOwner`)**
 
 Tạo `backend/supabase/tests/notebooks.test.sql` (khóa `SEC-E11-01`, `SEC-T07` và Review Focus #3):
 - Test 1: Tài khoản chưa xác nhận email bị từ chối `INSERT` vào `public.notebooks` (`42501`).
@@ -682,12 +682,12 @@ describe("notebookStore & purgeOwner isolation", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/adapters/local-store/notebooks.test.ts`
 Expected: FAIL vì `./notebooks` và bảng Dexie `notebooks`/`notebookItems` chưa tồn tại.
 
-- [ ] **Step 3: Implement Supabase migration, Dexie v4 store, Sync wiring, and `/so-tay` UI**
+- [x] **Step 3: Implement Supabase migration, Dexie v4 store, Sync wiring, and `/so-tay` UI**
 
 - Viết `backend/supabase/migrations/20261127000500_notebooks_and_items.sql`:
   - `public.notebooks`: `id uuid primary key` (CHECK UUID v4), `user_id uuid not null references auth.users(id) on delete cascade`, `title text not null check (char_length(title) between 1 and 120 and position(chr(0) in title) = 0)`, `description text not null default '' check (char_length(description) <= 500 and position(chr(0) in description) = 0)`, `deleted_at timestamptz`, `client_updated_at timestamptz not null`, `server_updated_at timestamptz not null`, `unique (user_id, id)`.
@@ -703,17 +703,17 @@ Expected: FAIL vì `./notebooks` và bảng Dexie `notebooks`/`notebookItems` ch
   - `supabase-sync/index.ts`: tham số hóa metadata theo `ProgressKind` (`{ hasLevel, onConflict, ignoreDuplicates, cursorIdColumn }`); với `"notebooks"` và `"notebook_items"`, đặt `hasLevel: false` (chỉ `select("user_id,client_updated_at,server_updated_at,...")`), `onConflict: "id"`, `ignoreDuplicates: false` (LWW upsert), `cursorIdColumn: "id"`, và giữ giới hạn lô `<= 100` bản ghi/request.
 - Tạo trang `/so-tay` (`frontend/src/pages/NotebooksPage.tsx`, đăng ký trong `frontend/src/App.tsx`): tạo/sửa/xóa mềm sổ tay, xem danh sách mục (từ, kanji, ngữ pháp, Cloze), và nút **"Ôn FSRS sổ tay này"** nạp trực tiếp tập thẻ vào trình ôn FSRS (Epic 8).
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @luyen/frontend test -- src/adapters/local-store/notebooks.test.ts src/adapters/supabase-sync/index.test.ts`
 Expected: PASS 100%.
 
-- [ ] **Step 5: Security & QA Gate (`SEC-E11-01`, `SEC-T04`, `SEC-T07`)**
+- [x] **Step 5: Security & QA Gate (`SEC-E11-01`, `SEC-T04`, `SEC-T07`)**
 
 Run: `supabase test db --workdir backend` (chạy `backend/supabase/tests/notebooks.test.sql`) và `pnpm --filter @luyen/frontend typecheck`
 Expected: Toàn bộ pgTAP assertions (IDOR FK kép, RLS unconfirmed email, giới hạn 200 sổ / 20.000 mục, CHECK payload `<= 4096B`, LWW) PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add backend/supabase/migrations/20261127000500_notebooks_and_items.sql backend/supabase/tests/notebooks.test.sql frontend/src/core/notebook/types.ts frontend/src/core/notebook/validate.ts frontend/src/adapters/local-store/notebooks.ts frontend/src/adapters/local-store/notebooks.test.ts frontend/src/adapters/local-store/db.ts frontend/src/adapters/local-store/progress.ts frontend/src/core/progress/index.ts frontend/src/adapters/supabase-sync/index.ts frontend/src/hooks/useNotebooks.ts frontend/src/pages/NotebooksPage.tsx frontend/src/App.tsx
@@ -739,7 +739,7 @@ git commit -m "feat(notebook): add unlimited synced notebooks with composite-FK 
   - `export function exportNotebookAnki(items: readonly NotebookItemRecord[], format: "tsv" | "csv" | "json", deckTag: string): { filename: string; mimeType: string; content: string }`
   - `export function parseAnkiImportBytes(bytes: Uint8Array, format: "tsv" | "csv" | "json"): Result<Array<Pick<NotebookItemRecord, "itemType" | "front" | "reading" | "hanViet" | "meaning" | "note" | "payload">>, { code: "too-large" | "invalid-utf8" | "too-many-rows" | "cell-too-long" | "malformed"; detail: string }>`
 
-- [ ] **Step 1: Write the failing tests (`SEC-E11-02`, `SEC-T11` & Review Focus #4)**
+- [x] **Step 1: Write the failing tests (`SEC-E11-02`, `SEC-T11` & Review Focus #4)**
 
 Tạo `frontend/src/core/notebook/ankiCodec.test.ts`:
 ```ts
@@ -810,12 +810,12 @@ describe("ankiCodec security & Anki compatibility (SEC-T11)", () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/notebook/ankiCodec.test.ts`
 Expected: FAIL vì `ankiCodec.ts` chưa tồn tại.
 
-- [ ] **Step 3: Implement `ankiCodec.ts` and `AnkiTransferDialog.tsx`**
+- [x] **Step 3: Implement `ankiCodec.ts` and `AnkiTransferDialog.tsx`**
 
 - Cài đặt `frontend/src/core/notebook/ankiCodec.ts`:
   - Các cột xuất chuẩn Anki (7 cột): `Kanji`, `Furigana`, `HanViet`, `Nghia`, `ViDu`, `GhiChu`, `Tag`.
@@ -825,17 +825,17 @@ Expected: FAIL vì `ankiCodec.ts` chưa tồn tại.
   - `parseAnkiImportBytes`: kiểm `bytes.byteLength <= 5 * 1024 * 1024` trước tiên; giải mã bằng `new TextDecoder("utf-8", { fatal: true })`; kiểm số dòng `<= 5_000`, mỗi ô `<= 1_000` ký tự; gọi `safeJsonParse(..., 16)` cho JSON; gọi `stripHtmlToPlainText()` trên mọi trường chuỗi.
 - Cài đặt `AnkiTransferDialog.tsx` gắn vào `NotebooksPage.tsx`: cho xuất 1 chạm (`.tsv` khuyên dùng cho Anki, `.csv` cho Excel, `.json` sao lưu đầy đủ) và nhập file có xem trước 5 dòng đầu + hiển thị rõ lỗi tiếng Việt nếu tệp bị từ chối.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/notebook/ankiCodec.test.ts`
 Expected: PASS 100%.
 
-- [ ] **Step 5: Security & QA Gate (`SEC-E11-02`, `SEC-T11`)**
+- [x] **Step 5: Security & QA Gate (`SEC-E11-02`, `SEC-T11`)**
 
 Run: `pnpm --filter @luyen/frontend typecheck && pnpm --filter @luyen/frontend check`
 Expected: PASS; xác minh không có `innerHTML` hay `eval`, mọi ca `SEC-T11` xanh.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add frontend/src/core/notebook/ankiCodec.ts frontend/src/core/notebook/ankiCodec.test.ts frontend/src/components/notebook/AnkiTransferDialog.tsx frontend/src/pages/NotebooksPage.tsx
@@ -856,7 +856,7 @@ git commit -m "feat(notebook): add Anki TSV/CSV/JSON export and import with form
 - Produces:
   - Tích hợp in phiếu tập viết Genkoyoshi cho tập chữ Kanji đã lưu trong bất kỳ Sổ tay cá nhân nào (tái sử dụng `KanjiWritingSheetDialog` từ Epic 10, không nhân bản mã in) và bộ kiểm thử E2E Playwright bao phủ toàn bộ Epic 11.
 
-- [ ] **Step 1: Write the failing unit & E2E tests**
+- [x] **Step 1: Write the failing unit & E2E tests**
 
 Tạo `frontend/src/pages/NotebooksPage.test.tsx`: kiểm tra sổ tay có các mục `itemType: "kanji"` hiển thị nút `"In phiếu tập viết Kanji"` (`min-h-11`), mở `KanjiWritingSheetDialog` với đúng danh sách Kanji trong sổ tay, gắn `lang="ja"`, và không chứa `<script>` hay `dangerouslySetInnerHTML`.
 
@@ -866,17 +866,17 @@ Tạo `tests/web/dictionary-notebooks.spec.ts` kiểm tra trọn vòng khép kí
 3. Mở `/so-tay` → thấy thẻ Cloze vừa khai thác trong sổ tay → xuất tệp `.tsv` kiểm tra không lỗi font tiếng Nhật/Việt và công thức nguy hiểm bị trung hòa.
 4. Mở `/luyen-de/$examId` đang làm dở (`in_progress`) → xác nhận chạm từ KHÔNG mở popup tra từ; sau khi nộp phần → chạm từ mở được popup.
 
-- [ ] **Step 2: Run unit test to verify it fails**
+- [x] **Step 2: Run unit test to verify it fails**
 
 Run: `pnpm --filter @luyen/frontend test -- src/pages/NotebooksPage.test.tsx`
 Expected: FAIL vì nút in phiếu tập viết trên `NotebooksPage.tsx` chưa được nối.
 
-- [ ] **Step 3: Wire `KanjiWritingSheetDialog` into `NotebooksPage.tsx` and complete E2E spec**
+- [x] **Step 3: Wire `KanjiWritingSheetDialog` into `NotebooksPage.tsx` and complete E2E spec**
 
 - Nối `KanjiWritingSheetDialog` (từ Epic 10) vào `frontend/src/pages/NotebooksPage.tsx` để xuất phiếu tập viết PDF cho các chữ Kanji trong sổ tay đang chọn (nút `min-h-11`, kích hoạt `window.print()`).
 - Hoàn thiện `tests/web/dictionary-notebooks.spec.ts`.
 
-- [ ] **Step 4: Run unit & E2E verification suite**
+- [x] **Step 4: Run unit & E2E verification suite**
 
 Run:
 ```bash
@@ -886,12 +886,12 @@ pnpm e2e:web -- tests/web/dictionary-notebooks.spec.ts
 ```
 Expected: Tất cả unit test, `packs:verify`, `typecheck`, `check`, `build` và E2E Playwright `dictionary-notebooks.spec.ts` đều PASS.
 
-- [ ] **Step 5: Security & QA Gate (Epic 11 Closure)**
+- [x] **Step 5: Security & QA Gate (Epic 11 Closure)**
 
 - Xác nhận 0 yêu cầu mạng ra domain ngoài khi chạy `dictionary-notebooks.spec.ts` ở chế độ offline (`AD-18`).
 - Xác nhận toàn bộ 3 kiểm soát bảo mật `SEC-E11-01`, `SEC-E11-02`, `SEC-E11-03` và các ca `SEC-T04`, `SEC-T07`, `SEC-T11` đều đã xanh.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add frontend/src/pages/NotebooksPage.tsx frontend/src/pages/NotebooksPage.test.tsx tests/web/dictionary-notebooks.spec.ts
