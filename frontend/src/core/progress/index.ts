@@ -5,6 +5,8 @@ import {
   type ExamSectionAttemptStatus,
   type ExamSectionAttemptSummary,
 } from "../exam/types";
+import type { SrsCardRecord, SrsReviewRecord } from "../srs/types";
+import { validateSrsCard, validateSrsReview } from "../srs/validate";
 import {
   KanjiQuizMode,
   type KanjiQuizResult,
@@ -60,6 +62,14 @@ export type ProgressRow = Base &
     | ({ kind: "kanji_quiz_attempts" } & Omit<KanjiQuizInput, "id">)
     | ({ kind: "reading_attempts" } & Omit<ReadingAttemptInput, "id">)
     | ({ kind: "exam_attempts" } & Omit<ExamAttemptProgressInput, "id">)
+    | ({ kind: "srs_cards" } & Omit<
+        SrsCardRecord,
+        "owner" | "level" | "updatedAt"
+      >)
+    | ({ kind: "srs_reviews" } & Omit<
+        SrsReviewRecord,
+        "id" | "owner" | "level" | "reviewedAt"
+      >)
   );
 
 export type ProgressKind = ProgressRow["kind"];
@@ -69,10 +79,16 @@ export const PROGRESS_KINDS: readonly ProgressKind[] = [
   "kanji_quiz_attempts",
   "reading_attempts",
   "exam_attempts",
+  "srs_cards",
+  "srs_reviews",
 ];
 
 export function isState(row: ProgressRow) {
-  return row.kind === "card_status" || row.kind === "grammar_learned";
+  return (
+    row.kind === "card_status" ||
+    row.kind === "grammar_learned" ||
+    row.kind === "srs_cards"
+  );
 }
 
 export function timestampKey(value: string): string {
@@ -114,6 +130,43 @@ export function validateProgressRow(row: ProgressRow) {
     ) {
       throw new Error("Invalid progress state");
     }
+    return;
+  }
+  if (row.kind === "srs_cards") {
+    if (row.id !== `${row.cardType}:${row.itemId}`) {
+      throw new Error("Invalid SRS card progress id");
+    }
+    validateSrsCard({
+      owner: row.owner,
+      level: row.level,
+      cardType: row.cardType,
+      itemId: row.itemId,
+      state: row.state,
+      stability: row.stability,
+      difficulty: row.difficulty,
+      reps: row.reps,
+      lapses: row.lapses,
+      dueAt: row.dueAt,
+      lastReviewAt: row.lastReviewAt,
+      updatedAt: row.updatedAt,
+    });
+    return;
+  }
+  if (row.kind === "srs_reviews") {
+    validateSrsReview({
+      id: row.id,
+      owner: row.owner,
+      level: row.level,
+      cardType: row.cardType,
+      itemId: row.itemId,
+      rating: row.rating,
+      stateBefore: row.stateBefore,
+      stateAfter: row.stateAfter,
+      stabilityAfter: row.stabilityAfter,
+      difficultyAfter: row.difficultyAfter,
+      durationMs: row.durationMs,
+      reviewedAt: row.updatedAt,
+    });
     return;
   }
   if (row.kind === "exam_attempts") {
@@ -288,6 +341,8 @@ export function summarizeProgress(rows: ProgressRow[]): ProgressSummary {
         break;
       }
       case "exam_attempts":
+      case "srs_cards":
+      case "srs_reviews":
         break;
     }
   }

@@ -798,3 +798,145 @@ it("retries upsert cleanly when 23505 clears before conflict lookup", async () =
   ).resolves.toBeUndefined();
   expect(requests.map((r) => r.method)).toEqual(["POST", "GET", "GET", "POST"]);
 });
+
+it("pushes srs_cards with LWW merge-duplicates and srs_reviews with append-only ignore-duplicates, and pulls both", async () => {
+  const reviewId = "60000000-0000-4000-8000-000000000001";
+  const cardRow: ProgressRow = {
+    owner,
+    level: "n4",
+    id: "vocab:vocab-001",
+    kind: "srs_cards",
+    cardType: "vocab",
+    itemId: "vocab-001",
+    state: 2,
+    stability: 4.5,
+    difficulty: 5.1,
+    reps: 2,
+    lapses: 0,
+    dueAt: "2026-12-01T08:00:00.000Z",
+    lastReviewAt: "2026-11-27T08:00:00.000Z",
+    updatedAt: "2026-11-27T08:00:00.000Z",
+  };
+  const reviewRow: ProgressRow = {
+    owner,
+    level: "n4",
+    id: reviewId,
+    kind: "srs_reviews",
+    cardType: "vocab",
+    itemId: "vocab-001",
+    rating: 3,
+    stateBefore: 0,
+    stateAfter: 2,
+    stabilityAfter: 4.5,
+    difficultyAfter: 5.1,
+    durationMs: 1400,
+    updatedAt: "2026-11-27T08:00:00.000Z",
+  };
+
+  const { remote, requests } = setupHandler(async (request, url) => {
+    if (request.method === "POST") {
+      return Response.json(null);
+    }
+    if (url.pathname.endsWith("/srs_cards")) {
+      return Response.json([
+        {
+          user_id: owner,
+          level: "n4",
+          card_type: "vocab",
+          item_id: "vocab-001",
+          state: 2,
+          stability: 4.5,
+          difficulty: 5.1,
+          reps: 2,
+          lapses: 0,
+          due_at: "2026-12-01T08:00:00.000Z",
+          last_review_at: "2026-11-27T08:00:00.000Z",
+          client_updated_at: "2026-11-27T08:00:00.000Z",
+          server_updated_at: time,
+        },
+      ]);
+    }
+    if (url.pathname.endsWith("/srs_reviews")) {
+      return Response.json([
+        {
+          id: reviewId,
+          user_id: owner,
+          level: "n4",
+          card_type: "vocab",
+          item_id: "vocab-001",
+          rating: 3,
+          state_before: 0,
+          state_after: 2,
+          stability_after: 4.5,
+          difficulty_after: 5.1,
+          duration_ms: 1400,
+          client_updated_at: "2026-11-27T08:00:00.000Z",
+          server_updated_at: time,
+        },
+      ]);
+    }
+    throw new Error(`Unexpected ${request.method} ${url.toString()}`);
+  });
+
+  const signal = new AbortController().signal;
+  await remote.push(
+    owner,
+    [
+      { opId: "op-srs-card", owner, row: cardRow },
+      { opId: "op-srs-review", owner, row: reviewRow },
+    ],
+    signal,
+  );
+
+  const cardPush = requests.find(
+    (r) =>
+      r.method === "POST" && new URL(r.url).pathname.endsWith("/srs_cards"),
+  )!;
+  expect(new URL(cardPush.url).searchParams.get("on_conflict")).toBe(
+    "user_id,level,card_type,item_id",
+  );
+  expect(cardPush.headers.get("prefer")).toContain(
+    "resolution=merge-duplicates",
+  );
+
+  const reviewPush = requests.find(
+    (r) =>
+      r.method === "POST" && new URL(r.url).pathname.endsWith("/srs_reviews"),
+  )!;
+  expect(new URL(reviewPush.url).searchParams.get("on_conflict")).toBe("id");
+  expect(reviewPush.headers.get("prefer")).toContain(
+    "resolution=ignore-duplicates",
+  );
+
+  const pulledCards = await remote.pull(
+    owner,
+    "srs_cards",
+    { id: "vocab-000", serverUpdatedAt: time },
+    10,
+    signal,
+  );
+  expect(pulledCards).toHaveLength(1);
+  expect(pulledCards[0].row).toEqual(cardRow);
+  expect(pulledCards[0].cursor).toEqual({
+    id: "vocab-001",
+    serverUpdatedAt: time,
+  });
+  const cardPullUrl = new URL(requests[requests.length - 1].url);
+  expect(cardPullUrl.searchParams.get("order")).toBe(
+    "server_updated_at.asc,item_id.asc",
+  );
+
+  const pulledReviews = await remote.pull(
+    owner,
+    "srs_reviews",
+    { id: reviewId, serverUpdatedAt: time },
+    10,
+    signal,
+  );
+  expect(pulledReviews).toHaveLength(1);
+  expect(pulledReviews[0].row).toEqual(reviewRow);
+  expect(pulledReviews[0].cursor).toEqual({
+    id: reviewId,
+    serverUpdatedAt: time,
+  });
+});

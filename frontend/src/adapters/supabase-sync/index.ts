@@ -14,6 +14,7 @@ import {
   validateProgressRow,
 } from "../../core/progress";
 import type { KanjiQuizMode } from "../../core/progress/types";
+import type { SrsCardType, SrsRating, SrsState } from "../../core/srs/types";
 import type { ProgressRemote } from "../../core/sync";
 
 type WireBase = { user_id: string; level: Level; client_updated_at: string };
@@ -41,8 +42,32 @@ type WireRow = WireBase &
         started_at: string;
         completed_at: string | null;
       }
+    | {
+        card_type: SrsCardType;
+        item_id: string;
+        state: SrsState;
+        stability: number;
+        difficulty: number;
+        reps: number;
+        lapses: number;
+        due_at: string;
+        last_review_at: string | null;
+      }
+    | {
+        id: string;
+        card_type: SrsCardType;
+        item_id: string;
+        rating: SrsRating;
+        state_before: SrsState;
+        state_after: SrsState;
+        stability_after: number;
+        difficulty_after: number;
+        duration_ms: number;
+      }
   );
 type RemoteRow = WireRow & { server_updated_at: string };
+
+const MAX_PUSH_BATCH = 100;
 
 const columns = {
   card_status: "item_id,known",
@@ -51,10 +76,36 @@ const columns = {
   reading_attempts: "id,item_id,score,total",
   exam_attempts:
     "id,exam_id,status,attempt_number,total_score,total_questions,sections,answers,started_at,completed_at",
+  srs_cards:
+    "card_type,item_id,state,stability,difficulty,reps,lapses,due_at,last_review_at",
+  srs_reviews:
+    "id,card_type,item_id,rating,state_before,state_after,stability_after,difficulty_after,duration_ms",
 } satisfies Record<ProgressKind, string>;
 
+const onConflictByKind: Record<ProgressKind, string> = {
+  card_status: "user_id,level,item_id",
+  grammar_learned: "user_id,level,item_id",
+  kanji_quiz_attempts: "id",
+  reading_attempts: "id",
+  exam_attempts: "id",
+  srs_cards: "user_id,level,card_type,item_id",
+  srs_reviews: "id",
+};
+
+const ignoreDuplicatesByKind: Record<ProgressKind, boolean> = {
+  card_status: false,
+  grammar_learned: false,
+  kanji_quiz_attempts: true,
+  reading_attempts: true,
+  exam_attempts: false,
+  srs_cards: false,
+  srs_reviews: true,
+};
+
 function isStatus(kind: ProgressKind) {
-  return kind === "card_status" || kind === "grammar_learned";
+  return (
+    kind === "card_status" || kind === "grammar_learned" || kind === "srs_cards"
+  );
 }
 
 function cursorIdColumn(kind: ProgressKind): string {
@@ -103,6 +154,32 @@ function toWire(row: ProgressRow): WireRow {
         started_at: row.startedAt,
         completed_at: row.completedAt,
       };
+    case "srs_cards":
+      return {
+        ...base,
+        card_type: row.cardType,
+        item_id: row.itemId,
+        state: row.state,
+        stability: row.stability,
+        difficulty: row.difficulty,
+        reps: row.reps,
+        lapses: row.lapses,
+        due_at: row.dueAt,
+        last_review_at: row.lastReviewAt,
+      };
+    case "srs_reviews":
+      return {
+        ...base,
+        id: row.id,
+        card_type: row.cardType,
+        item_id: row.itemId,
+        rating: row.rating,
+        state_before: row.stateBefore,
+        state_after: row.stateAfter,
+        stability_after: row.stabilityAfter,
+        difficulty_after: row.difficultyAfter,
+        duration_ms: row.durationMs,
+      };
   }
 }
 
@@ -126,7 +203,12 @@ function fromWire(kind: ProgressKind, wire: RemoteRow): ProgressRow {
       total: wire.total,
       wrongItemIds: wire.wrong_item_ids,
     };
-  if (kind === "reading_attempts" && "id" in wire && "item_id" in wire)
+  if (
+    kind === "reading_attempts" &&
+    "id" in wire &&
+    "item_id" in wire &&
+    "score" in wire
+  )
     return {
       ...base,
       kind,
@@ -149,6 +231,35 @@ function fromWire(kind: ProgressKind, wire: RemoteRow): ProgressRow {
       answers: wire.answers,
       startedAt: wire.started_at,
       completedAt: wire.completed_at,
+    };
+  if (kind === "srs_cards" && "due_at" in wire)
+    return {
+      ...base,
+      kind,
+      id: `${wire.card_type}:${wire.item_id}`,
+      cardType: wire.card_type,
+      itemId: wire.item_id,
+      state: wire.state,
+      stability: wire.stability,
+      difficulty: wire.difficulty,
+      reps: wire.reps,
+      lapses: wire.lapses,
+      dueAt: wire.due_at,
+      lastReviewAt: wire.last_review_at,
+    };
+  if (kind === "srs_reviews" && "rating" in wire)
+    return {
+      ...base,
+      kind,
+      id: wire.id,
+      cardType: wire.card_type,
+      itemId: wire.item_id,
+      rating: wire.rating,
+      stateBefore: wire.state_before,
+      stateAfter: wire.state_after,
+      stabilityAfter: wire.stability_after,
+      difficultyAfter: wire.difficulty_after,
+      durationMs: wire.duration_ms,
     };
   throw new Error("Unexpected progress row");
 }
@@ -355,46 +466,54 @@ export function createSupabaseProgressRemote(
           }
         }
         if (!batch.size) continue;
-        throwIfAborted(signal);
-        const { error } = await client
-          .from(kind)
-          .upsert([...batch.values()].map(toWire), {
-            onConflict: status ? "user_id,level,item_id" : "id",
-            ignoreDuplicates: !status && !isExamAttempt,
-          })
-          .abortSignal(signal);
-        if (error) {
-          if (!isExamAttempt || !isExamConflictError(error)) {
-            throw error;
-          }
-          const examRows = [...batch.values()].filter(isExamAttemptRow);
-          if (examRows.length === 1) {
-            await resolveExamAttemptConflict(
-              client,
-              owner,
-              examRows[0],
-              error,
-              signal,
-            );
-          } else {
-            for (const examRow of examRows) {
-              throwIfAborted(signal);
-              const { error: singleError } = await client
-                .from("exam_attempts")
-                .upsert([toWire(examRow)], {
-                  onConflict: "id",
-                  ignoreDuplicates: false,
-                })
-                .abortSignal(signal);
-              if (!singleError) continue;
-              if (!isExamConflictError(singleError)) throw singleError;
+        const rowsToPush = [...batch.values()];
+        for (
+          let offset = 0;
+          offset < rowsToPush.length;
+          offset += MAX_PUSH_BATCH
+        ) {
+          const chunk = rowsToPush.slice(offset, offset + MAX_PUSH_BATCH);
+          throwIfAborted(signal);
+          const { error } = await client
+            .from(kind)
+            .upsert(chunk.map(toWire), {
+              onConflict: onConflictByKind[kind],
+              ignoreDuplicates: ignoreDuplicatesByKind[kind],
+            })
+            .abortSignal(signal);
+          if (error) {
+            if (!isExamAttempt || !isExamConflictError(error)) {
+              throw error;
+            }
+            const examRows = chunk.filter(isExamAttemptRow);
+            if (examRows.length === 1) {
               await resolveExamAttemptConflict(
                 client,
                 owner,
-                examRow,
-                singleError,
+                examRows[0],
+                error,
                 signal,
               );
+            } else {
+              for (const examRow of examRows) {
+                throwIfAborted(signal);
+                const { error: singleError } = await client
+                  .from("exam_attempts")
+                  .upsert([toWire(examRow)], {
+                    onConflict: "id",
+                    ignoreDuplicates: false,
+                  })
+                  .abortSignal(signal);
+                if (!singleError) continue;
+                if (!isExamConflictError(singleError)) throw singleError;
+                await resolveExamAttemptConflict(
+                  client,
+                  owner,
+                  examRow,
+                  singleError,
+                  signal,
+                );
+              }
             }
           }
         }
@@ -430,7 +549,10 @@ export function createSupabaseProgressRemote(
         timestampKey(wire.server_updated_at);
         return {
           row,
-          cursor: { serverUpdatedAt: wire.server_updated_at, id: row.id },
+          cursor: {
+            serverUpdatedAt: wire.server_updated_at,
+            id: row.kind === "srs_cards" ? row.itemId : row.id,
+          },
         };
       });
     },
