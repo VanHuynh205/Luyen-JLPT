@@ -1,3 +1,4 @@
+import { AnkiTransferDialog } from "@/components/notebook/AnkiTransferDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FsrsRatingBar } from "@/components/vocabulary/FsrsRatingBar";
+import type { ImportedNotebookItem } from "@/core/notebook/ankiCodec";
 import {
   NOTEBOOK_ITEM_TYPES,
   type NotebookItemRecord,
@@ -47,7 +49,15 @@ import {
   useUpsertNotebookItem,
 } from "@/hooks/useNotebooks";
 import { useReviewSrsCard, useSrsCards } from "@/hooks/useSrs";
-import { BookMarked, Brain, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import {
+  ArrowLeftRight,
+  BookMarked,
+  Brain,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -100,6 +110,7 @@ export default function NotebooksPage() {
 
   // Item create dialog
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
+  const [ankiDialogOpen, setAnkiDialogOpen] = useState(false);
   const [itemType, setItemType] = useState<NotebookItemType>("vocab");
   const [front, setFront] = useState("");
   const [reading, setReading] = useState("");
@@ -208,6 +219,23 @@ export default function NotebooksPage() {
     });
     setItemDialogOpen(false);
     toast.success("Đã thêm mục vào sổ tay.");
+  }
+
+  async function handleImportAnkiItems(imported: ImportedNotebookItem[]) {
+    if (!activeNotebook) return;
+    for (const entry of imported) {
+      await upsertItem.mutateAsync({
+        id: newUuid(),
+        notebookId: activeNotebook.id,
+        itemType: entry.itemType,
+        front: entry.front,
+        reading: entry.reading,
+        hanViet: entry.hanViet,
+        meaning: entry.meaning,
+        note: entry.note,
+        payload: entry.payload,
+      });
+    }
   }
 
   async function handleStartFsrsStudy() {
@@ -357,6 +385,15 @@ export default function NotebooksPage() {
             </CardContent>
           </Card>
         )}
+        {activeNotebook ? (
+          <AnkiTransferDialog
+            open={ankiDialogOpen}
+            onOpenChange={setAnkiDialogOpen}
+            notebookTitle={activeNotebook.title}
+            items={items}
+            onImportItems={handleImportAnkiItems}
+          />
+        ) : null}
       </section>
     );
   }
@@ -494,6 +531,16 @@ export default function NotebooksPage() {
                     >
                       <Plus className="mr-2 h-4 w-4" />
                       Thêm mục
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      data-ocid="notebooks.anki.button"
+                      onClick={() => setAnkiDialogOpen(true)}
+                    >
+                      <ArrowLeftRight className="mr-2 h-4 w-4" />
+                      Xuất / Nhập Anki
                     </Button>
                   </div>
                 </CardHeader>
@@ -759,6 +806,15 @@ export default function NotebooksPage() {
           </form>
         </DialogContent>
       </Dialog>
+      {activeNotebook ? (
+        <AnkiTransferDialog
+          open={ankiDialogOpen}
+          onOpenChange={setAnkiDialogOpen}
+          notebookTitle={activeNotebook.title}
+          items={items}
+          onImportItems={handleImportAnkiItems}
+        />
+      ) : null}
     </section>
   );
 }
