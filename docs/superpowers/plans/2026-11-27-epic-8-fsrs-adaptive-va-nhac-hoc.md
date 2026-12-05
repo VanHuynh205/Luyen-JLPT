@@ -66,7 +66,7 @@
 
 **Security & QA Gate:** Thuần TS 0 phụ thuộc ngoài; mọi giá trị đầu ra kẹp trong đúng biên CHECK Postgres (`SEC-E8-01`: `stability ∈ [0, 100000]`, `difficulty ∈ [0, 10]`, `reps/lapses ∈ [0, 100000]`, `durationMs ∈ [0, 3600000]`, không `NaN`/`Infinity`).
 
-- [ ] **Step 1: Write failing unit tests cho FSRS-5, đồng hồ lùi, soft migration và validator**
+- [x] **Step 1: Write failing unit tests cho FSRS-5, đồng hồ lùi, soft migration và validator**
 
 ```ts
 // frontend/src/core/srs/fsrs.test.ts
@@ -108,24 +108,24 @@ it("seeds legacy known=true card into Review state due +7 days and known=false i
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/srs/`
   Expected: FAIL (module chưa tồn tại).
 
-- [ ] **Step 3: Implement `types.ts`, `fsrs.ts`, `migration.ts`, `validate.ts`**
+- [x] **Step 3: Implement `types.ts`, `fsrs.ts`, `migration.ts`, `validate.ts`**
 
   1. `types.ts`: định nghĩa hằng `SRS_CARD_TYPES = ["vocab", "kanji", "compound", "cloze"] as const`, `SrsState`, `SrsRating`, `SrsCardRecord`, `SrsReviewRecord`.
   2. `fsrs.ts`: cài đặt công thức FSRS-5 tiêu chuẩn (19 trọng số mặc định `FSRS5_DEFAULT_WEIGHTS`, `REQUEST_RETENTION = 0.9`, `MAX_INTERVAL_DAYS = 36500`, `DECAY = -0.5`, `FACTOR = 19 / 81`), kẹp `elapsedDays = Math.max(0, ...)`, kẹp `difficulty ∈ [1, 10]`, `stability ∈ [0.1, 100000]`, bước ngắn học lại `10 phút` cho `Again` (`rating = 1`), và định dạng nhãn tiếng Việt (`"10 phút"`, `"1 ngày"`, `"4 ngày"`, `"2 tháng"`).
   3. `migration.ts`: triển khai `seedCardFromLegacyStatus` ánh xạ mềm không mất tiến độ v1.
   4. `validate.ts`: triển khai `validateSrsCard` và `validateSrsReview` đối chiếu chính xác toàn bộ ràng buộc `SEC-E8-01` (bao gồm kiểm `itemId` không chứa `\0`, UUID v4 cho `SrsReviewRecord.id`, timestamp hữu hạn).
 
-- [ ] **Step 4: Run unit tests, typecheck & biome check**
+- [x] **Step 4: Run unit tests, typecheck & biome check**
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/srs/ && pnpm typecheck && pnpm check`
   Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add frontend/src/core/srs/
@@ -153,7 +153,7 @@ it("seeds legacy known=true card into Review state due +7 days and known=false i
 
 **Security & QA Gate:** `SEC-E8-01`, `SEC-T07` (pgTAP chứng minh: chặn user chưa xác nhận email, chặn đọc/ghi chéo user, chặn ghi `server_updated_at`, chặn `stability = -1` / `NaN` / `Infinity`, chặn `rating = 5`, chặn `UPDATE`/`DELETE` trên `srs_reviews`, khóa bất biến `(user_id, level, card_type, item_id)`).
 
-- [ ] **Step 1: Write failing pgTAP tests `backend/supabase/tests/srs.test.sql` và Vitest sync tests**
+- [x] **Step 1: Write failing pgTAP tests `backend/supabase/tests/srs.test.sql` và Vitest sync tests**
 
 ```sql
 -- backend/supabase/tests/srs.test.sql (trích các ca bắt buộc SEC-T07)
@@ -169,12 +169,12 @@ select throws_ok($$delete from srs_reviews$$, '42501', null, 'srs_reviews is app
 
   Trong `frontend/src/adapters/supabase-sync/index.test.ts`: thêm test kiểm `push` cho `srs_cards` dùng `onConflict: "user_id,level,card_type,item_id"` (`ignoreDuplicates: false`) và `srs_reviews` dùng `onConflict: "id"` (`ignoreDuplicates: true`), đồng thời kiểm `pull` ánh xạ đủ trường và xác thực qua `validateProgressRow`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
   Run: `pnpm --filter @luyen/frontend test -- src/adapters/supabase-sync/`
   Expected: FAIL (`"srs_cards"` và `"srs_reviews"` chưa nằm trong `PROGRESS_KINDS`).
 
-- [ ] **Step 3: Implement migration `20261127000200_srs_fsrs.sql` và mở rộng `core/progress` + `supabase-sync`**
+- [x] **Step 3: Implement migration `20261127000200_srs_fsrs.sql` và mở rộng `core/progress` + `supabase-sync`**
 
   1. Tạo `backend/supabase/migrations/20261127000200_srs_fsrs.sql`:
      - `public.srs_cards`: PK `(user_id, level, card_type, item_id)`, CHECK `card_type IN ('vocab', 'kanji', 'compound', 'cloze')`, `char_length(item_id) BETWEEN 1 AND 128 AND position(E'\x00' in item_id) = 0`, `state IN (0, 1, 2, 3)`, `stability = stability AND stability BETWEEN 0 AND 100000`, `difficulty = difficulty AND difficulty BETWEEN 0 AND 10`, `reps BETWEEN 0 AND 100000`, `lapses BETWEEN 0 AND 100000`, `due_at` và `client_updated_at` trong `0001..9999`, `last_review_at` null hoặc trong `0001..9999`. Gắn statement-level trigger `progress_lock before insert or update on public.srs_cards for each statement execute function jlpt_private.lock_progress_writer()` và row-level trigger `jlpt_private.apply_srs_card_write()` khóa bất biến `(user_id, level, card_type, item_id)`, LWW theo `client_updated_at`, và cấp `server_updated_at` đơn điệu qua `jlpt_private.progress_cursors`.
@@ -183,12 +183,12 @@ select throws_ok($$delete from srs_reviews$$, '42501', null, 'srs_reviews is app
   2. Cập nhật `frontend/src/core/progress/index.ts`: thêm biến thể `"srs_cards"` (với `id = "${cardType}:${itemId}"` làm khóa cursor ổn định) và `"srs_reviews"` vào `ProgressRow` & `PROGRESS_KINDS`; `isState` trả `true` cho `"srs_cards"`; nối `validateSrsCard`/`validateSrsReview` vào `validateProgressRow`.
   3. Cập nhật `frontend/src/adapters/supabase-sync/index.ts`: thêm cột wire, `toWire`, `fromWire`; cấu hình bảng ánh xạ theo từng `kind` với `srs_cards` dùng `cursorIdColumn: "item_id"` trong `pull()` (vì `public.srs_cards` không có cột `id`), `onConflict: "user_id,level,card_type,item_id"` và `ignoreDuplicates: false` trong `push()`; `srs_reviews` dùng `cursorIdColumn: "id"`, `onConflict: "id"` và `ignoreDuplicates: true`.
 
-- [ ] **Step 4: Run Vitest & Supabase pgTAP tests**
+- [x] **Step 4: Run Vitest & Supabase pgTAP tests**
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/progress/ src/adapters/supabase-sync/ && supabase test db --workdir backend`
   Expected: PASS 100% unit tests và pgTAP (`progress.test.sql`, `exam_attempts.test.sql`, `srs.test.sql`).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add backend/supabase/migrations/20261127000200_srs_fsrs.sql backend/supabase/tests/srs.test.sql frontend/src/core/progress/index.ts frontend/src/adapters/supabase-sync/
@@ -220,7 +220,7 @@ select throws_ok($$delete from srs_reviews$$, '42501', null, 'srs_reviews is app
 
 **Security & QA Gate:** `SEC-E8-02`, `SEC-T04`: `progressStore.purgeOwner(owner)` xóa sạch `srsCards` và `srsReviews` của `owner` trong cùng transaction Dexie v4, bảo toàn 100% `ownerB`.
 
-- [ ] **Step 1: Write failing tests cho `srsStore`, soft migration idempotency và `purgeOwner`**
+- [x] **Step 1: Write failing tests cho `srsStore`, soft migration idempotency và `purgeOwner`**
 
 ```ts
 // frontend/src/adapters/local-store/srs.test.ts
@@ -245,12 +245,12 @@ it("mirrors rating >= 3 to card_status, queues both srs_cards and srs_reviews to
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
   Run: `pnpm --filter @luyen/frontend test -- src/adapters/local-store/srs.test.ts`
   Expected: FAIL (`srs.ts` chưa tồn tại).
 
-- [ ] **Step 3: Implement `srs.ts`, `useSrs.ts` và nối `progress.ts` + `AccountProgress.tsx`**
+- [x] **Step 3: Implement `srs.ts`, `useSrs.ts` và nối `progress.ts` + `AccountProgress.tsx`**
 
   1. Cập nhật kiểu TypeScript cho `db.srsCards: Table<SrsCardRecord, [string, Level, SrsCardType, string]>` và `db.srsReviews: Table<SrsReviewRecord, string>` trong `frontend/src/adapters/local-store/db.ts`.
   2. Tạo `frontend/src/adapters/local-store/srs.ts`:
@@ -263,12 +263,12 @@ it("mirrors rating >= 3 to card_status, queues both srs_cards and srs_reviews to
      - Xác nhận `purgeOwner` xóa `db.srsCards`, `db.srsReviews` và xóa cờ `srsMigrated:${owner}:*`.
   4. Tạo `frontend/src/hooks/useSrs.ts` và cập nhật `AccountProgress.tsx` `onChange` để invalidate `["srs", owner]` & `["activity", owner]`.
 
-- [ ] **Step 4: Run unit tests, typecheck & biome check**
+- [x] **Step 4: Run unit tests, typecheck & biome check**
 
   Run: `pnpm --filter @luyen/frontend test -- src/adapters/local-store/ && pnpm typecheck && pnpm check`
   Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add frontend/src/adapters/local-store/ frontend/src/hooks/useSrs.ts frontend/src/adapters/auth/AccountProgress.tsx
@@ -299,7 +299,7 @@ it("mirrors rating >= 3 to card_status, queues both srs_cards and srs_reviews to
 
 **Security & QA Gate:** Không thêm `.hanko` thứ hai trên `HomePage`/`VocabularyPage`; phím tắt `1–4` chỉ kích hoạt khi thẻ đã lật và không focus trong ô nhập liệu; vùng chạm `>= 44px` trên 360px (4 nút xếp lưới `grid-cols-2 sm:grid-cols-4`).
 
-- [ ] **Step 1: Write failing Playwright E2E test `tests/web/fsrs-review.spec.ts`**
+- [x] **Step 1: Write failing Playwright E2E test `tests/web/fsrs-review.spec.ts`**
 
 ```ts
 // tests/web/fsrs-review.spec.ts
@@ -316,12 +316,12 @@ test("flips flashcard, displays 4 FSRS buttons with interval hints, supports key
 });
 ```
 
-- [ ] **Step 2: Run E2E test to verify it fails**
+- [x] **Step 2: Run E2E test to verify it fails**
 
   Run: `pnpm build && pnpm e2e:web -- tests/web/fsrs-review.spec.ts`
   Expected: FAIL (`vocabulary.fsrs.rate_1` chưa tồn tại).
 
-- [ ] **Step 3: Implement `FsrsRatingBar.tsx`, cập nhật `VocabularyPage.tsx`, `HomePage.tsx`, `ProgressPanel.tsx`**
+- [x] **Step 3: Implement `FsrsRatingBar.tsx`, cập nhật `VocabularyPage.tsx`, `HomePage.tsx`, `ProgressPanel.tsx`**
 
   1. Tạo `frontend/src/components/vocabulary/FsrsRatingBar.tsx`: 4 nút ngang gọn (`grid-cols-2 sm:grid-cols-4 gap-2`), mỗi nút `min-h-12` hiển thị nhãn (`Quên` / `Khó` / `Tốt` / `Dễ`), phím tắt `1`–`4` (ẩn trên mobile), và khoảng thời gian dự kiến từ `previewIntervals(card, nowIso)`.
   2. Cập nhật `frontend/src/pages/VocabularyPage.tsx`:
@@ -331,12 +331,12 @@ test("flips flashcard, displays 4 FSRS buttons with interval hints, supports key
   3. Cập nhật `frontend/src/components/home/ProgressPanel.tsx` & `HomePage.tsx`: nhận `dueCount?: number`; hiển thị 1 dòng gọn `"Thẻ FSRS đến hạn hôm nay: N thẻ"` kèm link `/tu-vung?mode=due` khi `dueCount > 0`.
   4. Cập nhật 4 bộ kiểm thử hiện có đang bấm trực tiếp `[data-ocid="vocabulary.mark_known_button"]` khi chưa lật thẻ (`tests/web/routes.spec.ts:63`, `tests/web/guest-progress.spec.ts:7`, `tests/web/accounts.local.spec.ts:79`, `tests/desktop/smoke.mjs:276`): đổi sang lật `[data-ocid="flashcard.card"]` rồi bấm `[data-ocid="vocabulary.fsrs.rate_3"]` (`"Tốt"`), đồng thời giữ nguyên assertion kiểm `[data-ocid="flashcard.status_badge"]` hiển thị `"Đã thuộc"` (do `reviewCard` gương `rating >= 3` sang `card_status.known = true`).
 
-- [ ] **Step 4: Run unit tests, typecheck, biome check & Playwright E2E**
+- [x] **Step 4: Run unit tests, typecheck, biome check & Playwright E2E**
 
   Run: `pnpm typecheck && pnpm check && pnpm test && pnpm build && pnpm e2e:web -- tests/web/fsrs-review.spec.ts tests/web/routes.spec.ts tests/web/guest-progress.spec.ts`
   Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add frontend/src/components/vocabulary/FsrsRatingBar.tsx frontend/src/pages/VocabularyPage.tsx frontend/src/pages/HomePage.tsx frontend/src/components/home/ProgressPanel.tsx tests/web/fsrs-review.spec.ts tests/web/routes.spec.ts tests/web/guest-progress.spec.ts tests/web/accounts.local.spec.ts tests/desktop/smoke.mjs
@@ -367,7 +367,7 @@ test("flips flashcard, displays 4 FSRS buttons with interval hints, supports key
 
 **Security & QA Gate:** **Bắt buộc giữ trạng thái trống (`AGENTS.md`, `FR-40`):** khi `isEmpty === true` (bao gồm `srsReviews.length === 0`), `/tien-do` chỉ hiện `"Bạn chưa có tiến độ nào ở cấp độ này"`, tuyệt đối không hiện `StudyHeatmap`, không hiện `DailyGoalCard`, không hiện `0%` hay `0 ngày`.
 
-- [ ] **Step 1: Write failing unit tests cho `computeStudyActivity` và Playwright kiểm empty-state vs populated heatmap**
+- [x] **Step 1: Write failing unit tests cho `computeStudyActivity` và Playwright kiểm empty-state vs populated heatmap**
 
 ```ts
 // frontend/src/core/progress/activity.test.ts
@@ -404,12 +404,12 @@ it("does not break active streak if user has studied yesterday and not yet today
   - Case 1 (người mới 0 tiến độ): mở `/tien-do` → thấy `"Bạn chưa có tiến độ nào ở cấp độ này"`, `[data-ocid="progress.heatmap"]` không tồn tại, không có chuỗi `"0%"`.
   - Case 2 (sau khi ôn 1 thẻ FSRS): mở `/tien-do` → thấy `[data-ocid="progress.daily_goal"]` và `[data-ocid="progress.heatmap"]` đủ 84 ô với `1 ngày liên tiếp`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/progress/activity.test.ts`
   Expected: FAIL (`activity.ts` chưa tồn tại).
 
-- [ ] **Step 3: Implement `activity.ts`, `StudyHeatmap.tsx`, `DailyGoalCard.tsx` và nối vào `ProgressPage.tsx` & `AccountPage.tsx`**
+- [x] **Step 3: Implement `activity.ts`, `StudyHeatmap.tsx`, `DailyGoalCard.tsx` và nối vào `ProgressPage.tsx` & `AccountPage.tsx`**
 
   1. Tạo `frontend/src/core/progress/activity.ts`: dẫn xuất thuần từ danh sách sự kiện hoàn thành (`srsReviews`, `kanjiResults`, `readingResults`, `examAttempts` có phần đã nộp/hoàn thành), gom theo khóa ngày cục bộ `YYYY-MM-DD`, tính `currentStreak`, `longestStreak`, `todayCount`, và 84 ô gần nhất (12 tuần) với 5 mức đậm `0..4` theo tỷ lệ so với `dailyGoal`.
   2. Tạo `frontend/src/components/progress/DailyGoalCard.tsx`: hiển thị tiến độ mục tiêu ngày (`todayCount / dailyGoal lượt ôn`), chuỗi hiện tại (`currentStreak ngày liên tiếp`) và kỷ lục (`longestStreak ngày`).
@@ -417,12 +417,12 @@ it("does not break active streak if user has studied yesterday and not yet today
   4. Cập nhật `frontend/src/pages/ProgressPage.tsx`: nạp `useSrsReviews` (90 ngày gần nhất), thêm `srsReviews.length === 0` vào điều kiện `isEmpty` (vẫn giữ nguyên màn hình trống khi chưa có tiến độ nào), và chỉ render `<DailyGoalCard />` + `<StudyHeatmap />` khi `!isEmpty`.
   5. Cập nhật `frontend/src/pages/AccountPage.tsx`: thêm mục chọn mục tiêu ngày (`10 / 20 / 30 / 50` lượt ôn/ngày, mặc định `20`) lưu vào `db.settings`.
 
-- [ ] **Step 4: Run unit tests, typecheck, biome check & Playwright E2E**
+- [x] **Step 4: Run unit tests, typecheck, biome check & Playwright E2E**
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/progress/ && pnpm typecheck && pnpm check && pnpm build && pnpm e2e:web -- tests/web/progress-streak-heatmap.spec.ts`
   Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add frontend/src/core/progress/activity.ts frontend/src/core/progress/activity.test.ts frontend/src/components/progress/StudyHeatmap.tsx frontend/src/components/progress/DailyGoalCard.tsx frontend/src/pages/ProgressPage.tsx frontend/src/pages/AccountPage.tsx tests/web/progress-streak-heatmap.spec.ts
@@ -456,7 +456,7 @@ it("does not break active streak if user has studied yesterday and not yet today
 
 **Security & QA Gate:** Thuần thuật toán cục bộ 0% AI; không bao giờ ẩn furigana của từ ghép khi còn chữ Kanji chưa vững (Review Focus #4); giữ `lang="ja"` chuẩn trợ năng.
 
-- [ ] **Step 1: Write failing unit tests cho `extractMasteredTerms` và `shouldHideFurigana` (Review Focus #4)**
+- [x] **Step 1: Write failing unit tests cho `extractMasteredTerms` và `shouldHideFurigana` (Review Focus #4)**
 
 ```ts
 // frontend/src/core/exam/adaptiveRuby.test.ts
@@ -480,12 +480,12 @@ it("hides furigana when exact word is mastered or all kanji characters in base a
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/exam/adaptiveRuby.test.ts`
   Expected: FAIL.
 
-- [ ] **Step 3: Implement `adaptiveRuby.ts`, `useMasteredKanji.ts`, nâng cấp `useFuriganaPreference.ts`, `RubyText.tsx` và UI**
+- [x] **Step 3: Implement `adaptiveRuby.ts`, `useMasteredKanji.ts`, nâng cấp `useFuriganaPreference.ts`, `RubyText.tsx` và UI**
 
   1. Tạo `frontend/src/core/exam/adaptiveRuby.ts`: trích xuất danh sách từ và chữ Kanji đã đạt `state === 2 && stability >= minStabilityDays && lapses <= 1` từ `srsCards` đối chiếu với `pack.{vocabulary,kanji,compounds}`; trong `shouldHideFurigana(base, mastered)` kiểm: nếu `mastered.words.has(base)` thì trả `true`; nếu không, trích tất cả ký tự Kanji (`[\u4e00-\u9faf\u3400-\u4dbf]`) trong `base` và chỉ trả `true` khi có ít nhất 1 Kanji và **mọi** chữ Kanji đó đều nằm trong `mastered.kanjiChars`.
   2. Nâng cấp `frontend/src/hooks/useFuriganaPreference.ts` sang 3 chế độ `FuriganaMode = "always" | "adaptive" | "off"` (tương thích ngược nếu `db.settings` cũ lưu boolean `true`/`false`).
@@ -493,12 +493,12 @@ it("hides furigana when exact word is mastered or all kanji characters in base a
   4. Cập nhật `frontend/src/components/exam/RubyText.tsx`: khi `furiganaMode === "off"`, chỉ render `segment.base`; khi `furiganaMode === "adaptive"` và `shouldHideFurigana(segment.base, mastered)` đúng, ẩn `<rt>` mặc định nhưng gắn nút/span có thể chạm/bấm (`aria-label="Hiện cách đọc ..."`) để hiện lại `<rt>` tạm thời nếu người học quên đột xuất.
   5. Cập nhật `ReadingDetailPage.tsx`, `GrammarDetailPage.tsx` và `AccountPage.tsx` dùng bộ chọn 3 chế độ (`Luôn hiện` / `Thông minh` / `Ẩn`).
 
-- [ ] **Step 4: Run unit tests, typecheck, biome check & Playwright E2E**
+- [x] **Step 4: Run unit tests, typecheck, biome check & Playwright E2E**
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/exam/adaptiveRuby.test.ts && pnpm typecheck && pnpm check && pnpm build && pnpm e2e:web -- tests/web/adaptive-furigana.spec.ts`
   Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add frontend/src/core/exam/adaptiveRuby.ts frontend/src/core/exam/adaptiveRuby.test.ts frontend/src/hooks/useMasteredKanji.ts frontend/src/hooks/useFuriganaPreference.ts frontend/src/components/exam/RubyText.tsx frontend/src/pages/ReadingDetailPage.tsx frontend/src/pages/GrammarDetailPage.tsx frontend/src/pages/AccountPage.tsx tests/web/adaptive-furigana.spec.ts
@@ -536,7 +536,7 @@ it("hides furigana when exact word is mastered or all kanji characters in base a
 
 **Security & QA Gate:** `SEC-E8-03`: nội dung thông báo màn hình khóa tuyệt đối tổng quát (không email, không username, không ghi chú/sổ tay); quyền `notification` chỉ cấp cho cửa sổ `"main"` ở cả Desktop và Mobile; không có máy chủ push hay kết nối mạng ngoài; xử lý từ chối quyền mượt mà không crash (Review Focus #5).
 
-- [ ] **Step 1: Write failing unit tests cho `buildReminderPayload` (`SEC-E8-03`) và `syncLocalStudyReminder` (Review Focus #5)**
+- [x] **Step 1: Write failing unit tests cho `buildReminderPayload` (`SEC-E8-03`) và `syncLocalStudyReminder` (Review Focus #5)**
 
 ```ts
 // frontend/src/core/notifications/reminder.test.ts
@@ -560,12 +560,12 @@ it("returns permission-denied cleanly without throwing when OS rejects notificat
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/notifications/ src/adapters/native/localNotifications.test.ts`
   Expected: FAIL.
 
-- [ ] **Step 3: Implement `reminder.ts`, `localNotifications.ts`, Tauri plugin wiring & UI trong `AccountPage.tsx`**
+- [x] **Step 3: Implement `reminder.ts`, `localNotifications.ts`, Tauri plugin wiring & UI trong `AccountPage.tsx`**
 
   1. Tạo `frontend/src/core/notifications/reminder.ts`: hàm thuần tính thời điểm hẹn tiếp theo (hôm nay nếu chưa tới `hour:minute`, ngược lại +1 ngày) và tạo nội dung thông báo hoàn toàn tổng quát (`dueCount > 0` → `"Bạn có ${dueCount} thẻ đến hạn ôn hôm nay."`, `dueCount === 0` → `"Dành 10 phút ôn tập hôm nay để giữ nhịp học."`), cố định `DAILY_REMINDER_ID = 4001` để lần hẹn sau thay thế sạch lịch cũ.
   2. Thêm `tauri-plugin-notification` (ghim phiên bản Tauri 2 tương thích) vào `desktop/src-tauri/Cargo.toml` + `main.rs`, `mobile/src-tauri/Cargo.toml` + `lib.rs`, và `@tauri-apps/plugin-notification` vào `frontend/package.json`.
@@ -573,12 +573,12 @@ it("returns permission-denied cleanly without throwing when OS rejects notificat
   4. Tạo `frontend/src/adapters/native/localNotifications.ts`: kiểm `isTauri()` (nếu trên Web trả `{ ok: false, reason: "not-native" }`), kiểm/xin quyền khi `config.enabled === true`, hủy lịch cũ (`cancel([DAILY_REMINDER_ID])`), rồi đặt lịch mới bằng `sendNotification({ ...payload, schedule: Schedule.at(payload.at, false, true) })`; khi `config.enabled === false` chỉ hủy lịch cũ.
   5. Cập nhật `frontend/src/pages/AccountPage.tsx` (thêm thẻ `"Nhắc học hằng ngày"` có công tắc bật/tắt + ô chọn giờ `<input type="time">` khi `isTauri()`, báo rõ tiếng Việt nếu người dùng từ chối quyền thông báo; trên Web hiện ghi chú nhẹ nhắc học cục bộ có trên bản app Desktop/Android) và `frontend/src/App.tsx` (đồng bộ lại lịch khi `dueCount` thay đổi).
 
-- [ ] **Step 4: Run unit tests, typecheck, biome check & scaffold verification**
+- [x] **Step 4: Run unit tests, typecheck, biome check & scaffold verification**
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/notifications/ src/adapters/native/localNotifications.test.ts && pnpm typecheck && pnpm check && node mobile/scripts/validate-scaffold.mjs --config-only`
   Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add frontend/src/core/notifications/ frontend/src/adapters/native/localNotifications.ts frontend/src/adapters/native/localNotifications.test.ts desktop/src-tauri/ mobile/src-tauri/ frontend/package.json pnpm-lock.yaml frontend/src/pages/AccountPage.tsx frontend/src/App.tsx
@@ -589,9 +589,9 @@ it("returns permission-denied cleanly without throwing when OS rejects notificat
 
 ## Epic 8 Verification Gate (Trước khi nối Epic 9 & 11)
 
-- [ ] Chạy trọn bộ kiểm chứng cuối Epic:
+- [x] Chạy trọn bộ kiểm chứng cuối Epic:
   - `pnpm typecheck && pnpm check && pnpm test`
   - `supabase test db --workdir backend` (`progress.test.sql`, `exam_attempts.test.sql`, `srs.test.sql`)
   - `pnpm build && pnpm e2e:web` (`fsrs-review.spec.ts`, `progress-streak-heatmap.spec.ts`, `adaptive-furigana.spec.ts` + toàn bộ regression suite)
-  - `node mobile/scripts/validate-scaffold.mjs`
+  - `node mobile/scripts/validate-scaffold.mjs` *(đã kiểm `--config-only` PASS)*
 - [ ] Xác nhận tay: ôn 20 thẻ FSRS khi tắt mạng → mở lại thấy lịch ôn giữ nguyên → lên mạng đồng bộ sang thiết bị thứ hai không mất lịch sử `srs_reviews`; `/tien-do` giữ đúng `"Bạn chưa có tiến độ nào ở cấp độ này"` khi chưa học; Adaptive Furigana ẩn đúng `<rt>` chữ đã vững và giữ nguyên chữ ghép chưa vững; nhắc học cục bộ trên Android/Desktop hiển thị đúng số thẻ đến hạn không lộ dữ liệu cá nhân.

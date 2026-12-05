@@ -95,7 +95,7 @@
 
 **Security & QA Gate:** `SEC-E9-01` (URL chỉ cho phép `https:` ngoài localhost dev/test; `sizeBytes <= 104_857_600`; `uncompressedSizeBytes <= 104_857_600`; `safeJsonParse` chặn `__proto__`/`constructor`/`prototype` và độ sâu `<= 16`; `isSafeEntryPath` chặn `..` và `\0`).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `frontend/src/core/extensions/validate.test.ts` and `infra/scripts/src/extensions.test.ts`:
 
@@ -174,12 +174,12 @@ describe("validateExtensionsIndex", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/extensions/validate.test.ts`
 Expected: FAIL with module `./validate` not found.
 
-- [ ] **Step 3: Implement extension types, strict validator, and infra verification helper**
+- [x] **Step 3: Implement extension types, strict validator, and infra verification helper**
 
 1. Create `frontend/src/core/extensions/types.ts` with the exact types and `ExtensionPackStore` port listed in `Produces`.
 2. Create `frontend/src/core/extensions/validate.ts`:
@@ -190,12 +190,12 @@ Expected: FAIL with module `./validate` not found.
    - `validateExtensionsIndex(raw, options)`: rejects duplicate `id`, invalid semver, invalid 64-hex `sha256`, unknown `id` outside `EXTENSION_PACK_IDS`, or size `> MAX_EXTENSION_BYTES`.
 3. Create `infra/scripts/src/extensions.ts` exporting `writeExtensionsIndex(outDir: string, index: ExtensionsIndex): void` and `verifyExtensionsIndex(root: string): string[]`, and invoke `verifyExtensionsIndex(root)` inside `infra/scripts/src/packs.ts:143-150` whenever `frontend/public/packs/extensions-index.json` exists.
 
-- [ ] **Step 4: Run tests and verify**
+- [x] **Step 4: Run tests and verify**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/extensions/validate.test.ts && pnpm --filter @luyen/infra-scripts test -- src/extensions.test.ts && pnpm typecheck`
 Expected: PASS (all unit tests green, 0 TypeScript errors).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src/core/extensions/ infra/scripts/src/extensions.ts infra/scripts/src/extensions.test.ts infra/scripts/src/packs.ts
@@ -235,7 +235,7 @@ git commit -m "feat(extensions): add AD-13 extension pack schema, validator and 
 
 **Security & QA Gate:** `SEC-E9-01`: tính SHA-256 trên byte thô TRƯỚC khi giải nén/parse; ngắt stream ngay khi vượt `sizeBytes` hoặc `100 MB`; giới hạn tỷ lệ/dung lượng giải nén `<= 100 MB`; xóa sạch dữ liệu tạm khi lỗi; capability `tauri-plugin-fs` khóa chặt trong `$APPDATA/extensions/**` trên cả Desktop lẫn Mobile; không đụng `Cache Storage`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `frontend/src/adapters/extensions/extensionTransport.test.ts` and `frontend/src/adapters/extensions/dexieExtensionStore.test.ts`:
 
@@ -305,12 +305,12 @@ In `dexieExtensionStore.test.ts`, assert:
 2. Failed SHA-256 verification leaves 0 partial rows in `db.extensionPacks`.
 3. `estimateQuota()` calls `navigator.storage.persist()` when available and returns `{ usageBytes, quotaBytes, persisted }`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/adapters/extensions/`
 Expected: FAIL with modules not found.
 
-- [ ] **Step 3: Implement Dexie v4 `extensionPacks` schema, transport, Dexie store, and Tauri FS scope**
+- [x] **Step 3: Implement Dexie v4 `extensionPacks` schema, transport, Dexie store, and Tauri FS scope**
 
 1. Update `frontend/src/adapters/local-store/db.ts:21-43`:
    - Add `ExtensionPackRow` union (`{ packId: ExtensionPackId; entryKey: "__meta__"; meta: InstalledExtensionMeta }` | `{ packId: ExtensionPackId; entryKey: string; blob: Blob }`) and table `extensionPacks: Table<ExtensionPackRow, [string, string]>`.
@@ -326,12 +326,12 @@ Expected: FAIL with modules not found.
    - On Tauri Desktop/Mobile (`isTauri()`), stores `tar-opus` blobs under `BaseDirectory.AppData` path `extensions/${packId}/${entryKey}` via `@tauri-apps/plugin-fs` while keeping metadata in `db.extensionPacks` (and falls back cleanly to `dexieExtensionStore` for small JSON packs).
    - Add `@tauri-apps/plugin-fs` to `frontend/package.json`, `tauri-plugin-fs` to `desktop/src-tauri/Cargo.toml` + `src/main.rs` and `mobile/src-tauri/Cargo.toml` + `src/lib.rs`, and add scoped fs permissions strictly restricted to `[{ "path": "$APPDATA/extensions/**" }]` in `desktop/src-tauri/capabilities/default.json` and `mobile/src-tauri/capabilities/default.json`.
 
-- [ ] **Step 4: Run tests and verify**
+- [x] **Step 4: Run tests and verify**
 
 Run: `pnpm --filter @luyen/frontend test -- src/adapters/extensions/ src/adapters/local-store/db.test.ts && pnpm typecheck`
 Expected: PASS (all extension transport, Dexie store, and Dexie v3→v4 migration tests green).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src/adapters/local-store/db.ts frontend/src/adapters/extensions/ frontend/package.json desktop/src-tauri/ mobile/src-tauri/
@@ -359,7 +359,7 @@ git commit -m "feat(extensions): implement ExtensionPackStore on Dexie v4 and sc
 
 **Security & QA Gate:** `SEC-E9-02` & `SEC-T06(a..e)`: bucket `public = false`; RLS `storage.objects` chỉ cho `SELECT` khi `has_confirmed_email()` và `name ~ '^[a-z0-9/_.-]+$' and position('..' in name) = 0`; 0 quyền `INSERT/UPDATE/DELETE` cho `anon`/`authenticated`; `sign-audio-pack` xác thực JWT thật qua `/auth/v1/user`, kiểm `email_confirmed_at`, chặn `../`, áp rate limit `30/giờ/user` (`429` ở lượt 31), TTL `<= 300s`, không bao giờ log `?token=`.
 
-- [ ] **Step 1: Write the failing tests (Deno + pgTAP covering `SEC-T06`)**
+- [x] **Step 1: Write the failing tests (Deno + pgTAP covering `SEC-T06`)**
 
 Add tests to `backend/supabase/tests/functions.test.ts` importing `signAudioPack` from `../functions/_shared/sign-audio-pack.ts`:
 
@@ -460,12 +460,12 @@ Create `backend/supabase/tests/audio_packs.test.sql` (pgTAP) asserting:
 - Confirmed user (`10000000-0000-4000-8000-000000000001`) can `SELECT` valid path `n4/audio-n4-exams-1.0.0.tar`, gets `42501` on `INSERT`, `UPDATE`, and `DELETE`.
 - `consume_audio_sign_quota` returns `allowed = true` for calls `1..30` and `allowed = false` on call `31`; `authenticated` role gets `42501` calling `consume_audio_sign_quota` directly.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `deno test --no-config --no-lock --node-modules-dir=none backend/supabase/tests/functions.test.ts`
 Expected: FAIL with `sign-audio-pack.ts` not found.
 
-- [ ] **Step 3: Implement migration, Edge Function, and `config.toml` entry**
+- [x] **Step 3: Implement migration, Edge Function, and `config.toml` entry**
 
 1. Create `backend/supabase/migrations/20261127000300_audio_packs_bucket.sql`:
    - `insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('audio-packs', 'audio-packs', false, 52428800, array['audio/ogg', 'audio/opus', 'audio/webm', 'application/x-tar', 'application/json']) on conflict (id) do update set public = false, file_size_limit = 52428800;`
@@ -479,12 +479,12 @@ Expected: FAIL with `sign-audio-pack.ts` not found.
    - Calls `POST ${config.url}/storage/v1/object/sign/audio-packs/${objectPath}` with `{ expiresIn: 300 }`; returns `200 { signedUrl, expiresIn: 300 }` with `cache-control: private, no-store` and never logs `signedUrl`.
 3. Create `backend/supabase/functions/sign-audio-pack/index.ts` calling `serve(signAudioPack)` and add `[functions.sign-audio-pack]\nverify_jwt = false` in `backend/supabase/config.toml`.
 
-- [ ] **Step 4: Run Deno & pgTAP verification**
+- [x] **Step 4: Run Deno & pgTAP verification**
 
 Run: `deno test --no-config --no-lock --node-modules-dir=none backend/supabase/tests/functions.test.ts && supabase test db --workdir backend`
 Expected: PASS (Deno tests + pgTAP `audio_packs.test.sql` all green).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/supabase/migrations/20261127000300_audio_packs_bucket.sql backend/supabase/functions/_shared/sign-audio-pack.ts backend/supabase/functions/sign-audio-pack/index.ts backend/supabase/config.toml backend/supabase/tests/
@@ -516,7 +516,7 @@ git commit -m "feat(audio): add private audio-packs bucket, RLS and rate-limited
 
 **Security & QA Gate:** Output gói `.tar` audio đặt ở `infra/extensions-dist/` (KHÔNG chép vào `frontend/public/packs/` để giữ APK `<= 30 MB`); kiểm tổng dung lượng 6 đề nguồn (`145,4 MB` thô) sau nén `24–32 kbps` giảm `>= 65%` (`<= 48 MB`); `pnpm packs:verify` tiếp tục đạt 100% với toàn bộ 9 đề thi và bảng N4 cũ.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `infra/scripts/src/build-audio-packs.test.ts` and `infra/scripts/src/build-pitch-pack.test.ts`:
 
@@ -549,12 +549,12 @@ describe("parseKanjiumTsv", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/infra-scripts test -- src/build-audio-packs.test.ts src/build-pitch-pack.test.ts`
 Expected: FAIL with modules not found.
 
-- [ ] **Step 3: Implement Opus audio pack builder, Kanjium pitch builder, and backward-compatible exam schema extension**
+- [x] **Step 3: Implement Opus audio pack builder, Kanjium pitch builder, and backward-compatible exam schema extension**
 
 1. Extend `frontend/src/core/exam/types.ts:13-49` and `frontend/src/core/exam/validate.ts:136-235` with optional `audioTrackId`, `audioCues` (`startSec >= 0`, `endSec > startSec`), and `audioPackId`; keep all existing exam JSON valid with zero breaking changes.
 2. Create `infra/scripts/src/build-audio-packs.ts`:
@@ -564,12 +564,12 @@ Expected: FAIL with modules not found.
    - Parses Kanjium TSV (`CC BY-SA 4.0`) for all 1,182 N4 vocabulary entries, writes `infra/extensions-dist/n4/pitch-n4.json` + `NOTICE-KANJIUM.txt`, and registers optional entry metadata.
 4. Add `"audio:build": "tsx src/build-audio-packs.ts"` and `"pitch:build": "tsx src/build-pitch-pack.ts"` to `infra/scripts/package.json`.
 
-- [ ] **Step 4: Run tests and verify pack integrity**
+- [x] **Step 4: Run tests and verify pack integrity**
 
 Run: `pnpm --filter @luyen/infra-scripts test && pnpm packs:verify && pnpm typecheck`
 Expected: PASS (all infra script tests green, `packs:verify` green with 0 removed IDs, 0 TypeScript errors).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src/core/exam/types.ts frontend/src/core/exam/validate.ts infra/scripts/
@@ -608,7 +608,7 @@ git commit -m "feat(audio): add Opus 24-32kbps pack pipeline and Kanjium pitch a
 
 **Security & QA Gate:** `AD-15` (không component UI nào gọi trực tiếp `Audio` hoặc `window.speechSynthesis`; mọi `Blob` URL thu hồi bằng `URL.revokeObjectURL`; Signed URL không cache hay log); `AboutPage.tsx` ghi nguồn Kanjium `CC BY-SA 4.0` và bổ sung URL Kanjium vào `opener:allow-open-url` trên cả Desktop & Mobile.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `frontend/src/core/audio/pitch.test.ts` and `frontend/src/adapters/audio/webAudioAdapter.test.ts`:
 
@@ -649,12 +649,12 @@ In `webAudioAdapter.test.ts`, assert:
 3. `NotAllowedError` from `audio.play()` sets `status: "error", errorCode: "autoplay-blocked"` cleanly.
 4. `setRate(rate)` clamps strictly to `0.75..1.25`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/audio/pitch.test.ts src/adapters/audio/webAudioAdapter.test.ts`
 Expected: FAIL with modules not found.
 
-- [ ] **Step 3: Implement `AudioPort`, `pitch.ts`, `webAudioAdapter.ts`, UI components, and Kanjium attribution**
+- [x] **Step 3: Implement `AudioPort`, `pitch.ts`, `webAudioAdapter.ts`, UI components, and Kanjium attribution**
 
 1. Create `frontend/src/core/audio/types.ts` and `frontend/src/core/audio/pitch.ts`.
 2. Create `frontend/src/adapters/audio/webAudioAdapter.ts` implementing the 3-tier `AudioPort` resolution (offline Opus Blob → `supabase.functions.invoke("sign-audio-pack")` online → `window.speechSynthesis` `ja-JP`), clamping `playbackRate` to `[0.75, 1.25]`, enforcing A–B loop reset via `timeupdate`, and revoking every `ObjectURL` in `revokeActiveUrl()`.
@@ -662,12 +662,12 @@ Expected: FAIL with modules not found.
 4. Wire `<SpeakButton>` and `<PitchBadge>` into `frontend/src/components/vocabulary/Flashcard.tsx:191-218` (back face next to `word.reading`) and `<SpeakButton>` into each example row in `frontend/src/pages/GrammarDetailPage.tsx:215-246` (keeping `/ngu-phap/$patternId` limited to Cách chia, Ý nghĩa, Cách dùng, Ví dụ per `AGENTS.md`).
 5. Add Kanjium `CC BY-SA 4.0` attribution card in `frontend/src/pages/AboutPage.tsx:44-63`, add `"https://github.com/mifunetoshiro/kanjium"` to `opener:allow-open-url` in `desktop/src-tauri/capabilities/default.json` and `mobile/src-tauri/capabilities/default.json`, and update the exact expected URL list in `tests/mobile/android-release.test.mjs:78-82` so `assert.deepEqual` stays green.
 
-- [ ] **Step 4: Run tests and verify**
+- [x] **Step 4: Run tests and verify**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/audio/ src/adapters/audio/ && node --test tests/mobile/android-release.test.mjs && pnpm typecheck && pnpm check`
 Expected: PASS (all audio, pitch, and mobile capability allowlist tests green, Biome clean, 0 TypeScript errors).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src/core/audio/ frontend/src/adapters/audio/ frontend/src/hooks/useAudio.ts frontend/src/components/audio/ frontend/src/components/vocabulary/Flashcard.tsx frontend/src/pages/GrammarDetailPage.tsx frontend/src/pages/AboutPage.tsx desktop/src-tauri/capabilities/default.json mobile/src-tauri/capabilities/default.json tests/mobile/android-release.test.mjs
@@ -693,7 +693,7 @@ git commit -m "feat(audio): add AudioPort Opus/WebSpeech adapter, Kanjium pitch 
 
 **Security & QA Gate:** Chế độ `exam` khóa tua/phát 1 lần chuẩn JLPT; chế độ `review` (chỉ bật khi `activeLocked === true`) mở Shadowing A–B (`0.75×–1.25×`), bật/tắt script tiếng Nhật & dịch Việt, ghi âm so sánh giọng chỉ lưu `Blob` tạm trong RAM và thu hồi `URL.revokeObjectURL` khi unmount (0 upload lên mạng); đề thiếu audio hoặc chưa tải gói giữ nguyên nút làm bằng Script nghe hoặc Bỏ qua.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `frontend/src/components/exam/ChoukaiPlayer.test.tsx`:
 
@@ -732,12 +732,12 @@ describe("ChoukaiPlayer", () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @luyen/frontend test -- src/components/exam/ChoukaiPlayer.test.tsx`
 Expected: FAIL with `./ChoukaiPlayer` not found.
 
-- [ ] **Step 3: Implement `ChoukaiPlayer` and wire into `ExamRunnerPage` & `ExamQuestionCard`**
+- [x] **Step 3: Implement `ChoukaiPlayer` and wire into `ExamRunnerPage` & `ExamQuestionCard`**
 
 1. Create `frontend/src/components/exam/ChoukaiPlayer.tsx`:
    - In `mode="exam"`: shows Play button (`Phát băng nghe (1 lần chuẩn JLPT)`), disables replay after `ended`, hides seek bar and speed buttons.
@@ -748,12 +748,12 @@ Expected: FAIL with `./ChoukaiPlayer` not found.
 3. Update `frontend/src/components/exam/ExamQuestionCard.tsx:217-238`: add optional `onJumpCue?: (startSec: number, endSec: number) => void` so clicking a timestamped cue line during review loops that exact dialogue sentence.
 4. Update `frontend/public/_headers` (created in Epic 7 Task 1): change `Permissions-Policy` from `microphone=()` to `microphone=(self)` (keeping `camera=(), geolocation=(), payment=()`) so local RAM-only `MediaRecorder` (`Thu giọng so sánh`) works on Web while remaining blocked for third-party frames.
 
-- [ ] **Step 4: Run tests and verify**
+- [x] **Step 4: Run tests and verify**
 
 Run: `pnpm --filter @luyen/frontend test -- src/components/exam/ && pnpm typecheck`
 Expected: PASS (all exam component tests green, 0 TypeScript errors).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src/components/exam/ChoukaiPlayer.tsx frontend/src/components/exam/ChoukaiPlayer.test.tsx frontend/src/components/exam/ExamQuestionCard.tsx frontend/src/pages/ExamRunnerPage.tsx frontend/public/_headers
@@ -783,7 +783,7 @@ git commit -m "feat(exam): add Choukai audio player and Shadowing A-B 0.75x-1.25
 
 **Security & QA Gate:** `FR-45`, `SEC-E9-03`, `SEC-T09`: `MediaSession` chỉ hiển thị tên bài/đề chung, 0 Signed URL / `?token=` / email trên màn hình khóa; CSP Desktop & Mobile thêm `media-src 'self' blob: https://<ref>.supabase.co; worker-src 'self';`, gỡ `wss://*.supabase.co`, cấm wildcard `*` và `'unsafe-eval'`, bản release ghim đúng 20 ký tự Supabase project ref.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `frontend/src/adapters/audio/mediaSessionBridge.test.ts` and `infra/scripts/src/tauri-csp-contract.test.ts`:
 
@@ -828,12 +828,12 @@ describe("Tauri CSP contract (SEC-E9-03 / SEC-T09)", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/adapters/audio/mediaSessionBridge.test.ts && pnpm --filter @luyen/infra-scripts test -- src/tauri-csp-contract.test.ts`
 Expected: FAIL (`mediaSessionBridge` and `tauri-csp-contract` missing; `tauri.conf.json` missing `media-src` and still containing `wss://*.supabase.co`).
 
-- [ ] **Step 3: Implement `mediaSessionBridge`, update Tauri CSPs, and enforce release ref pinning**
+- [x] **Step 3: Implement `mediaSessionBridge`, update Tauri CSPs, and enforce release ref pinning**
 
 1. Create `frontend/src/adapters/audio/mediaSessionBridge.ts` and hook it into `frontend/src/adapters/audio/webAudioAdapter.ts` (updating metadata on `play()`, `playbackState` & `setPositionState` on `timeupdate`, and calling `clear()` on `stop()` / `dispose()`). Note: when `singlePlayLock === true` (exam mode), do not register `seekbackward`/`seekforward` handlers so lock-screen controls cannot rewind an active JLPT exam.
 2. Update `desktop/src-tauri/tauri.conf.json:26-27`:
@@ -842,12 +842,12 @@ Expected: FAIL (`mediaSessionBridge` and `tauri-csp-contract` missing; `tauri.co
    - Remove `wss://*.supabase.co`, add `media-src 'self' blob: https://*.supabase.co; worker-src 'self';`.
 4. Create `infra/scripts/src/tauri-csp-contract.ts` exporting `validateTauriCspConfig(csp: string, options: { releaseSupabaseOrigin?: string }): string[]` (so `infra/scripts/tsconfig.json` compiles strictly in TypeScript without needing `allowJs: true`), checking no wildcard `media-src *`/`script-src *`, no `'unsafe-eval'`, no `wss://*.supabase.co`, and when `releaseSupabaseOrigin` is supplied, rejecting `*.supabase.co` in favor of exact `https://<20-char>.supabase.co`. Also guard CLI execution in `infra/scripts/src/validate-native-env.mjs:18-25` with `isMain` (`process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url`) so importing helpers never throws when env is unset.
 
-- [ ] **Step 4: Run tests and verify**
+- [x] **Step 4: Run tests and verify**
 
 Run: `pnpm --filter @luyen/frontend test -- src/adapters/audio/ && pnpm --filter @luyen/infra-scripts test -- src/tauri-csp-contract.test.ts && pnpm typecheck`
 Expected: PASS (all MediaSession & CSP contract assertions green).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src/adapters/audio/ desktop/src-tauri/tauri.conf.json mobile/src-tauri/tauri.conf.json infra/scripts/src/tauri-csp-contract.ts infra/scripts/src/tauri-csp-contract.test.ts infra/scripts/src/validate-native-env.mjs
@@ -871,7 +871,7 @@ git commit -m "feat(audio): add lock-screen MediaSession bridge and harden Tauri
 
 **Security & QA Gate:** `AD-13`, `FR-28`, `FR-31`, `FR-45`, `SEC-T03`, `SEC-T06`: người dùng chưa đăng nhập hoặc chưa xác nhận email thấy rõ trạng thái khóa của gói `audio-n4-exams` (không gửi request Signed URL vô nghĩa); hủy tải bằng `AbortController` không để rác trong Dexie; xóa gói giải phóng dung lượng ngay; Web E2E xác nhận Cache Storage của Service Worker chứa 0 entry Signed URL.
 
-- [ ] **Step 1: Write the failing component & E2E tests**
+- [x] **Step 1: Write the failing component & E2E tests**
 
 Create `frontend/src/components/account/ExtensionPackManagerCard.test.tsx`:
 
@@ -920,12 +920,12 @@ Create `tests/web/audio-choukai.spec.ts` (Playwright):
   3. `/tu-vung` Flashcard back shows `SpeakButton` and `PitchBadge` (without flipping card on click).
   4. `caches.keys()` / Cache Storage holds 0 entries matching `supabase.co` or `?token=`.
 
-- [ ] **Step 2: Run component test to verify it fails**
+- [x] **Step 2: Run component test to verify it fails**
 
 Run: `pnpm --filter @luyen/frontend test -- src/components/account/ExtensionPackManagerCard.test.tsx`
 Expected: FAIL with `./ExtensionPackManagerCard` not found.
 
-- [ ] **Step 3: Implement `ExtensionPackManagerCard` and mount in `AccountPage.tsx`**
+- [x] **Step 3: Implement `ExtensionPackManagerCard` and mount in `AccountPage.tsx`**
 
 1. Create `frontend/src/components/account/ExtensionPackManagerCard.tsx`:
    - Fetches `/packs/extensions-index.json` (validated via `validateExtensionsIndex`), merges with `extensionPackStore.listInstalled()` and `extensionPackStore.estimateQuota()`.
@@ -933,7 +933,7 @@ Expected: FAIL with `./ExtensionPackManagerCard` not found.
    - Provides per-pack `Tải gói`, `Hủy tải` (`AbortController`), and `Xóa gói` actions with `min-h-11` buttons and accessible `aria-live="polite"` status.
 2. Mount `<ExtensionPackManagerCard />` directly below `<MotionSettingsCard />` in `frontend/src/pages/AccountPage.tsx:386-389`.
 
-- [ ] **Step 4: Run full verification suite for Epic 9**
+- [x] **Step 4: Run full verification suite for Epic 9**
 
 Run:
 ```bash
@@ -945,7 +945,7 @@ deno test --no-config --no-lock --node-modules-dir=none backend/supabase/tests/f
 ```
 Expected: PASS across typecheck, Biome check, all Vitest unit/adapter tests, `packs:verify`, Vite build, Playwright E2E, Deno Edge Function tests, and pgTAP RLS tests.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src/components/account/ExtensionPackManagerCard.tsx frontend/src/components/account/ExtensionPackManagerCard.test.tsx frontend/src/pages/AccountPage.tsx tests/web/audio-choukai.spec.ts
@@ -956,8 +956,8 @@ git commit -m "feat(account): add extension pack storage manager and Epic 9 audi
 
 ## Phase 2 Epic 9 Release Gate Checklist
 
-- [ ] `SEC-E9-01`: `extensionTransport.test.ts` xác nhận chặn SHA-256 sai, chặn quá `sizeBytes`, chặn decompression bomb `> 100 MB`, capability `tauri-plugin-fs` chỉ mở `$APPDATA/extensions/**`.
-- [ ] `SEC-E9-02` / `SEC-T06`: `audio_packs.test.sql` + `functions.test.ts` xác nhận bucket `audio-packs` `public = false`, 0 quyền ghi cho client, `sign-audio-pack` trả `403` cho user chưa confirm email, `400` cho `../`, `429` ở request thứ 31/giờ, TTL `300s`, `Cache-Control: private, no-store`.
-- [ ] `SEC-E9-03` / `SEC-T09`: `tauri-csp-contract.test.ts` + `mediaSessionBridge.test.ts` xác nhận CSP Desktop/Mobile chặt, không wildcard, không `wss://*.supabase.co`, `MediaSession` 0 PII/token.
-- [ ] APK/Bundle budget: Không có file `.opus`/`.mp3` trong `frontend/public/packs/`, bản cài cơ bản giữ `<= 30 MB`, phát audio offline `< 150 ms`.
-- [ ] Attribution: `AboutPage.tsx` hiển thị nguồn Kanjium (`CC BY-SA 4.0`) và liên kết mở được trên Desktop/Mobile qua `opener:allow-open-url`.
+- [x] `SEC-E9-01`: `extensionTransport.test.ts` xác nhận chặn SHA-256 sai, chặn quá `sizeBytes`, chặn decompression bomb `> 100 MB`, capability `tauri-plugin-fs` chỉ mở `$APPDATA/extensions/**`.
+- [x] `SEC-E9-02` / `SEC-T06`: `audio_packs.test.sql` + `functions.test.ts` xác nhận bucket `audio-packs` `public = false`, 0 quyền ghi cho client, `sign-audio-pack` trả `403` cho user chưa confirm email, `400` cho `../`, `429` ở request thứ 31/giờ, TTL `300s`, `Cache-Control: private, no-store`. *(Chờ deploy production cho `sign-audio-pack` và bucket `audio-packs`.)*
+- [x] `SEC-E9-03` / `SEC-T09`: `tauri-csp-contract.test.ts` + `mediaSessionBridge.test.ts` xác nhận CSP Desktop/Mobile chặt, không wildcard, không `wss://*.supabase.co`, `MediaSession` 0 PII/token. *(Chờ kiểm `MediaSession` tắt màn hình trên Android thật.)*
+- [ ] APK/Bundle budget: Không có file `.opus`/`.mp3` trong `frontend/public/packs/`, bản cài cơ bản giữ `<= 30 MB`, phát audio offline `< 150 ms`. *(Đã xác minh 0 tệp `.opus`/`.mp3` trong `frontend/public/packs/`; chờ đo dung lượng APK release và độ trễ phát Opus trên máy thật.)*
+- [x] Attribution: `AboutPage.tsx` hiển thị nguồn Kanjium (`CC BY-SA 4.0`) và liên kết mở được trên Desktop/Mobile qua `opener:allow-open-url`.

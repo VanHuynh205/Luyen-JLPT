@@ -87,7 +87,7 @@
 
 **Security & QA Gate:** `SEC-E10-01` & `SEC-T10`: từ chối mọi tệp XML có `<!ENTITY`, `<script`, `<foreignObject`, `<use`, `<image`, thuộc tính `on*`; chỉ xuất chuỗi `d` khớp `SVG_PATH_D_REGEX` (`<= 2.048` ký tự, `<= 40` nét); dữ liệu KanjiVG nằm ở `infra/extensions-dist/` (tách biệt khỏi nguồn `AGPL-3.0-only`).
 
-- [ ] **Step 1: Write the failing tests (covering `SEC-T10`)**
+- [x] **Step 1: Write the failing tests (covering `SEC-T10`)**
 
 Create `frontend/src/core/kanji/svgSanitizer.test.ts` and `infra/scripts/src/kanjivg-pack.test.ts`:
 
@@ -159,12 +159,12 @@ describe("compileKanjiVgXml (SEC-T10)", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/kanji/svgSanitizer.test.ts && pnpm --filter @luyen/infra-scripts test -- src/kanjivg-pack.test.ts`
 Expected: FAIL with modules not found.
 
-- [ ] **Step 3: Implement KanjiVG sanitizer, XML-to-JSON compiler, and stroke-index builder**
+- [x] **Step 3: Implement KanjiVG sanitizer, XML-to-JSON compiler, and stroke-index builder**
 
 1. Create `frontend/src/core/kanji/kanjivgTypes.ts` and `frontend/src/core/kanji/svgSanitizer.ts` implementing `validateStrokePathD` and `validateKanjiVgEntry` with exact caps (`2048` chars/stroke, `40` strokes/kanji, `SVG_PATH_D_REGEX`).
 2. Create `infra/scripts/src/kanjivg-pack.ts`:
@@ -173,12 +173,12 @@ Expected: FAIL with modules not found.
    - Writes isolated packs `kanjivg-n4.json.gz` (118 N4 kanji from `infra/content/n4/kanji.json`), `kanjivg-joyo.json.gz`, and `NOTICE-KANJIVG.txt` (Ulrich Apel / `CC BY-SA 3.0`) into `infra/extensions-dist/`, then updates `extensions-index.json`.
 3. Add `"kanjivg:build": "tsx src/kanjivg-pack.ts"` to `infra/scripts/package.json`.
 
-- [ ] **Step 4: Run tests and verify**
+- [x] **Step 4: Run tests and verify**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/kanji/svgSanitizer.test.ts && pnpm --filter @luyen/infra-scripts test -- src/kanjivg-pack.test.ts && pnpm typecheck`
 Expected: PASS (100% sanitizer & compiler tests green, 0 TypeScript errors).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src/core/kanji/ infra/scripts/src/kanjivg-pack.ts infra/scripts/src/kanjivg-pack.test.ts infra/scripts/package.json
@@ -207,7 +207,7 @@ git commit -m "feat(kanji): add isolated KanjiVG JSON compiler, SVG path sanitiz
 
 **Security & QA Gate:** `SEC-E10-01` & `SEC-T10`: 0 `dangerouslySetInnerHTML`/`innerHTML`; `loadKanjiVgEntry` chạy lại `validateKanjiVgEntry` trước khi trả về UI (defense-in-depth); `useMotionPreference()` ở chế độ `reduced` hiển thị tức thì từng nét mà không tạo hiệu ứng lướt; khi chưa tải gói `kanjivg-n4`, hiển thị fallback gọn kèm nút mở `/tai-khoan`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `frontend/src/components/kanji-library/KanjiStrokePlayer.test.tsx`:
 
@@ -249,12 +249,12 @@ describe("KanjiStrokePlayer (FR-33 / SEC-E10-01)", () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @luyen/frontend test -- src/components/kanji-library/KanjiStrokePlayer.test.tsx`
 Expected: FAIL with `./KanjiStrokePlayer` not found.
 
-- [ ] **Step 3: Implement `kanjivgSource`, `useKanjiVg`, `KanjiStrokePlayer`, and `KanjiRadicalTree`**
+- [x] **Step 3: Implement `kanjivgSource`, `useKanjiVg`, `KanjiStrokePlayer`, and `KanjiRadicalTree`**
 
 1. Create `frontend/src/adapters/extensions/kanjivgSource.ts`: reads from `extensionPackStore` (`kanjivg-n4` first, then `kanjivg-joyo`), caches parsed map in memory per session, validates every returned entry through `validateKanjiVgEntry()`, and exposes `loadStrokeIndex()` for Task 4.
 2. Create `frontend/src/hooks/useKanjiVg.ts` using React Query (`networkMode: "always"`).
@@ -264,12 +264,12 @@ Expected: FAIL with `./KanjiStrokePlayer` not found.
 4. Create `frontend/src/components/kanji-library/KanjiRadicalTree.tsx`:
    - Renders nested radical breakdown chips (`lang="ja"`) and groups `compounds` into `Âm On` / `Âm Kun` / `Khác` by matching `compound.reading` against normalized `onyomi` / `kunyomi`.
 
-- [ ] **Step 4: Run tests and verify**
+- [x] **Step 4: Run tests and verify**
 
 Run: `pnpm --filter @luyen/frontend test -- src/components/kanji-library/KanjiStrokePlayer.test.tsx && pnpm typecheck`
 Expected: PASS (stroke player tests green, 0 TypeScript errors).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src/adapters/extensions/kanjivgSource.ts frontend/src/hooks/useKanjiVg.ts frontend/src/components/kanji-library/KanjiStrokePlayer.tsx frontend/src/components/kanji-library/KanjiStrokePlayer.test.tsx frontend/src/components/kanji-library/KanjiRadicalTree.tsx
@@ -303,7 +303,7 @@ git commit -m "feat(kanji): add declarative KanjiVG stroke-order player and radi
 
 **Security & QA Gate:** `SEC-E10-02`, `SEC-T04`, `SEC-T07(b)`: RLS riêng tư từng user (`user_id = auth.uid()` + `has_confirmed_email()`); `kanji_id` `1..128` ký tự không `\0`; `mnemonic` `1..1000` ký tự không `\0` (từ chối `1001` ký tự và `\0` bằng `23514`); client không ghi được `server_updated_at` (`42501`); `purgeOwner(owner)` xóa sạch 100% `db.userMnemonics` của `owner` trong cùng transaction Dexie v4 mà giữ nguyên `owner` khác.
 
-- [ ] **Step 1: Write the failing tests (pgTAP + Vitest)**
+- [x] **Step 1: Write the failing tests (pgTAP + Vitest)**
 
 Create `backend/supabase/tests/user_mnemonics.test.sql` asserting:
 - Confirmed user 1 can insert & LWW-update `user_mnemonics`; older `client_updated_at` does not overwrite or advance `server_updated_at`.
@@ -363,12 +363,12 @@ describe("userMnemonics local store & purgeOwner (SEC-E10-02 / SEC-T04)", () => 
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/adapters/local-store/mnemonics.test.ts`
 Expected: FAIL (`setKanjiMnemonic` and `db.userMnemonics` undefined).
 
-- [ ] **Step 3: Implement Supabase migration, Dexie v4 table, sync wiring, and hooks**
+- [x] **Step 3: Implement Supabase migration, Dexie v4 table, sync wiring, and hooks**
 
 1. Create `backend/supabase/migrations/20261127000400_user_mnemonics.sql`:
    - Table `public.user_mnemonics` with CHECKs: `level in ('n5','n4','n3','n2','n1')`, `char_length(kanji_id) between 1 and 128`, `position(chr(0) in kanji_id) = 0`, `char_length(mnemonic) between 1 and 1000`, `position(chr(0) in mnemonic) = 0`, finite `client_updated_at`.
@@ -377,12 +377,12 @@ Expected: FAIL (`setKanjiMnemonic` and `db.userMnemonics` undefined).
 2. Extend `frontend/src/adapters/local-store/db.ts` (`userMnemonics: "[owner+level+kanjiId], owner, [owner+level]"` in Dexie v4), `frontend/src/core/progress/index.ts` (add `"user_mnemonics"` to `ProgressRow` / `PROGRESS_KINDS` and `isState()` + validation of `1..1000` chars without `\0`), `frontend/src/adapters/local-store/progress.ts` (implement `setKanjiMnemonic`, `deleteKanjiMnemonic`, `listKanjiMnemonics`, mirror writes into `db.userMnemonics` + outbox, and delete `db.userMnemonics.where("owner").equals(owner)` inside `purgeOwner`), and `frontend/src/adapters/supabase-sync/index.ts` (wire `user_mnemonics` `toWire`/`fromWire` with `onConflict: "user_id,level,kanji_id"`, `ignoreDuplicates: false`, and `cursorIdColumn: "kanji_id"` in `pull()` since `public.user_mnemonics` has no `id`/`item_id` column).
 3. Create `frontend/src/hooks/useKanjiMnemonics.ts` (`useKanjiMnemonics`, `useSaveKanjiMnemonic`, `useDeleteKanjiMnemonic`).
 
-- [ ] **Step 4: Run Vitest & pgTAP tests**
+- [x] **Step 4: Run Vitest & pgTAP tests**
 
 Run: `pnpm --filter @luyen/frontend test -- src/adapters/local-store/mnemonics.test.ts src/adapters/supabase-sync/index.test.ts && supabase test db --workdir backend && pnpm typecheck`
 Expected: PASS (Vitest + pgTAP `user_mnemonics.test.sql` all green).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/supabase/migrations/20261127000400_user_mnemonics.sql backend/supabase/tests/user_mnemonics.test.sql frontend/src/adapters/local-store/ frontend/src/core/progress/ frontend/src/adapters/supabase-sync/ frontend/src/hooks/useKanjiMnemonics.ts
@@ -412,7 +412,7 @@ git commit -m "feat(kanji): add synced personal user_mnemonics with RLS, Dexie v
 
 **Security & QA Gate:** `AD-16`, `SEC-E10-03`: Worker đóng gói cùng origin (`new Worker(new URL("./strokeMatcher.worker.ts", import.meta.url), { type: "module" })` thuộc `worker-src 'self'`), 0 kết nối mạng, chỉ khởi tạo lười ở lần gọi `recognize()` đầu tiên, chặn cứng `> 40` nét hoặc `> 500` điểm/nét, tự hủy Worker nếu quá `2.000 ms`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `frontend/src/core/kanji/strokeMatcher.test.ts` and `frontend/src/adapters/kanji-worker/strokeMatcherClient.test.ts`:
 
@@ -472,12 +472,12 @@ In `strokeMatcherClient.test.ts`, assert:
 2. First `recognize()` spawns Worker once, sends index + strokes, resolves top candidates.
 3. A stalled Worker exceeding `timeoutMs` (e.g. `50 ms` in test, default `2_000 ms`) rejects with timeout error, calls `worker.terminate()`, and allows next call to spawn a fresh Worker.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/kanji/strokeMatcher.test.ts src/adapters/kanji-worker/strokeMatcherClient.test.ts`
 Expected: FAIL with modules not found.
 
-- [ ] **Step 3: Implement `strokeMatcher.ts`, Dedicated Web Worker, and lazy client adapter**
+- [x] **Step 3: Implement `strokeMatcher.ts`, Dedicated Web Worker, and lazy client adapter**
 
 1. Create `frontend/src/core/kanji/strokeMatcher.ts`:
    - `normalizeDrawnStrokes`: guards `1..40` strokes and `<= 500` points/stroke; computes global `[minX, maxX, minY, maxY]`, scales uniformly into `[0, 100]` centered, and resamples each stroke to `16` equidistant points.
@@ -485,12 +485,12 @@ Expected: FAIL with modules not found.
 2. Create `frontend/src/adapters/kanji-worker/strokeMatcher.worker.ts`: handles `{ type: "init", index }` and `{ type: "match", requestId, strokes, topK }`, responds `{ type: "result", requestId, candidates }` or `{ type: "error", requestId, message }`, zero network imports.
 3. Create `frontend/src/adapters/kanji-worker/strokeMatcherClient.ts`: lazy-loads `loadStrokeIndex()` + Worker on first `recognize()`, enforces `WORKER_MATCH_TIMEOUT_MS = 2_000`, cancels stale in-flight requests, and exposes `terminate()` for unmount cleanup.
 
-- [ ] **Step 4: Run tests and verify**
+- [x] **Step 4: Run tests and verify**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/kanji/strokeMatcher.test.ts src/adapters/kanji-worker/strokeMatcherClient.test.ts && pnpm typecheck`
 Expected: PASS (accuracy, input cap, lazy spawn, and 2s timeout tests green).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src/core/kanji/strokeMatcher.ts frontend/src/core/kanji/strokeMatcher.test.ts frontend/src/adapters/kanji-worker/
@@ -517,7 +517,7 @@ git commit -m "feat(kanji): add offline freehand stroke matcher and lazy Web Wor
 
 **Security & QA Gate:** Tuân thủ `DESIGN.md` (giấy Genkoyoshi 2D, đường chữ thập mờ 10%, nét mực sumi, 0 cảnh 3D trong bài viết tay); giữ nguyên quy tắc `AGENTS.md` (màn `stage === "quiz"` trên `KanjiQuizPage.tsx` KHÔNG chứa liên kết tới `/kanji/tra-cuu`, chỉ gắn nút xem chi tiết nét vẽ/mẹo nhớ ở `stage === "result"` hoặc `KanjiLibraryPage`); mọi nút `>= 44×44px`; ô mẹo nhớ giới hạn `maxLength={1000}` và hiển thị bộ đếm `n / 1000`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `frontend/src/components/kanji-library/GenkoyoshiCanvas.test.tsx`:
 
@@ -548,12 +548,12 @@ describe("GenkoyoshiCanvas", () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @luyen/frontend test -- src/components/kanji-library/GenkoyoshiCanvas.test.tsx`
 Expected: FAIL with `./GenkoyoshiCanvas` not found.
 
-- [ ] **Step 3: Implement `GenkoyoshiCanvas`, `KanjiDetailSheet`, and wire pages**
+- [x] **Step 3: Implement `GenkoyoshiCanvas`, `KanjiDetailSheet`, and wire pages**
 
 1. Create `frontend/src/components/kanji-library/GenkoyoshiCanvas.tsx`:
    - Uses DPR-scaled `<canvas style={{ touchAction: "none" }}>` with pointer capture (`setPointerCapture`), captures at most `40` strokes × `500` points/stroke (auto-subsampling dense stylus events).
@@ -567,12 +567,12 @@ Expected: FAIL with `./GenkoyoshiCanvas` not found.
    - Mount `<KanjiDetailSheet>` driven by selected `detailEntry` state.
 5. Update `frontend/src/pages/KanjiQuizPage.tsx:131-141`: only inside `stage === "result"`, allow clicking a missed kanji item to open `<KanjiDetailSheet>` (strictly keeping `stage === "quiz"` free of `/kanji/tra-cuu` links).
 
-- [ ] **Step 4: Run tests and verify**
+- [x] **Step 4: Run tests and verify**
 
 Run: `pnpm --filter @luyen/frontend test -- src/components/kanji-library/ && pnpm typecheck && pnpm check`
 Expected: PASS (all kanji-library unit & component tests green, Biome clean).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src/components/kanji-library/ frontend/src/pages/KanjiLibraryPage.tsx frontend/src/pages/KanjiQuizPage.tsx
@@ -599,7 +599,7 @@ git commit -m "feat(kanji): add Genkoyoshi handwriting canvas, KanjiDetailSheet 
 
 **Security & QA Gate:** Thuần React JSX `<svg><path d={...} /></svg>` (0 HTML string concatenation, 0 `innerHTML`); giới hạn `<= 50` chữ/phiếu; hỗ trợ nút `In / Lưu PDF` (`window.print()`) với fallback thông báo nhẹ khi WebView mobile không có API in.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `frontend/src/core/kanji/writingSheet.test.ts`:
 
@@ -626,24 +626,24 @@ describe("buildWritingSheetRows (FR-34)", () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/kanji/writingSheet.test.ts`
 Expected: FAIL with `./writingSheet` not found.
 
-- [ ] **Step 3: Implement `writingSheet.ts`, `KanjiWritingSheetDialog`, print CSS, and page trigger**
+- [x] **Step 3: Implement `writingSheet.ts`, `KanjiWritingSheetDialog`, print CSS, and page trigger**
 
 1. Create `frontend/src/core/kanji/writingSheet.ts`.
 2. Create `frontend/src/components/kanji-library/KanjiWritingSheetDialog.tsx` rendering an A4 preview of `WritingSheetRow[]` with declarative `<svg viewBox="0 0 109 109">` KanjiVG traces inside 2 ghost Genkoyoshi boxes + 6 blank Genkoyoshi boxes per row, and button `In / Lưu PDF` invoking `window.print()` (checking `typeof window.print === "function"`).
 3. Append `@media print` utility classes (`.print-hidden`, `.kanji-writing-sheet-print`) to `frontend/src/index.css` so only the practice sheet prints cleanly in monochrome A4 without navigation chrome.
 4. Add `In phiếu tập viết` button (`min-h-11`, `data-ocid="kanji_library.print_sheet_button"`) in `frontend/src/pages/KanjiLibraryPage.tsx:142-148`.
 
-- [ ] **Step 4: Run tests and verify**
+- [x] **Step 4: Run tests and verify**
 
 Run: `pnpm --filter @luyen/frontend test -- src/core/kanji/writingSheet.test.ts && pnpm typecheck && pnpm check`
 Expected: PASS (writing sheet tests green, CSS valid, 0 TypeScript errors).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src/core/kanji/writingSheet.ts frontend/src/core/kanji/writingSheet.test.ts frontend/src/components/kanji-library/KanjiWritingSheetDialog.tsx frontend/src/index.css frontend/src/pages/KanjiLibraryPage.tsx
@@ -670,7 +670,7 @@ git commit -m "feat(kanji): add printable A4 Genkoyoshi PDF writing sheets"
 
 **Security & QA Gate:** `FR-33`, `FR-34`, `SEC-E10-01..03`, `SEC-T04`, `SEC-T07`, `SEC-T10`: xác nhận 0 `<script>`/`on*` trong DOM KanjiVG, 0 request mạng ngoài khi vẽ tay offline, mẹo nhớ lưu/khôi phục sau reload, `AboutPage` có đủ link `CC BY-SA 3.0`, và toàn bộ suite `packs:verify`, `typecheck`, `test`, `build`, `e2e:web`, `supabase test db` xanh.
 
-- [ ] **Step 1: Write the failing Playwright E2E test**
+- [x] **Step 1: Write the failing Playwright E2E test**
 
 Create `tests/web/kanji-kanjivg.spec.ts`:
 1. Loads `/kanji/tra-cuu` directly (per `AGENTS.md`), mocks installed `kanjivg-n4` fixture pack, opens `KanjiDetailSheet` for a N4 kanji, verifies `<svg viewBox="0 0 109 109">` with `<path data-stroke-order>` and asserts `0` `<script>` / `<foreignObject>` inside SVG.
@@ -679,17 +679,17 @@ Create `tests/web/kanji-kanjivg.spec.ts`:
 4. Opens `In phiếu tập viết` dialog and verifies A4 preview rows render with 2 ghost + 6 blank boxes.
 5. Opens `/gioi-thieu` and verifies KanjiVG (`Ulrich Apel`) and `CC BY-SA 3.0` links are visible.
 
-- [ ] **Step 2: Run E2E test to verify it fails before attribution update**
+- [x] **Step 2: Run E2E test to verify it fails before attribution update**
 
 Run: `pnpm e2e:web -- tests/web/kanji-kanjivg.spec.ts`
 Expected: FAIL on `/gioi-thieu` KanjiVG `CC BY-SA 3.0` assertion.
 
-- [ ] **Step 3: Update `AboutPage.tsx` and Tauri Desktop/Mobile `opener:allow-open-url`**
+- [x] **Step 3: Update `AboutPage.tsx` and Tauri Desktop/Mobile `opener:allow-open-url`**
 
 1. In `frontend/src/pages/AboutPage.tsx:44-63`, add a paragraph inside the `Nguồn dữ liệu` card crediting **KanjiVG** (Ulrich Apel) for stroke order and radical decomposition, explaining it is distributed as an optional standalone data pack under `CC BY-SA 3.0`, with `<ExternalLink>` to `https://kanjivg.tagaini.net/` and `https://creativecommons.org/licenses/by-sa/3.0/`.
 2. Add both exact URLs (`https://kanjivg.tagaini.net/` and `https://creativecommons.org/licenses/by-sa/3.0/`) to `opener:allow-open-url` in `desktop/src-tauri/capabilities/default.json` and `mobile/src-tauri/capabilities/default.json`, and append both URLs to the exact `assert.deepEqual` list in `tests/mobile/android-release.test.mjs:78-82`.
 
-- [ ] **Step 4: Run full verification suite for Epic 10**
+- [x] **Step 4: Run full verification suite for Epic 10**
 
 Run:
 ```bash
@@ -701,7 +701,7 @@ supabase test db --workdir backend
 ```
 Expected: PASS (100% unit, sanitizer, stroke matcher, mobile opener allowlist, pgTAP RLS, `packs:verify`, build, and Playwright E2E green).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src/pages/AboutPage.tsx desktop/src-tauri/capabilities/default.json mobile/src-tauri/capabilities/default.json tests/mobile/android-release.test.mjs tests/web/kanji-kanjivg.spec.ts
@@ -712,8 +712,8 @@ git commit -m "feat(kanji): add KanjiVG CC BY-SA 3.0 attribution, opener allowli
 
 ## Phase 2 Epic 10 Release Gate Checklist
 
-- [ ] `SEC-E10-01` / `SEC-T10`: `svgSanitizer.test.ts` + `kanjivg-pack.test.ts` + `KanjiStrokePlayer.test.tsx` xác nhận 0 `dangerouslySetInnerHTML`, chặn 100% `<script>`, `<foreignObject>`, `on*`, `<!ENTITY>`, `d > 2048`, `> 40` nét.
-- [ ] `SEC-E10-02` / `SEC-T04` / `SEC-T07`: `user_mnemonics.test.sql` + `mnemonics.test.ts` xác nhận RLS riêng tư + `has_confirmed_email()`, chặn `1001` ký tự & `\0`, và `purgeOwner()` xóa sạch `db.userMnemonics`.
-- [ ] `SEC-E10-03`: `strokeMatcher.test.ts` + `strokeMatcherClient.test.ts` xác nhận Worker tải lười (`worker-src 'self'`), 0 request mạng ngoài, chặn `> 40` nét × `500` điểm, tự hủy khi quá `2.000 ms`.
-- [ ] License & APK budget: KanjiVG tách khỏi mã `AGPL-3.0-only` dưới dạng gói dữ liệu tĩnh, ghi đủ Ulrich Apel / `CC BY-SA 3.0` tại `/gioi-thieu` + `NOTICE-KANJIVG.txt`, APK cài gốc giữ `<= 30 MB`.
-- [ ] E2E & AGENTS invariants: `tests/web/kanji-kanjivg.spec.ts` xanh; `KanjiQuizPage` khi đang thi không link tới `/kanji/tra-cuu`; `pnpm packs:verify` xanh.
+- [x] `SEC-E10-01` / `SEC-T10`: `svgSanitizer.test.ts` + `kanjivg-pack.test.ts` + `KanjiStrokePlayer.test.tsx` xác nhận 0 `dangerouslySetInnerHTML`, chặn 100% `<script>`, `<foreignObject>`, `on*`, `<!ENTITY>`, `d > 2048`, `> 40` nét.
+- [x] `SEC-E10-02` / `SEC-T04` / `SEC-T07`: `user_mnemonics.test.sql` + `mnemonics.test.ts` xác nhận RLS riêng tư + `has_confirmed_email()`, chặn `1001` ký tự & `\0`, và `purgeOwner()` xóa sạch `db.userMnemonics`.
+- [x] `SEC-E10-03`: `strokeMatcher.test.ts` + `strokeMatcherClient.test.ts` xác nhận Worker tải lười (`worker-src 'self'`), 0 request mạng ngoài, chặn `> 40` nét × `500` điểm, tự hủy khi quá `2.000 ms`.
+- [ ] License & APK budget: KanjiVG tách khỏi mã `AGPL-3.0-only` dưới dạng gói dữ liệu tĩnh, ghi đủ Ulrich Apel / `CC BY-SA 3.0` tại `/gioi-thieu` + `NOTICE-KANJIVG.txt`, APK cài gốc giữ `<= 30 MB`. *(Đã xác minh tách gói dữ liệu, ghi nguồn `/gioi-thieu` và `NOTICE-KANJIVG.txt`; chờ đo dung lượng APK release `<= 30 MB`.)*
+- [x] E2E & AGENTS invariants: `tests/web/kanji-kanjivg.spec.ts` xanh; `KanjiQuizPage` khi đang thi không link tới `/kanji/tra-cuu`; `pnpm packs:verify` xanh.
