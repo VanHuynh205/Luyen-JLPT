@@ -1,4 +1,5 @@
 import { useAuth } from "@/adapters/auth/session";
+import { extensionPackStore } from "@/adapters/extensions";
 import { db } from "@/adapters/local-store/db";
 import { normalize } from "@/components/kanji-library/search";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,8 @@ import { Switch } from "@/components/ui/switch";
 import { type CardStatus, Flashcard } from "@/components/vocabulary/Flashcard";
 import { FsrsRatingBar } from "@/components/vocabulary/FsrsRatingBar";
 import type { VocabSection } from "@/core/content/types";
+import type { DictEntry, DictPack } from "@/core/dictionary/types";
+import { validateDictPack } from "@/core/dictionary/validate";
 import { GUEST_OWNER } from "@/core/progress";
 import { createEmptyCard, previewIntervals } from "@/core/srs/fsrs";
 import type { SrsRating } from "@/core/srs/types";
@@ -81,6 +84,7 @@ export default function VocabularyPage() {
   const [order, setOrder] = useState<string[] | null>(null);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const [dictEntries, setDictEntries] = useState<readonly DictEntry[]>([]);
   const filterKey = `vocabFilter:${manifest.level}`;
   const userChangedFilterRef = useRef(false);
   const migratedScopeRef = useRef<string | null>(null);
@@ -100,6 +104,45 @@ export default function VocabularyPage() {
       setFlipped(false);
     }
   }, [searchStr]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const raw =
+          (await extensionPackStore.getEntryJson<DictPack>(
+            "dict-javi-core",
+            "pack.json",
+          )) ??
+          (await extensionPackStore.getEntryJson<DictPack>(
+            "dict-javi-core",
+            "dict.json",
+          ));
+        if (cancelled || !raw) return;
+        const checked = validateDictPack(raw);
+        if (checked.ok) setDictEntries(checked.value.entries);
+      } catch {
+        // Optional dict-javi-core pack is absent or unreadable.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const pitchLookup = useMemo(() => {
+    const byWordReading = new Map<string, number>();
+    const byWord = new Map<string, number>();
+    for (const entry of dictEntries) {
+      const downstep = entry.pitch?.[0];
+      if (downstep === undefined) continue;
+      const key = `${entry.word}\0${entry.reading}`;
+      if (!byWordReading.has(key)) byWordReading.set(key, downstep);
+      if (!byWord.has(entry.word)) byWord.set(entry.word, downstep);
+    }
+    return { byWordReading, byWord };
+  }, [dictEntries]);
 
   const srsCardMap = useMemo(() => {
     const map = new Map(
@@ -302,6 +345,11 @@ export default function VocabularyPage() {
     if (!currentSrsCard) return null;
     return previewIntervals(currentSrsCard, new Date().toISOString());
   }, [currentSrsCard]);
+
+  const currentPitchAccent = current
+    ? (pitchLookup.byWordReading.get(`${current.word}\0${current.reading}`) ??
+      pitchLookup.byWord.get(current.word))
+    : undefined;
 
   const currentStatus: CardStatus = !current
     ? "none"
@@ -662,6 +710,7 @@ export default function VocabularyPage() {
             word={current}
             status={currentStatus}
             flipped={flipped}
+            pitchAccent={currentPitchAccent}
             onFlip={() => setFlipped((f) => !f)}
             onPrev={safeIndex > 0 ? () => go(safeIndex - 1) : undefined}
             onNext={

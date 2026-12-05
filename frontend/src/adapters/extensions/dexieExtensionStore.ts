@@ -74,6 +74,19 @@ export async function downloadAndUnpackExtension(
   return new Map<string, Uint8Array<ArrayBuffer>>([["pack.json", jsonBytes]]);
 }
 
+export async function computeEntriesSha256(
+  unpacked: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
+): Promise<Record<string, string>> {
+  const result: Record<string, string> = {};
+  for (const [entryKey, bytes] of unpacked.entries()) {
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    result[entryKey] = Array.from(new Uint8Array(digest), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+  }
+  return result;
+}
+
 export function createDexieExtensionStore(): ExtensionPackStore {
   return {
     async listInstalled() {
@@ -110,6 +123,7 @@ export function createDexieExtensionStore(): ExtensionPackStore {
       }
 
       const unpacked = await downloadAndUnpackExtension(entry, options);
+      const entrySha256 = await computeEntriesSha256(unpacked);
       const meta: InstalledExtensionMeta = {
         packId: entry.id,
         version: entry.version,
@@ -117,6 +131,7 @@ export function createDexieExtensionStore(): ExtensionPackStore {
         sizeBytes: entry.sizeBytes,
         installedAt: new Date().toISOString(),
         storageBackend: "dexie",
+        entrySha256,
       };
 
       const rows: ExtensionPackRow[] = [

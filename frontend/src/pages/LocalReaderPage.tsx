@@ -281,23 +281,32 @@ export interface LocalReaderPageProps {
   tokenizerFactory?: () => TokenizerPort;
 }
 
+export async function loadTokenizerPackFromStore(
+  store: Pick<
+    typeof extensionPackStore,
+    "getMeta" | "getEntryBlob"
+  > = extensionPackStore,
+) {
+  const meta = await store.getMeta("tokenizer-wasm");
+  if (!meta) return null;
+  const packBlob = await store.getEntryBlob("tokenizer-wasm", "pack.json");
+  if (packBlob) {
+    return {
+      bytes: new Uint8Array(await packBlob.arrayBuffer()),
+      expectedSha256: meta.entrySha256?.["pack.json"] ?? meta.sha256,
+    };
+  }
+  const binBlob = await store.getEntryBlob("tokenizer-wasm", "dict.bin");
+  if (!binBlob) return null;
+  return {
+    bytes: new Uint8Array(await binBlob.arrayBuffer()),
+    expectedSha256: meta.entrySha256?.["dict.bin"] ?? meta.sha256,
+  };
+}
+
 function defaultTokenizerFactory(): TokenizerPort {
   return createWasmTokenizerClient({
-    loadPack: async () => {
-      const meta = await extensionPackStore.getMeta("tokenizer-wasm");
-      if (!meta) return null;
-      const blob =
-        (await extensionPackStore.getEntryBlob(
-          "tokenizer-wasm",
-          "pack.json",
-        )) ??
-        (await extensionPackStore.getEntryBlob("tokenizer-wasm", "dict.bin"));
-      if (!blob) return null;
-      return {
-        bytes: new Uint8Array(await blob.arrayBuffer()),
-        expectedSha256: meta.sha256,
-      };
-    },
+    loadPack: () => loadTokenizerPackFromStore(extensionPackStore),
   });
 }
 

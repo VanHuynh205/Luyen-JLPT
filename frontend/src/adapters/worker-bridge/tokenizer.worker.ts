@@ -83,14 +83,9 @@ function parseDictionaryEntries(
   bytes: Uint8Array,
 ): Map<string, WorkerDictEntry> {
   if (isWasmBinary(bytes)) {
-    if (
-      typeof WebAssembly === "undefined" ||
-      !WebAssembly.validate(bytes as BufferSource)
-    ) {
-      throw new Error("Invalid or unsupported WebAssembly tokenizer module");
-    }
-    // shortcut: native Lindera-WASM binary dictionary hook; falls back to empty entry table until WASM binary bindings are shipped.
-    return new Map();
+    throw new Error(
+      "WASM binary tokenizer bindings are not yet shipped in v0.4.0",
+    );
   }
 
   const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);

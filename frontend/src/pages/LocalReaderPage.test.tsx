@@ -1,7 +1,11 @@
 import type { AnnotatedToken } from "@/core/reader/localReader";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { LocalReaderPage, LocalReaderReadingView } from "./LocalReaderPage";
+import {
+  LocalReaderPage,
+  LocalReaderReadingView,
+  loadTokenizerPackFromStore,
+} from "./LocalReaderPage";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
@@ -187,5 +191,28 @@ describe("LocalReaderPage (FR-41 / SEC-E12-01 / Review Focus #2)", () => {
 
     expect(htmlAdaptive).toContain("<ruby>図書館<rt>としょかん</rt></ruby>");
     expect(htmlAdaptive).not.toContain("<rt>ほん</rt>");
+  });
+
+  it("prefers meta.entrySha256['pack.json'] over compressed meta.sha256 when loading tokenizer pack", async () => {
+    const payload = new TextEncoder().encode('{"entries":[]}');
+    const loaded = await loadTokenizerPackFromStore({
+      getMeta: async () => ({
+        packId: "tokenizer-wasm",
+        version: "1.0.0",
+        sha256: "a".repeat(64),
+        entrySha256: { "pack.json": "b".repeat(64) },
+        sizeBytes: 123,
+        installedAt: "2026-12-05T00:00:00Z",
+        storageBackend: "dexie",
+      }),
+      getEntryBlob: async (_id, key) =>
+        key === "pack.json"
+          ? new Blob([payload], { type: "application/json" })
+          : null,
+    });
+
+    expect(loaded).not.toBeNull();
+    expect(loaded?.expectedSha256).toBe("b".repeat(64));
+    expect(loaded?.bytes).toEqual(payload);
   });
 });

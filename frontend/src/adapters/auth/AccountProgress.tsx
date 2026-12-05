@@ -1,5 +1,6 @@
 import { db } from "@/adapters/local-store/db";
 import { progressStore } from "@/adapters/local-store/progress";
+import { isQuickLookupOverlayWindow } from "@/adapters/native/windowContext";
 import { createSupabaseProgressRemote } from "@/adapters/supabase-sync";
 import { Button } from "@/components/ui/button";
 import { createProgressSync } from "@/core/sync";
@@ -27,6 +28,7 @@ export const useAccountProgress = () => useContext(AccountProgressContext);
 
 export function AccountProgress({ children }: { children: ReactNode }) {
   const { session } = useAuth();
+  if (isQuickLookupOverlayWindow()) return <>{children}</>;
   const owner = session?.user.id;
   const confirmed = !!session?.user.email_confirmed_at;
   return (

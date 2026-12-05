@@ -304,4 +304,39 @@ describe("createWasmTokenizerClient (AD-16 / SEC-E12-01)", () => {
 
     expect(katakanaToHiragana("トショカン")).toBe("としょかん");
   });
+
+  it("fails closed on raw .wasm binary instead of returning ready with an empty dictionary", async () => {
+    // Minimal valid WebAssembly module header (\0asm v1)
+    const wasmBytes = new Uint8Array([
+      0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+    ]);
+    const validSha = await sha256Hex(wasmBytes);
+    const handle = createTokenizerWorkerHandler();
+
+    const response = await handle({
+      type: "init",
+      requestId: 99,
+      bytes: wasmBytes,
+      expectedSha256: validSha,
+    });
+
+    expect(response).toEqual({
+      type: "error",
+      requestId: 99,
+      code: "wasm-unavailable",
+      message: "WASM binary tokenizer bindings are not yet shipped in v0.4.0",
+    });
+
+    // Worker must remain uninitialized after fail-closed rejection
+    const tokenizeRes = await handle({
+      type: "tokenize",
+      requestId: 100,
+      text: "図書館",
+    });
+    expect(tokenizeRes).toMatchObject({
+      type: "error",
+      requestId: 100,
+      code: "pack-missing",
+    });
+  });
 });

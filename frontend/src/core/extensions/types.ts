@@ -42,6 +42,8 @@ export interface InstalledExtensionMeta {
   sizeBytes: number;
   installedAt: string;
   storageBackend: "dexie" | "tauri-fs";
+  storageDir?: string;
+  entrySha256?: Record<string, string>;
 }
 
 export interface ExtensionPackStore {

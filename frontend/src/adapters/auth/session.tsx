@@ -1,4 +1,5 @@
 import { isOwnerRetired } from "@/adapters/local-store/retirement";
+import { isQuickLookupOverlayWindow } from "@/adapters/native/windowContext";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { liveQuery } from "dexie";
 import {
@@ -77,11 +78,12 @@ const AuthContext = createContext<{
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const overlay = isQuickLookupOverlayWindow();
   const [state, dispatch] = useReducer(authSessionReducer, pendingSession);
   const { session, recovering, callbackFailed } = state;
-  const ready = !supabase || isSessionReady(state);
+  const ready = overlay || !supabase || isSessionReady(state);
   useEffect(() => {
-    if (!supabase) return;
+    if (overlay || !supabase) return;
     let active = true;
     let version = 0;
     function restoreOffline() {
@@ -111,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       data.subscription.unsubscribe();
     };
-  }, []);
+  }, [overlay]);
   const owner = session?.user.id;
   useEffect(() => {
     if (!owner) return;

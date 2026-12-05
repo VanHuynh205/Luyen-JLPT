@@ -26,6 +26,16 @@ export function canDownloadExtensionPack(
   return entry.access === "public" || confirmedEmail;
 }
 
+function deferredV040Note(packId: ExtensionPackId): string | null {
+  if (packId === "tokenizer-wasm") {
+    return "Đang chờ phát hành gói dữ liệu thật trong v0.4.0; trình tự đọc sẽ dùng chế độ đọc trực tiếp an toàn khi chưa có gói.";
+  }
+  if (packId.startsWith("audio-n4-")) {
+    return "Đang chờ phát hành gói âm thanh thật cho v0.4.0; khi chưa cài gói, ứng dụng chỉ dùng giọng đọc nội bộ trên máy.";
+  }
+  return null;
+}
+
 function deriveObjectPath(entry: ExtensionPackEntry): string {
   try {
     const parsed = new URL(entry.url);
@@ -266,6 +276,7 @@ export function ExtensionPackManagerCard({
               entry,
               isConfirmedEmail,
             );
+            const deferredNote = deferredV040Note(entry.id);
 
             return (
               <li
@@ -281,6 +292,11 @@ export function ExtensionPackManagerCard({
                     <Badge variant="outline" className="text-xs tabular-nums">
                       v{entry.version} · {formatMegabytes(entry.sizeBytes)} MB
                     </Badge>
+                    {deferredNote && !meta && (
+                      <Badge variant="secondary" className="text-xs">
+                        Chờ gói dữ liệu v0.4.0
+                      </Badge>
+                    )}
                     {meta && (
                       <Badge
                         variant="default"
@@ -294,6 +310,11 @@ export function ExtensionPackManagerCard({
                   <p className="text-sm text-muted-foreground">
                     {entry.descriptionVi}
                   </p>
+                  {deferredNote && !meta && (
+                    <p className="text-xs text-muted-foreground">
+                      {deferredNote}
+                    </p>
+                  )}
                   {lockedByAuth && (
                     <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Lock className="size-3.5 shrink-0" aria-hidden="true" />

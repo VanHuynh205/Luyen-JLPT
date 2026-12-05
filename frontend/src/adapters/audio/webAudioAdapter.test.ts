@@ -115,7 +115,7 @@ describe("webAudioAdapter", () => {
 
     vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
     vi.stubGlobal("speechSynthesis", {
-      getVoices: () => [{ lang: "ja-JP" }],
+      getVoices: () => [{ lang: "ja-JP", localService: true }],
       speak,
       cancel,
     });
@@ -131,10 +131,11 @@ describe("webAudioAdapter", () => {
     expect(spoken.lang).toBe("ja-JP");
     expect(spoken.text).toBe("食べる");
 
-    // Now test missing ja-JP voice
+    // Reject cloud-only Japanese voices (localService: false) without calling speak()
+    const cloudSpeak = vi.fn();
     vi.stubGlobal("speechSynthesis", {
-      getVoices: () => [{ lang: "en-US" }],
-      speak: vi.fn(),
+      getVoices: () => [{ lang: "ja-JP", localService: false }],
+      speak: cloudSpeak,
       cancel,
     });
     let lastError: string | undefined;
@@ -143,6 +144,33 @@ describe("webAudioAdapter", () => {
     });
 
     await adapter.play({ fallbackTextJa: "食べる" });
+    expect(cloudSpeak).not.toHaveBeenCalled();
+    expect(lastError).toBe("missing-ja-voice");
+
+    // Reject empty voice list without calling speak()
+    const emptySpeak = vi.fn();
+    lastError = undefined;
+    vi.stubGlobal("speechSynthesis", {
+      getVoices: () => [],
+      speak: emptySpeak,
+      cancel,
+    });
+
+    await adapter.play({ fallbackTextJa: "食べる" });
+    expect(emptySpeak).not.toHaveBeenCalled();
+    expect(lastError).toBe("missing-ja-voice");
+
+    // Now test missing ja-JP voice
+    const enOnlySpeak = vi.fn();
+    lastError = undefined;
+    vi.stubGlobal("speechSynthesis", {
+      getVoices: () => [{ lang: "en-US", localService: true }],
+      speak: enOnlySpeak,
+      cancel,
+    });
+
+    await adapter.play({ fallbackTextJa: "食べる" });
+    expect(enOnlySpeak).not.toHaveBeenCalled();
     expect(lastError).toBe("missing-ja-voice");
   });
 

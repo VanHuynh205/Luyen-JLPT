@@ -13,14 +13,20 @@ import type {
 import { isSafeEntryPath, safeJsonParse } from "../../core/extensions/validate";
 import { db } from "../local-store/db";
 import {
+  computeEntriesSha256,
   createDexieExtensionStore,
   downloadAndUnpackExtension,
   inferExtensionMimeType,
 } from "./dexieExtensionStore";
 import { EXTENSION_META_KEY } from "./extensionTransport";
 
-function toAppDataEntryPath(packId: ExtensionPackId, entryKey: string): string {
-  return `extensions/${packId}/${entryKey}`;
+let stagingSeq = 0;
+
+function resolvePackDir(
+  packId: ExtensionPackId,
+  meta?: InstalledExtensionMeta | null,
+): string {
+  return meta?.storageDir ?? `extensions/${packId}`;
 }
 
 function parentDirOf(relativePath: string): string {
@@ -50,9 +56,12 @@ export function createNativeFsExtensionStore(): ExtensionPackStore {
         return dexie.getEntryBlob(packId, entryKey);
       }
       try {
-        const bytes = await readFile(toAppDataEntryPath(packId, entryKey), {
-          baseDir: BaseDirectory.AppData,
-        });
+        const bytes = await readFile(
+          `${resolvePackDir(packId, meta)}/${entryKey}`,
+          {
+            baseDir: BaseDirectory.AppData,
+          },
+        );
         return new Blob([bytes], { type: inferExtensionMimeType(entryKey) });
       } catch {
         return null;
@@ -72,14 +81,22 @@ export function createNativeFsExtensionStore(): ExtensionPackStore {
         return dexie.installPack(entry, options);
       }
 
+      const prevMeta = await dexie.getMeta(entry.id);
+      const prevDir =
+        prevMeta?.storageBackend === "tauri-fs"
+          ? resolvePackDir(entry.id, prevMeta)
+          : null;
+
       const unpacked = await downloadAndUnpackExtension(entry, options);
-      const packRoot = `extensions/${entry.id}`;
+      const entrySha256 = await computeEntriesSha256(unpacked);
+
+      let stagingDir = `extensions/${entry.id}/${entry.version}-${Date.now()}`;
+      if (stagingDir === prevDir) {
+        stagingDir = `${stagingDir}-${++stagingSeq}`;
+      }
+
       try {
-        await remove(packRoot, {
-          baseDir: BaseDirectory.AppData,
-          recursive: true,
-        }).catch(() => {});
-        await mkdir(packRoot, {
+        await mkdir(stagingDir, {
           baseDir: BaseDirectory.AppData,
           recursive: true,
         });
@@ -88,7 +105,7 @@ export function createNativeFsExtensionStore(): ExtensionPackStore {
           if (!isSafeEntryPath(entryKey)) {
             throw new Error(`Unsafe extension entry key: ${entryKey}`);
           }
-          const target = toAppDataEntryPath(entry.id, entryKey);
+          const target = `${stagingDir}/${entryKey}`;
           const dir = parentDirOf(target);
           await mkdir(dir, {
             baseDir: BaseDirectory.AppData,
@@ -97,7 +114,7 @@ export function createNativeFsExtensionStore(): ExtensionPackStore {
           await writeFile(target, bytes, { baseDir: BaseDirectory.AppData });
         }
       } catch (err) {
-        await remove(packRoot, {
+        await remove(stagingDir, {
           baseDir: BaseDirectory.AppData,
           recursive: true,
         }).catch(() => {});
@@ -111,6 +128,8 @@ export function createNativeFsExtensionStore(): ExtensionPackStore {
         sizeBytes: entry.sizeBytes,
         installedAt: new Date().toISOString(),
         storageBackend: "tauri-fs",
+        storageDir: stagingDir,
+        entrySha256,
       };
 
       await db.transaction("rw", db.extensionPacks, async () => {
@@ -122,14 +141,33 @@ export function createNativeFsExtensionStore(): ExtensionPackStore {
         });
       });
 
+      if (
+        prevDir &&
+        prevDir !== stagingDir &&
+        !stagingDir.startsWith(`${prevDir}/`)
+      ) {
+        await remove(prevDir, {
+          baseDir: BaseDirectory.AppData,
+          recursive: true,
+        }).catch(() => {});
+      }
+
       return meta;
     },
 
     async removePack(packId) {
-      await remove(`extensions/${packId}`, {
+      const meta = await dexie.getMeta(packId);
+      const targetDir = resolvePackDir(packId, meta);
+      await remove(targetDir, {
         baseDir: BaseDirectory.AppData,
         recursive: true,
       }).catch(() => {});
+      if (targetDir !== `extensions/${packId}`) {
+        await remove(`extensions/${packId}`, {
+          baseDir: BaseDirectory.AppData,
+          recursive: true,
+        }).catch(() => {});
+      }
       await dexie.removePack(packId);
     },
 
