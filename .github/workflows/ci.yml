@@ -27,6 +27,22 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm check
       - run: pnpm test
+      - name: Run native capability and Android contract tests
+        run: node --test tests/desktop/capability-contract.test.mjs tests/mobile/android-intent-bridge.test.mjs tests/mobile/android-release.test.mjs
+      - name: Audit production JS dependencies
+        run: pnpm audit --prod --audit-level=high
+      - name: Audit Rust lockfiles with cargo-audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/cargo-audit-v0.23.0.tgz"
+          curl -fsSL -o "$archive" "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v0.23.0/cargo-audit-x86_64-unknown-linux-gnu-v0.23.0.tgz"
+          printf '%s  %s\n' 'b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59' "$archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/cargo-audit"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/cargo-audit"
+          audit_bin="$RUNNER_TEMP/cargo-audit/cargo-audit-x86_64-unknown-linux-gnu-v0.23.0/cargo-audit"
+          "$audit_bin" audit -f desktop/src-tauri/Cargo.lock
+          "$audit_bin" audit -f mobile/src-tauri/Cargo.lock
       - run: pnpm build
       - run: pnpm e2e:web
       - name: Test experimental levels

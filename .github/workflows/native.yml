@@ -195,6 +195,7 @@ jobs:
           pnpm tauri:mobile android init --ci --skip-targets-install
           pnpm tauri:mobile icon app-icon.svg
           node mobile/scripts/patch-android-manifest.mjs
+          node mobile/scripts/patch-android-intents.mjs
       - name: Build debug APK for pull request smoke
         if: ${{ !inputs.publish }}
         run: pnpm tauri:mobile android build --ci --apk --debug --target x86_64 -- --locked
@@ -362,9 +363,15 @@ jobs:
       - run: pnpm packs:verify
       - name: Build the iOS Simulator app
         run: |
+          set -euo pipefail
           test "$(uname -m)" = arm64
           xcodebuild -version
-          command -v xcodegen || brew install xcodegen
+          xcodegen_zip="$RUNNER_TEMP/xcodegen-2.42.0.zip"
+          curl -fsSL -o "$xcodegen_zip" "https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip"
+          printf '%s  %s\n' 'a760b4bf97460341316a2c00d8c87b2946c6c2729eb57e9a72abb3ef7bc0ef82' "$xcodegen_zip" | shasum -a 256 -c -
+          unzip -q -o "$xcodegen_zip" -d "$RUNNER_TEMP/xcodegen-2.42.0"
+          export PATH="$RUNNER_TEMP/xcodegen-2.42.0/xcodegen/bin:$PATH"
+          xcodegen --version
           pnpm tauri:mobile ios init --ci --skip-targets-install
           pnpm tauri:mobile icon app-icon.svg
           pnpm tauri:mobile ios build --ci --debug --no-sign --target aarch64-sim
