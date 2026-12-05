@@ -401,6 +401,41 @@ Deno.test("sign-audio-pack blocks path traversal (../) and unknown packId with 4
   }
 });
 
+Deno.test("sign-audio-pack rejects mismatched packId and objectPath pairs with 400 before upstream", async () => {
+  for (
+    const body of [
+      {
+        packId: "audio-n4-exams",
+        objectPath: "n4/audio-n4-vocab-1.0.0.tar",
+      },
+      {
+        packId: "audio-n4-exams",
+        objectPath: "n4/vocab/word-01.opus",
+      },
+      {
+        packId: "audio-n4-vocab",
+        objectPath: "n4/audio-n4-exams-1.0.0.tar",
+      },
+      {
+        packId: "audio-n4-vocab",
+        objectPath: "n4/exams/exam-01.opus",
+      },
+    ]
+  ) {
+    const res = await signAudioPack(
+      new Request("http://example.test", {
+        method: "POST",
+        headers: { authorization: "Bearer valid-token" },
+        body: JSON.stringify(body),
+      }),
+      config,
+      unexpectedFetch,
+    );
+    assert.equal(res.status, 400);
+    assert.deepEqual(await res.json(), { error: "invalid_request" });
+  }
+});
+
 Deno.test("sign-audio-pack returns 429 on 31st request and 200 with TTL=300, no-store, and allowlisted CORS when allowed", async () => {
   const allowed = ["https://luyen-jlpt.example.com"];
   const makeReq = () =>

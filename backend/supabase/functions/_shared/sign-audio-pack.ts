@@ -6,17 +6,30 @@ import {
   upstream,
 } from "./http.ts";
 
-const ALLOWED_PACK_IDS = new Set(["audio-n4-exams", "audio-n4-vocab"]);
-const OBJECT_PATH_RE = /^(n4|n3)\/[a-z0-9][a-z0-9/_.-]{0,120}$/;
+const PACK_OBJECT_PATH_RE = new Map<string, RegExp>([
+  [
+    "audio-n4-exams",
+    /^n4\/(?:audio-n4-exams[-/.]|exams\/)[a-z0-9/_.-]{1,100}$/,
+  ],
+  [
+    "audio-n4-vocab",
+    /^n4\/(?:audio-n4-vocab[-/.]|vocab\/)[a-z0-9/_.-]{1,100}$/,
+  ],
+]);
 const UUID_RE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const SIGNED_URL_TTL_SECONDS = 300;
 
-function isSafeAudioObjectPath(value: unknown): value is string {
+function isSafeAudioObjectPath(
+  packId: string,
+  value: unknown,
+): value is string {
+  const pattern = PACK_OBJECT_PATH_RE.get(packId);
   return (
+    pattern !== undefined &&
     typeof value === "string" &&
     !value.includes("..") &&
     !value.includes("//") &&
-    OBJECT_PATH_RE.test(value)
+    pattern.test(value)
   );
 }
 
@@ -70,8 +83,7 @@ export async function signAudioPack(
   const objectPath = (body as { objectPath?: unknown } | null)?.objectPath;
   if (
     typeof packId !== "string" ||
-    !ALLOWED_PACK_IDS.has(packId) ||
-    !isSafeAudioObjectPath(objectPath)
+    !isSafeAudioObjectPath(packId, objectPath)
   ) {
     return respond({ error: "invalid_request" }, 400);
   }

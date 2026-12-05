@@ -151,3 +151,21 @@ it("auto-publishes and verifies real N3 when infra/content/n3/VERSION exists wit
   buildPacks(root, false);
   expect(() => verifyPacks(root)).toThrow(/collision/i);
 });
+
+it("detects N3-vs-N4 ID collisions whenever infra/content/n3/VERSION exists even without dataset_n3/jsonl", () => {
+  const n3Dir = join(root, "infra/content/n3");
+  cpSync(join(root, "infra/content/n3-sample"), n3Dir, { recursive: true });
+  writeFileSync(join(n3Dir, "VERSION"), "1.0.0\n");
+  expect(existsSync(join(root, "infra/dataset_n3/jsonl"))).toBe(false);
+
+  const kanjiPath = join(n3Dir, "kanji.json");
+  const n4Kanji = JSON.parse(
+    readFileSync(join(root, "infra/content/n4/kanji.json"), "utf8"),
+  );
+  const n3Kanji = JSON.parse(readFileSync(kanjiPath, "utf8"));
+  n3Kanji[0].id = n4Kanji[0].id;
+  writeFileSync(kanjiPath, JSON.stringify(n3Kanji, null, 1));
+
+  buildPacks(root, false);
+  expect(() => verifyPacks(root)).toThrow(/cross-level ID collision with N4/i);
+});

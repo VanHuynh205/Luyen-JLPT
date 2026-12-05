@@ -213,7 +213,7 @@ Mọi mục có nhãn **`[BẮT BUỘC]`** phải được đưa trực tiếp v
 - **`SEC-E9-02` `[BẮT BUỘC]` Khóa chặt Bucket Riêng tư `audio-packs` & Edge Function `sign-audio-pack` (`FR-28`):**
   - Tạo bucket `audio-packs` với `public = false`, `file_size_limit = 52428800`, chỉ cho phép MIME audio/JSON hợp lệ.
   - RLS `storage.objects`: **chỉ `SELECT`** cho `authenticated` thỏa `jlpt_private.has_confirmed_email()` và `name` khớp `^[a-z0-9/_.-]+$` (cấm `..`); **0 policy `INSERT/UPDATE/DELETE`** cho `anon`/`authenticated`.
-  - Tạo Edge Function `sign-audio-pack` xác thực Bearer JWT qua `/auth/v1/user` + kiểm tra `email_confirmed_at is not null`, đối chiếu `pack_id` với danh sách hợp lệ, áp rate-limit `<= 30 req/giờ/user` trong `jlpt_private`, phát Signed URL với **TTL `<= 300` giây**, trả `Cache-Control: private, no-store`, và không log URL có `?token=`.
+  - Tạo Edge Function `sign-audio-pack` xác thực Bearer JWT qua `/auth/v1/user` + kiểm tra `email_confirmed_at is not null`, ràng buộc chéo `packId` với tiền tố `objectPath` hợp lệ, áp rate-limit `<= 30 req/giờ/user` trong `jlpt_private`, phát Signed URL với **TTL `<= 300` giây**, trả `Cache-Control: private, no-store`, và không log URL có `?token=`.
 - **`SEC-E9-03` `[BẮT BUỘC]` Cập nhật CSP Media chặt trên Web, Desktop và Mobile (`AD-15`):**
   - Desktop (`desktop/src-tauri/tauri.conf.json`) & Mobile (`mobile/src-tauri/tauri.conf.json`): thêm `media-src 'self' blob: https://<ref>.supabase.co;` (bản release tiêm đúng 20 ký tự ref thay vì `*.supabase.co`), gỡ `wss://*.supabase.co` nếu không dùng Realtime, thu hồi (`URL.revokeObjectURL`) mọi Audio Blob URL ngay khi đổi bài/unmount.
   - Web (`frontend/public/_headers`): khi bật tính năng Shadowing ghi âm so sánh cục bộ bằng `MediaRecorder` trong Epic 9 Task 6, cập nhật `Permissions-Policy` từ `microphone=()` sang `microphone=(self)` và chỉ giữ bản ghi tạm trong RAM (tuyệt đối không tải lên máy chủ hay lưu vĩnh viễn).
@@ -289,3 +289,8 @@ Dành cho `@qa-lead` nhúng trực tiếp vào `2026-11-27-ke-hoach-qa-tester-v2
 
 - **Độ phủ đã xác minh trực tiếp trong mã nguồn:** Toàn bộ luồng Auth Web/Native (`client.ts`, `session.tsx`, `nativeAuth.ts`, `AccountPage.tsx`, `App.tsx`), Edge Functions (`http.ts`, `resolve-login.ts`, `delete-account.ts`), Supabase SQL migrations & pgTAP/Deno tests, Dexie v3 & sync adapters (`db.ts`, `progress.ts`, `exams.ts`, `supabase-sync/index.ts`), pack/exam validators & loaders, Tauri 2 Desktop/Mobile configs & capabilities, release signing scripts, và 2 workflow `.github/workflows/{ci,native}.yml`.
 - **Giới hạn kiểm toán chỉ đọc:** Không truy cập trực tiếp bảng điều khiển Cloudflare Workers hay Supabase Dashboard production (nên các giả thuyết H1–H4 ở Mục 3 cần chủ dự án/người triển khai Epic 7 xác nhận nhanh trong 5 phút bằng DevTools & Supabase CLI trước khi viết bản vá). Không có tệp mã nguồn ứng dụng nào bị chỉnh sửa trong quá trình kiểm toán này.
+
+### Quyết định sản phẩm đã chốt cho `v0.4.0`
+
+- **Quyết định 1 (Quyền truy cập `audio-packs`):** Cấp quyền đọc bucket riêng tư `audio-packs` cho mọi tài khoản đã xác nhận email (`has_confirmed_email()`); `sign-audio-pack` thực thi giới hạn `30 req/giờ/người dùng`, Signed URL TTL `300 giây`, và ràng buộc chéo `packId` với tiền tố `objectPath`.
+- **Quyết định 3 (Phạm vi công bố `v0.4.0`):** Bản phát hành `v0.4.0` tập trung vào nội dung N4 cốt lõi; hoãn công bố rộng rãi bộ tách từ WASM và gói audio Choukai cho đến khi phát hành gói nội dung thực tế.

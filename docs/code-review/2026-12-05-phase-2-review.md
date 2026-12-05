@@ -32,8 +32,8 @@
 - **Critical:** 0
 - **High:** 0
 - **Medium:** 0
-- **Low:** 2 (ghi nhận theo dõi, không chặn Phase 2)
-  1. `backend/supabase/functions/_shared/sign-audio-pack.ts:69-77` (`security/sharp-edges`): `packId` và `objectPath` hiện kiểm tra độc lập; cả hai cùng nằm trong bucket `audio-packs` với quyền `has_confirmed_email()` nên không gây leo thang đặc quyền, nhưng ràng buộc chéo `objectPath` theo `packId` sẽ tăng thêm lớp phòng thủ.
+- **Low:** 1 mở, 1 đã đóng
+  1. `backend/supabase/functions/_shared/sign-audio-pack.ts:69-77` (`security/sharp-edges`): đã bổ sung ràng buộc chéo `packId` với tiền tố `objectPath` và kiểm thử Deno tương ứng (đã đóng).
   2. `infra/scripts/src/build-audio-packs.ts:60` và `infra/scripts/src/kanjivg-pack.ts:495` (`maintainability`): `createTarArchive` cắt ngắn tên dài hơn 100 byte thay vì báo lỗi hoặc dùng tiền tố USTAR; `writeKanjiVgPack` vẫn đọc `infra/content/n4/kanji.json` ngay cả khi `packId === "kanjivg-joyo"`.
 
 ## 3. Đánh giá bán kính ảnh hưởng (`differential-review`) & Tuân thủ bảo mật
@@ -96,3 +96,8 @@ Các kiểm chứng tự động cục bộ đều đã đạt. Những hạng m
 3. **Cử chỉ chạm phát âm thanh trên iOS Safari PWA thật:** Xác nhận nút Loa và `ChoukaiPlayer` phát đúng trong sự kiện chạm mà không bị Safari chặn autoplay.
 4. **Triển khai production cho `sign-audio-pack` và bucket `audio-packs`:** Áp migration lên dự án Supabase thật, tải gói audio lên bucket riêng tư `audio-packs` (`public = false`) và deploy Edge Function `sign-audio-pack` với cờ `--no-verify-jwt`.
 5. **Đo dung lượng `.apk` release thực tế:** Xác nhận bản build release Android giữ kích thước `<= 30 MB` sau khi tích hợp `tauri-plugin-notification` và `tauri-plugin-fs`, đồng thời ghim đúng project ref 20 ký tự cho CSP release.
+
+## 6. Quyết định sản phẩm đã chốt cho `v0.4.0`
+
+- **Quyết định 1 (Quyền truy cập `audio-packs`):** Mọi tài khoản đã xác nhận email (`has_confirmed_email()`) đều được cấp quyền đọc bucket `audio-packs`; `sign-audio-pack` thực thi giới hạn `30 req/giờ/người dùng`, Signed URL TTL `300 giây`, và ràng buộc chéo `packId`/`objectPath`.
+- **Quyết định 3 (Phạm vi công bố `v0.4.0`):** Bản phát hành `v0.4.0` tập trung vào nội dung N4 cốt lõi; hoãn công bố rộng rãi bộ tách từ WASM và gói audio Choukai cho đến khi phát hành gói nội dung thực tế.
