@@ -117,4 +117,91 @@ describe("ankiCodec security & Anki compatibility (SEC-T11)", () => {
       }
     }
   });
+
+  it("preserves sanitized Cloze payload fields on JSON import and enforces the 4096-byte payload cap", () => {
+    const clozeItem = {
+      id: "cloze-1",
+      owner: "u1",
+      notebookId: "n1",
+      itemType: "cloze" as const,
+      front: "荷物を___。",
+      reading: "とどける",
+      hanViet: "GIỚI",
+      meaning: "giao đến",
+      note: "Bài 38",
+      payload: {
+        example: "<b>荷物を届ける</b>",
+        sentenceJa: "明日荷物を届けます。",
+        clozeJa: "明日荷物を{{c1::届けます}}。",
+        targetWord: "届ける",
+        targetReading: "とどける",
+        hanViet: "GIỚI",
+        meaningVi: "giao đến",
+        sentenceTranslationVi: "Ngày mai tôi sẽ giao hành lý.",
+        sourceLabel: "Minna N4 Bài 38",
+        audioKey: "audio/n4/l38-01.mp3",
+        ignoredField: "should-be-dropped",
+      },
+      updatedAt: "2026-11-27T00:00:00Z",
+    };
+
+    const exported = exportNotebookAnki([clozeItem], "json", "cloze-deck");
+    const parsed = parseAnkiImportBytes(
+      new TextEncoder().encode(exported.content),
+      "json",
+    );
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value[0].itemType).toBe("cloze");
+      expect(parsed.value[0].payload).toEqual({
+        example: "荷物を届ける",
+        sentenceJa: "明日荷物を届けます。",
+        clozeJa: "明日荷物を{{c1::届けます}}。",
+        targetWord: "届ける",
+        targetReading: "とどける",
+        hanViet: "GIỚI",
+        meaningVi: "giao đến",
+        sentenceTranslationVi: "Ngày mai tôi sẽ giao hành lý.",
+        sourceLabel: "Minna N4 Bài 38",
+        audioKey: "audio/n4/l38-01.mp3",
+      });
+    }
+
+    // Multi-byte Japanese strings across all 10 fields would exceed 4096 bytes if uncapped
+    const bigJa = "あ".repeat(350); // 1050 bytes each in UTF-8
+    const oversizedPayloadJson = JSON.stringify({
+      version: 1,
+      items: [
+        {
+          itemType: "cloze",
+          front: "テスト",
+          meaning: "kiểm tra",
+          payload: {
+            example: bigJa,
+            sentenceJa: bigJa,
+            clozeJa: bigJa,
+            targetWord: bigJa,
+            targetReading: bigJa,
+            hanViet: bigJa,
+            meaningVi: bigJa,
+            sentenceTranslationVi: bigJa,
+            sourceLabel: bigJa,
+            audioKey: bigJa,
+          },
+        },
+      ],
+    });
+    const capped = parseAnkiImportBytes(
+      new TextEncoder().encode(oversizedPayloadJson),
+      "json",
+    );
+    expect(capped.ok).toBe(true);
+    if (capped.ok) {
+      const payloadBytes = new TextEncoder().encode(
+        JSON.stringify(capped.value[0].payload),
+      ).byteLength;
+      expect(payloadBytes).toBeLessThanOrEqual(4096);
+      expect(Object.keys(capped.value[0].payload).length).toBeGreaterThan(0);
+    }
+  });
 });

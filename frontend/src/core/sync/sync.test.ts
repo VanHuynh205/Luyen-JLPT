@@ -2,7 +2,10 @@ import "fake-indexeddb/auto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type ProgressRemote, createProgressSync } from ".";
 import { db } from "../../adapters/local-store/db";
-import { progressStore } from "../../adapters/local-store/progress";
+import {
+  outboxRejectedKey,
+  progressStore,
+} from "../../adapters/local-store/progress";
 
 const scope = { owner: "signed-in", level: "n4" } as const;
 const newer = "2026-11-22T01:00:00.123457Z";
@@ -200,4 +203,68 @@ it("keeps a newer LWW tombstone and reconciles a server-authoritative timestamp 
   expect((await progressStore.getSummary(scope)).learnedGrammarIds).toEqual([
     "grammar",
   ]);
+});
+
+it("quarantines rejected records without blocking valid records, next pages, or pull()", async () => {
+  await progressStore.setCardStatus(scope, "bad-card", true);
+  await progressStore.setCardStatus(scope, "good-card", true);
+  await progressStore.setGrammarLearned(scope, "good-grammar", true);
+
+  const pulledKinds: string[] = [];
+  const pushedPages: string[][] = [];
+  const remote: ProgressRemote = {
+    push: async (_owner, entries) => {
+      pushedPages.push(entries.map((entry) => entry.row.id));
+      const bad = entries.find((entry) => entry.row.id === "bad-card");
+      if (bad) return { rejectedOpIds: [bad.opId] };
+    },
+    pull: async (_owner, kind) => {
+      pulledKinds.push(kind);
+      return [];
+    },
+  };
+
+  const onComplete = vi.fn();
+  const sync = createProgressSync({
+    owner: scope.owner,
+    store: progressStore,
+    remote,
+    pageSize: 1,
+    onComplete,
+  });
+
+  await sync.syncNow();
+
+  expect(pushedPages).toEqual([["bad-card"], ["good-card"], ["good-grammar"]]);
+  expect(await progressStore.listPending(scope.owner, 10)).toEqual([]);
+  expect(pulledKinds.length).toBeGreaterThan(0);
+  expect(onComplete).toHaveBeenCalledTimes(1);
+
+  const quarantined = (await db.settings.get(outboxRejectedKey(scope.owner)))
+    ?.value as Array<{ itemId: string; kind: string }>;
+  expect(quarantined).toHaveLength(1);
+  expect(quarantined[0]).toMatchObject({
+    itemId: "bad-card",
+    kind: "card_status",
+  });
+});
+
+it("keeps items pending in outbox when push throws a transient error", async () => {
+  await progressStore.setCardStatus(scope, "card-transient", true);
+  const pull = vi.fn<ProgressRemote["pull"]>().mockResolvedValue([]);
+  const sync = createProgressSync({
+    owner: scope.owner,
+    store: progressStore,
+    remote: {
+      push: async () => {
+        throw new Error("503 Service Unavailable");
+      },
+      pull,
+    },
+  });
+
+  await expect(sync.syncNow()).rejects.toThrow("503 Service Unavailable");
+  expect(await progressStore.listPending(scope.owner, 10)).toHaveLength(1);
+  expect(await db.settings.get(outboxRejectedKey(scope.owner))).toBeUndefined();
+  expect(pull).not.toHaveBeenCalled();
 });

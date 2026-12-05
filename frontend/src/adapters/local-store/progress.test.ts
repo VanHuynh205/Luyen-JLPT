@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ExamAttemptRecord } from "../../core/exam/types";
 import { db } from "./db";
 import { examStore } from "./exams";
-import { progressStore } from "./progress";
+import { outboxRejectedKey, progressStore } from "./progress";
 
 const guest = { owner: "guest", level: "n4" } as const;
 const account = { owner: "account", level: "n4" } as const;
@@ -980,4 +980,66 @@ it("reconciles stale cross-UUID in_progress attempts and bound drafts on pull wh
   expect(
     await examStore.loadDraft(account.owner, "n4", "n4-2024-12"),
   ).toBeNull();
+});
+
+it("quarantines rejected outbox entries capped at 50, isolates owners, and clears on purgeOwner", async () => {
+  await progressStore.setCardStatus(account, "card-keep", true);
+  await progressStore.setCardStatus(
+    { owner: "other", level: "n4" },
+    "card-other",
+    true,
+  );
+  const [otherEntry] = await progressStore.listPending("other", 10);
+
+  // Add 55 outbox ops for account and quarantine them
+  const badOpIds: string[] = [];
+  for (let i = 0; i < 55; i++) {
+    const opId = `bad-op-${String(i).padStart(3, "0")}`;
+    badOpIds.push(opId);
+    await db.progressOutbox.add({
+      opId,
+      owner: account.owner,
+      row: {
+        ...account,
+        kind: "card_status",
+        id: `bad-card-${i}`,
+        known: true,
+        updatedAt: `2026-11-27T08:${String(Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}.000Z`,
+      },
+    });
+  }
+
+  await progressStore.quarantine(
+    account.owner,
+    [...badOpIds, otherEntry.opId],
+    "23514",
+  );
+
+  // Only account's bad ops were removed; valid op and other owner's op remain
+  const remainingAccount = await progressStore.listPending(account.owner, 100);
+  expect(remainingAccount).toHaveLength(1);
+  expect(remainingAccount[0].row.id).toBe("card-keep");
+  expect(await progressStore.listPending("other", 10)).toHaveLength(1);
+
+  const stored = (await db.settings.get(outboxRejectedKey(account.owner)))
+    ?.value as Array<{
+    opId: string;
+    kind: string;
+    itemId: string;
+    reason: string;
+    quarantinedAt: string;
+  }>;
+  expect(stored).toHaveLength(50);
+  expect(stored[0].opId).toBe("bad-op-005");
+  expect(stored[49]).toMatchObject({
+    opId: "bad-op-054",
+    kind: "card_status",
+    itemId: "bad-card-54",
+    reason: "23514",
+  });
+
+  await progressStore.purgeOwner(account.owner);
+  expect(
+    await db.settings.get(outboxRejectedKey(account.owner)),
+  ).toBeUndefined();
 });

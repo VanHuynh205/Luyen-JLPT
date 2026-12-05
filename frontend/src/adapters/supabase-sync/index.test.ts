@@ -713,7 +713,7 @@ it("stops cleanly when 23505 remote row completes concurrently during conflict u
       [{ opId: "op-invalid", owner, row: localRow }],
       new AbortController().signal,
     ),
-  ).rejects.toMatchObject({ code: "23514" });
+  ).resolves.toEqual({ rejectedOpIds: ["op-invalid"] });
 });
 
 it("still pushes remaining batch exam_attempts rows when another row in the same batch conflicts", async () => {
@@ -1130,4 +1130,118 @@ it("pushes notebooks before notebook_items without level column and pulls with i
   expect(pulledItems[0].row).toEqual(itemRow);
   const itemPullUrl = new URL(requests[requests.length - 1].url);
   expect(itemPullUrl.searchParams.get("select")).not.toContain("level");
+});
+
+it("isolates 1 deterministically rejected record in a batch while pushing valid siblings and other kinds", async () => {
+  const notebookId = "61000000-0000-4000-8000-000000000001";
+  const badItemId = "62000000-0000-4000-8000-000000000099";
+  const goodItemId = "62000000-0000-4000-8000-000000000002";
+  const srsReviewId = "63000000-0000-4000-8000-000000000001";
+
+  const badItem: Extract<ProgressRow, { kind: "notebook_items" }> = {
+    owner,
+    kind: "notebook_items",
+    id: badItemId,
+    notebookId: "61000000-0000-4000-8000-000000000999",
+    itemType: "vocab",
+    front: "壊",
+    reading: "",
+    hanViet: "",
+    meaning: "hỏng",
+    note: "",
+    payload: {},
+    deletedAt: null,
+    updatedAt: time,
+  };
+  const goodItem: Extract<ProgressRow, { kind: "notebook_items" }> = {
+    ...badItem,
+    id: goodItemId,
+    notebookId,
+    front: "良",
+    meaning: "tốt",
+  };
+  const srsReview: Extract<ProgressRow, { kind: "srs_reviews" }> = {
+    owner,
+    level: "n4",
+    id: srsReviewId,
+    kind: "srs_reviews",
+    cardType: "vocab",
+    itemId: "vocab-001",
+    rating: 3,
+    stateBefore: 0,
+    stateAfter: 2,
+    stabilityAfter: 4.5,
+    difficultyAfter: 5.1,
+    durationMs: 1200,
+    updatedAt: time,
+  };
+
+  const accepted: string[] = [];
+  const { remote } = setupHandler(async (request, url) => {
+    if (request.method === "POST") {
+      const body = (await request.json()) as Array<{ id: string }>;
+      if (url.pathname.endsWith("/notebook_items")) {
+        if (body.some((row) => row.id === badItemId)) {
+          return Response.json(
+            {
+              code: "23503",
+              message:
+                "insert or update on table violates foreign key constraint",
+              details: null,
+              hint: null,
+            },
+            { status: 409 },
+          );
+        }
+        accepted.push(...body.map((row) => row.id));
+        return Response.json(null);
+      }
+      accepted.push(...body.map((row) => row.id));
+      return Response.json(null);
+    }
+    throw new Error(`Unexpected ${request.method} ${url.toString()}`);
+  });
+
+  const result = await remote.push(
+    owner,
+    [
+      { owner, opId: "op-bad-item", row: badItem },
+      { owner, opId: "op-good-item", row: goodItem },
+      { owner, opId: "op-srs-review", row: srsReview },
+    ],
+    new AbortController().signal,
+  );
+
+  expect(result).toEqual({ rejectedOpIds: ["op-bad-item"] });
+  expect(accepted).toEqual([srsReviewId, goodItemId]);
+});
+
+it("still throws on transient 5xx server errors without quarantining", async () => {
+  const cardRow: Extract<ProgressRow, { kind: "card_status" }> = {
+    owner,
+    level: "n4",
+    kind: "card_status",
+    id: "card-1",
+    known: true,
+    updatedAt: time,
+  };
+
+  const { remote } = setupHandler(async () => {
+    return Response.json(
+      {
+        message: "Internal Server Error",
+        details: null,
+        hint: null,
+      },
+      { status: 500 },
+    );
+  });
+
+  await expect(
+    remote.push(
+      owner,
+      [{ owner, opId: "op-500", row: cardRow }],
+      new AbortController().signal,
+    ),
+  ).rejects.toMatchObject({ message: "Internal Server Error" });
 });

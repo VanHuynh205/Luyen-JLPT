@@ -163,6 +163,20 @@ function fromUserMnemonicProgressRow(
   };
 }
 
+export interface QuarantinedOutboxSummary {
+  opId: string;
+  kind: ProgressKind;
+  itemId: string;
+  reason: string;
+  quarantinedAt: string;
+}
+
+const MAX_QUARANTINED_SUMMARIES = 50;
+
+export function outboxRejectedKey(owner: string): string {
+  return `outboxRejected:${owner}`;
+}
+
 export const progressStore = {
   async setCardStatus(scope: ProgressScope, itemId: string, known: boolean) {
     await write({
@@ -386,6 +400,7 @@ export const progressStore = {
         await db.settings.put({ key: ownerRetirementKey(owner), value: true });
         await db.settings.delete(`level:${owner}`);
         await db.settings.delete(`dailyGoal:${owner}`);
+        await db.settings.delete(outboxRejectedKey(owner));
         await db.settings.bulkDelete(
           LEVELS.map((level) => srsMigratedKey(owner, level)),
         );
@@ -637,12 +652,21 @@ export const progressStore = {
     );
   },
 
-  listPending(owner: string, limit: number) {
-    return db.progressOutbox
+  async listPending(owner: string, limit: number) {
+    const entries = await db.progressOutbox
       .where("owner")
       .equals(owner)
-      .limit(limit)
       .toArray();
+    entries.sort(
+      (left, right) =>
+        PROGRESS_KINDS.indexOf(left.row.kind) -
+          PROGRESS_KINDS.indexOf(right.row.kind) ||
+        timestampKey(left.row.updatedAt).localeCompare(
+          timestampKey(right.row.updatedAt),
+        ) ||
+        left.opId.localeCompare(right.opId),
+    );
+    return entries.slice(0, limit);
   },
 
   async acknowledge(owner: string, opIds: string[]) {
@@ -651,6 +675,36 @@ export const progressStore = {
       .anyOf(opIds)
       .and((entry) => entry.owner === owner)
       .delete();
+  },
+
+  async quarantine(owner: string, opIds: string[], reason = "server_rejected") {
+    if (!opIds.length) return;
+    await db.transaction("rw", [db.progressOutbox, db.settings], async () => {
+      const matched = await db.progressOutbox
+        .where("opId")
+        .anyOf(opIds)
+        .and((entry) => entry.owner === owner)
+        .toArray();
+      if (!matched.length) return;
+      const key = outboxRejectedKey(owner);
+      const existingRow = await db.settings.get(key);
+      const existing = Array.isArray(existingRow?.value)
+        ? (existingRow.value as QuarantinedOutboxSummary[])
+        : [];
+      const quarantinedAt = new Date().toISOString();
+      const added: QuarantinedOutboxSummary[] = matched.map((entry) => ({
+        opId: entry.opId,
+        kind: entry.row.kind,
+        itemId: entry.row.id,
+        reason,
+        quarantinedAt,
+      }));
+      const combined = [...existing, ...added].slice(
+        -MAX_QUARANTINED_SUMMARIES,
+      );
+      await db.settings.put({ key, value: combined });
+      await db.progressOutbox.bulkDelete(matched.map((entry) => entry.opId));
+    });
   },
 
   async getCursor(owner: string, kind: ProgressKind) {

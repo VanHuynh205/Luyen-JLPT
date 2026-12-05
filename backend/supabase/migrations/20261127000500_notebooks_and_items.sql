@@ -111,18 +111,31 @@ begin
   if (tg_op = 'INSERT' and new.deleted_at is null)
      or (tg_op = 'UPDATE' and old.deleted_at is not null and new.deleted_at is null) then
     if tg_table_name = 'notebooks' then
-      select count(*) into active_count
-      from public.notebooks
-      where user_id = new.user_id and deleted_at is null;
-      if active_count >= 200 then
-        raise check_violation using message = 'Active notebook limit (200) exceeded';
+      -- Skip quota check on INSERT ... ON CONFLICT DO UPDATE targeting an already-active row.
+      if tg_op = 'UPDATE'
+         or not exists (
+           select 1 from public.notebooks
+           where user_id = new.user_id and id = new.id and deleted_at is null
+         ) then
+        select count(*) into active_count
+        from public.notebooks
+        where user_id = new.user_id and deleted_at is null;
+        if active_count >= 200 then
+          raise check_violation using message = 'Active notebook limit (200) exceeded';
+        end if;
       end if;
     elsif tg_table_name = 'notebook_items' then
-      select count(*) into active_count
-      from public.notebook_items
-      where user_id = new.user_id and deleted_at is null;
-      if active_count >= 20000 then
-        raise check_violation using message = 'Active notebook item limit (20000) exceeded';
+      if tg_op = 'UPDATE'
+         or not exists (
+           select 1 from public.notebook_items
+           where user_id = new.user_id and id = new.id and deleted_at is null
+         ) then
+        select count(*) into active_count
+        from public.notebook_items
+        where user_id = new.user_id and deleted_at is null;
+        if active_count >= 20000 then
+          raise check_violation using message = 'Active notebook item limit (20000) exceeded';
+        end if;
       end if;
     end if;
   end if;

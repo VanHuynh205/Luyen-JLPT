@@ -178,7 +178,7 @@ select throws_ok(
   'SEC-E11-01: client cannot DELETE from notebook_items'
 );
 
--- Test 4: Abuse cap blocks 201st active notebook for a user (23514)
+-- Test 4: Abuse cap blocks 201st active notebook for a user (23514) while allowing upsert of existing active notebook
 select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000002', true);
 insert into notebooks (id, user_id, title, description, client_updated_at)
 select
@@ -189,12 +189,79 @@ select
   '2026-11-27T08:00:00Z'::timestamptz + make_interval(secs => g)
 from generate_series(1, 200) as g;
 
+select lives_ok(
+  $$insert into notebooks (id, user_id, title, description, client_updated_at) values
+    ('63000000-0000-4000-8000-000000000001', auth.uid(), 'Sổ 1 (cập nhật tại hạn mức)', '', '2026-11-27T09:00:00Z')
+    on conflict (id) do update set
+      title = excluded.title,
+      description = excluded.description,
+      deleted_at = excluded.deleted_at,
+      client_updated_at = excluded.client_updated_at$$,
+  'upsert updating an existing active notebook succeeds at 200 active quota'
+);
+select is(
+  (select title from notebooks where id = '63000000-0000-4000-8000-000000000001'),
+  'Sổ 1 (cập nhật tại hạn mức)',
+  'existing active notebook title updated cleanly at quota'
+);
+
 select throws_ok(
   $$insert into notebooks (id, user_id, title, description, client_updated_at) values
     ('63000000-0000-4000-8000-000000000201', auth.uid(), 'Sổ 201', '', '2026-11-27T09:00:00Z')$$,
   '23514',
   'Active notebook limit (200) exceeded',
   'SEC-E11-01: blocks 201st active notebook for same user'
+);
+
+-- Soft-delete one notebook, fill quota with 201st, then verify restoring soft-deleted via upsert still enforces quota
+insert into notebooks (id, user_id, title, description, deleted_at, client_updated_at) values
+  ('63000000-0000-4000-8000-000000000002', auth.uid(), 'Sổ 2', '', '2026-11-27T09:05:00Z', '2026-11-27T09:05:00Z')
+  on conflict (id) do update set
+    deleted_at = excluded.deleted_at,
+    client_updated_at = excluded.client_updated_at;
+
+select lives_ok(
+  $$insert into notebooks (id, user_id, title, description, client_updated_at) values
+    ('63000000-0000-4000-8000-000000000201', auth.uid(), 'Sổ 201', '', '2026-11-27T09:06:00Z')$$,
+  '201st notebook succeeds once one slot is soft-deleted'
+);
+
+select throws_ok(
+  $$insert into notebooks (id, user_id, title, description, deleted_at, client_updated_at) values
+    ('63000000-0000-4000-8000-000000000002', auth.uid(), 'Khôi phục sổ 2', '', null, '2026-11-27T09:10:00Z')
+    on conflict (id) do update set
+      title = excluded.title,
+      deleted_at = excluded.deleted_at,
+      client_updated_at = excluded.client_updated_at$$,
+  '23514',
+  'Active notebook limit (200) exceeded',
+  'restoring a soft-deleted notebook via upsert still enforces 200 active quota'
+);
+
+-- Verify notebook_items follows the same upsert-on-existing-active pattern
+select lives_ok(
+  $$insert into notebook_items (
+      id, user_id, notebook_id, item_type, front, meaning, client_updated_at
+    ) values (
+      '64000000-0000-4000-8000-000000000001', auth.uid(), '63000000-0000-4000-8000-000000000001',
+      'vocab', '食べる', 'ăn', '2026-11-27T09:11:00Z'
+    )
+    on conflict (id) do update set
+      meaning = excluded.meaning,
+      client_updated_at = excluded.client_updated_at$$,
+  'user B inserts active notebook_item'
+);
+select lives_ok(
+  $$insert into notebook_items (
+      id, user_id, notebook_id, item_type, front, meaning, client_updated_at
+    ) values (
+      '64000000-0000-4000-8000-000000000001', auth.uid(), '63000000-0000-4000-8000-000000000001',
+      'vocab', '食べる', 'ăn (cập nhật)', '2026-11-27T09:12:00Z'
+    )
+    on conflict (id) do update set
+      meaning = excluded.meaning,
+      client_updated_at = excluded.client_updated_at$$,
+  'upsert updating an existing active notebook_item succeeds'
 );
 
 -- Cascade deletion check

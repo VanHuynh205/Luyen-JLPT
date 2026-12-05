@@ -310,6 +310,125 @@ export const notebookStore = {
     );
   },
 
+  async upsertItemsBatch(
+    owner: string,
+    items: ReadonlyArray<Omit<NotebookItemRecord, "owner" | "updatedAt">>,
+  ): Promise<NotebookItemRecord[]> {
+    if (items.length === 0) return [];
+    return db.transaction(
+      "rw",
+      [db.notebooks, db.notebookItems, db.progressOutbox, db.settings],
+      async () => {
+        if (await isOwnerRetired(owner)) {
+          throw new Error("Owner is retired");
+        }
+
+        const notebookIds = [...new Set(items.map((item) => item.notebookId))];
+        for (const notebookId of notebookIds) {
+          const parent = await db.notebooks.get(notebookId);
+          if (!parent || parent.owner !== owner || parent.deletedAt) {
+            throw new Error("Notebook not found");
+          }
+        }
+
+        const existingById = new Map<string, NotebookItemRecord>();
+        const existingRows = await db.notebookItems.bulkGet(
+          items.map((item) => item.id),
+        );
+        for (const existing of existingRows) {
+          if (existing) {
+            existingById.set(existing.id, existing);
+          }
+        }
+
+        const finalActiveById = new Map<string, boolean>();
+        for (const item of items) {
+          const existing = existingById.get(item.id);
+          if (existing) {
+            if (existing.owner !== owner) {
+              throw new Error("Notebook item belongs to another owner");
+            }
+            if (existing.notebookId !== item.notebookId) {
+              throw new Error("Notebook item parent cannot change");
+            }
+          }
+          finalActiveById.set(item.id, !(item.deletedAt ?? null));
+        }
+
+        let netNewActive = 0;
+        for (const [id, willBeActive] of finalActiveById) {
+          if (!willBeActive) continue;
+          const existing = existingById.get(id);
+          if (!existing || Boolean(existing.deletedAt)) {
+            netNewActive += 1;
+          }
+        }
+
+        if (netNewActive > 0) {
+          const activeCount = (
+            await db.notebookItems.where("owner").equals(owner).toArray()
+          ).filter((row) => !row.deletedAt).length;
+          if (activeCount + netNewActive > NOTEBOOK_LIMITS.maxActiveItems) {
+            throw new Error(
+              `Active notebook item limit (${NOTEBOOK_LIMITS.maxActiveItems}) exceeded`,
+            );
+          }
+        }
+
+        const records: NotebookItemRecord[] = [];
+        const outboxEntries: Array<{
+          opId: string;
+          owner: string;
+          row: Extract<ProgressRow, { kind: "notebook_items" }>;
+        }> = [];
+        const latestTimestampById = new Map<string, string>();
+        for (const [id, existing] of existingById) {
+          latestTimestampById.set(id, existing.updatedAt);
+        }
+
+        for (const item of items) {
+          const updatedAt = nextMonotonicTimestamp(
+            latestTimestampById.get(item.id),
+          );
+          latestTimestampById.set(item.id, updatedAt);
+
+          const record: NotebookItemRecord = {
+            id: item.id,
+            owner,
+            notebookId: item.notebookId,
+            itemType: item.itemType,
+            ...(item.itemRefId !== undefined
+              ? { itemRefId: item.itemRefId.trim() || undefined }
+              : {}),
+            front: item.front.trim(),
+            reading: (item.reading ?? "").trim(),
+            hanViet: (item.hanViet ?? "").trim(),
+            meaning: item.meaning.trim(),
+            note: item.note.trim(),
+            payload: item.payload ?? {},
+            deletedAt: item.deletedAt ?? null,
+            updatedAt,
+          };
+          validateNotebookItemRecord(record);
+          records.push(record);
+          if (owner !== GUEST_OWNER) {
+            outboxEntries.push({
+              opId: newOpId(),
+              owner,
+              row: toNotebookItemProgressRow(record),
+            });
+          }
+        }
+
+        await db.notebookItems.bulkPut(records);
+        if (outboxEntries.length > 0) {
+          await db.progressOutbox.bulkAdd(outboxEntries);
+        }
+        return records;
+      },
+    );
+  },
+
   async softDeleteItem(owner: string, itemId: string): Promise<void> {
     await db.transaction(
       "rw",

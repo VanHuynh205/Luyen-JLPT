@@ -434,6 +434,23 @@ type ExamAttemptProgressRow = Extract<ProgressRow, { kind: "exam_attempts" }>;
 
 const MAX_CONFLICT_RETRIES = 3;
 
+const DETERMINISTIC_REJECTION_CODES = new Set([
+  "23503",
+  "23514",
+  "22P02",
+  "22001",
+  "42501",
+  "PGRST204",
+]);
+
+function isDeterministicRejection(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return false;
+  }
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" && DETERMINISTIC_REJECTION_CODES.has(code);
+}
+
 function isExamAttemptRow(row: ProgressRow): row is ExamAttemptProgressRow {
   return row.kind === "exam_attempts";
 }
@@ -602,12 +619,13 @@ export function createSupabaseProgressRemote(
       ) {
         throw new Error("Progress push scope mismatch");
       }
+      const rejectedOpIds: string[] = [];
       for (const kind of PROGRESS_KINDS) {
         const meta = kindMeta[kind];
         const status = isStatus(kind);
         const isExamAttempt = kind === "exam_attempts";
-        const batch = new Map<string, ProgressRow>();
-        for (const { row } of entries) {
+        const batch = new Map<string, { row: ProgressRow; opIds: string[] }>();
+        for (const { opId, row } of entries) {
           if (row.kind !== kind) continue;
           const key = status
             ? meta.hasLevel && "level" in row
@@ -616,74 +634,132 @@ export function createSupabaseProgressRemote(
             : row.id;
           const previous = batch.get(key);
           if (!previous) {
-            batch.set(key, row);
-          } else if (
-            status &&
-            timestampKey(row.updatedAt) > timestampKey(previous.updatedAt)
-          ) {
-            batch.set(key, row);
-          } else if (
-            previous.kind === "exam_attempts" &&
-            row.kind === "exam_attempts"
-          ) {
-            batch.set(key, {
-              ...mergeExamAttempts(previous, row),
-              kind: "exam_attempts",
-            });
+            batch.set(key, { row, opIds: [opId] });
+          } else {
+            previous.opIds.push(opId);
+            if (
+              status &&
+              timestampKey(row.updatedAt) > timestampKey(previous.row.updatedAt)
+            ) {
+              previous.row = row;
+            } else if (
+              previous.row.kind === "exam_attempts" &&
+              row.kind === "exam_attempts"
+            ) {
+              previous.row = {
+                ...mergeExamAttempts(previous.row, row),
+                kind: "exam_attempts",
+              };
+            }
           }
         }
         if (!batch.size) continue;
-        const rowsToPush = [...batch.values()];
+        const itemsToPush = [...batch.values()];
         for (
           let offset = 0;
-          offset < rowsToPush.length;
+          offset < itemsToPush.length;
           offset += MAX_PUSH_BATCH
         ) {
-          const chunk = rowsToPush.slice(offset, offset + MAX_PUSH_BATCH);
+          const chunk = itemsToPush.slice(offset, offset + MAX_PUSH_BATCH);
           throwIfAborted(signal);
           const { error } = await client
             .from(kind)
-            .upsert(chunk.map(toWire), {
-              onConflict: meta.onConflict,
-              ignoreDuplicates: meta.ignoreDuplicates,
-            })
+            .upsert(
+              chunk.map((item) => toWire(item.row)),
+              {
+                onConflict: meta.onConflict,
+                ignoreDuplicates: meta.ignoreDuplicates,
+              },
+            )
             .abortSignal(signal);
-          if (error) {
-            if (!isExamAttempt || !isExamConflictError(error)) {
-              throw error;
-            }
-            const examRows = chunk.filter(isExamAttemptRow);
-            if (examRows.length === 1) {
-              await resolveExamAttemptConflict(
-                client,
-                owner,
-                examRows[0],
-                error,
-                signal,
-              );
+          if (!error) continue;
+
+          if (isExamAttempt && isExamConflictError(error)) {
+            if (chunk.length === 1 && isExamAttemptRow(chunk[0].row)) {
+              try {
+                await resolveExamAttemptConflict(
+                  client,
+                  owner,
+                  chunk[0].row,
+                  error,
+                  signal,
+                );
+              } catch (resolveError) {
+                if (isDeterministicRejection(resolveError)) {
+                  rejectedOpIds.push(...chunk[0].opIds);
+                } else {
+                  throw resolveError;
+                }
+              }
             } else {
-              for (const examRow of examRows) {
+              for (const item of chunk) {
+                if (!isExamAttemptRow(item.row)) continue;
                 throwIfAborted(signal);
                 const { error: singleError } = await client
                   .from("exam_attempts")
-                  .upsert([toWire(examRow)], {
+                  .upsert([toWire(item.row)], {
                     onConflict: "id",
                     ignoreDuplicates: false,
                   })
                   .abortSignal(signal);
                 if (!singleError) continue;
-                if (!isExamConflictError(singleError)) throw singleError;
-                await resolveExamAttemptConflict(
-                  client,
-                  owner,
-                  examRow,
-                  singleError,
-                  signal,
-                );
+                if (isExamConflictError(singleError)) {
+                  try {
+                    await resolveExamAttemptConflict(
+                      client,
+                      owner,
+                      item.row,
+                      singleError,
+                      signal,
+                    );
+                  } catch (resolveError) {
+                    if (isDeterministicRejection(resolveError)) {
+                      rejectedOpIds.push(...item.opIds);
+                    } else {
+                      throw resolveError;
+                    }
+                  }
+                  continue;
+                }
+                if (isDeterministicRejection(singleError)) {
+                  rejectedOpIds.push(...item.opIds);
+                  continue;
+                }
+                throw singleError;
               }
             }
+            continue;
+          }
+
+          if (!isDeterministicRejection(error)) {
+            throw error;
+          }
+
+          if (chunk.length === 1) {
+            rejectedOpIds.push(...chunk[0].opIds);
+            continue;
+          }
+
+          for (const item of chunk) {
+            throwIfAborted(signal);
+            const { error: singleError } = await client
+              .from(kind)
+              .upsert([toWire(item.row)], {
+                onConflict: meta.onConflict,
+                ignoreDuplicates: meta.ignoreDuplicates,
+              })
+              .abortSignal(signal);
+            if (!singleError) continue;
+            if (isDeterministicRejection(singleError)) {
+              rejectedOpIds.push(...item.opIds);
+              continue;
+            }
+            throw singleError;
           }
         }
+      }
+      if (rejectedOpIds.length > 0) {
+        return { rejectedOpIds };
       }
     },
 

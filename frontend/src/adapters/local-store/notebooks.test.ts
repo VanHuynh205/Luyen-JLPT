@@ -135,4 +135,118 @@ describe("notebookStore & purgeOwner isolation (SEC-T04)", () => {
     expect(second.dueAt).toBe(first.dueAt);
     expect(await srsStore.listCards(scope, "vocab")).toHaveLength(1);
   });
+
+  it("returns parent notebook op before >100 child notebook_items in listPending regardless of opId sort order", async () => {
+    const owner = "user-cross-page";
+    const nbId = crypto.randomUUID();
+    const nb = await notebookStore.saveNotebook(owner, {
+      id: nbId,
+      title: "Sổ lớn 120 mục",
+      description: "",
+    });
+
+    // Replace the notebook outbox opId with a lexicographically largest UUID
+    // so naive opId ordering would push it AFTER page 1 (limit 100).
+    const existingOps = await db.progressOutbox
+      .where("owner")
+      .equals(owner)
+      .toArray();
+    expect(existingOps).toHaveLength(1);
+    await db.progressOutbox.delete(existingOps[0].opId);
+    await db.progressOutbox.add({
+      opId: "ffffffff-ffff-4fff-8fff-ffffffffffff",
+      owner,
+      row: existingOps[0].row,
+    });
+
+    const batch = Array.from({ length: 120 }, (_, i) => ({
+      id: `62000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+      notebookId: nb.id,
+      itemType: "vocab" as const,
+      front: `単語${i + 1}`,
+      reading: `たんご${i + 1}`,
+      hanViet: "",
+      meaning: `từ vựng ${i + 1}`,
+      note: "",
+      payload: {},
+    }));
+    await notebookStore.upsertItemsBatch(owner, batch);
+
+    const page1 = await progressStore.listPending(owner, 100);
+    expect(page1).toHaveLength(100);
+    expect(page1[0].row.kind).toBe("notebooks");
+    expect(page1[0].row.id).toBe(nb.id);
+    expect(
+      page1.slice(1).every((entry) => entry.row.kind === "notebook_items"),
+    ).toBe(true);
+  });
+
+  it("rolls back upsertItemsBatch atomically on error and updates idempotently on retry", async () => {
+    const owner = "user-batch";
+    const nbId = crypto.randomUUID();
+    await notebookStore.saveNotebook(owner, {
+      id: nbId,
+      title: "Sổ nhập Anki",
+      description: "",
+    });
+    await db.progressOutbox.clear();
+
+    // Second item has empty front -> triggers validation error -> entire batch rolls back
+    const id1 = crypto.randomUUID();
+    const id2 = crypto.randomUUID();
+    await expect(
+      notebookStore.upsertItemsBatch(owner, [
+        {
+          id: id1,
+          notebookId: nbId,
+          itemType: "vocab",
+          front: "猫",
+          reading: "ねこ",
+          meaning: "mèo",
+          note: "",
+          payload: {},
+        },
+        {
+          id: id2,
+          notebookId: nbId,
+          itemType: "vocab",
+          front: "   ",
+          reading: "",
+          meaning: "trống",
+          note: "",
+          payload: {},
+        },
+      ]),
+    ).rejects.toThrow();
+
+    expect(await notebookStore.listItems(owner, nbId)).toHaveLength(0);
+    expect(await progressStore.listPending(owner, 10)).toHaveLength(0);
+
+    // Valid batch succeeds and retrying with the same IDs produces no duplicates
+    const validBatch = [
+      {
+        id: id1,
+        notebookId: nbId,
+        itemType: "vocab" as const,
+        front: "猫",
+        reading: "ねこ",
+        meaning: "mèo",
+        note: "",
+        payload: {},
+      },
+      {
+        id: id2,
+        notebookId: nbId,
+        itemType: "vocab" as const,
+        front: "犬",
+        reading: "いぬ",
+        meaning: "chó",
+        note: "",
+        payload: {},
+      },
+    ];
+    await notebookStore.upsertItemsBatch(owner, validBatch);
+    await notebookStore.upsertItemsBatch(owner, validBatch);
+    expect(await notebookStore.listItems(owner, nbId)).toHaveLength(2);
+  });
 });

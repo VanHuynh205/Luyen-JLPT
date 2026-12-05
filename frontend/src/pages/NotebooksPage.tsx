@@ -1,3 +1,4 @@
+import { notebookStore } from "@/adapters/local-store/notebooks";
 import { KanjiWritingSheetDialog } from "@/components/kanji-library/KanjiWritingSheetDialog";
 import { AnkiTransferDialog } from "@/components/notebook/AnkiTransferDialog";
 import { Badge } from "@/components/ui/badge";
@@ -51,6 +52,7 @@ import {
   useUpsertNotebookItem,
 } from "@/hooks/useNotebooks";
 import { useReviewSrsCard, useSrsCards } from "@/hooks/useSrs";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   BookMarked,
@@ -75,6 +77,50 @@ const ITEM_TYPE_LABELS: Record<NotebookItemType, string> = {
 
 function newUuid(): string {
   return crypto.randomUUID();
+}
+
+function bytesToUuidV4(bytes: Uint8Array): string {
+  const b = new Uint8Array(bytes.slice(0, 16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = Array.from(b, (byte) => byte.toString(16).padStart(2, "0"));
+  return [
+    hex.slice(0, 4).join(""),
+    hex.slice(4, 6).join(""),
+    hex.slice(6, 8).join(""),
+    hex.slice(8, 10).join(""),
+    hex.slice(10, 16).join(""),
+  ].join("-");
+}
+
+async function deterministicImportItemId(
+  notebookId: string,
+  index: number,
+  entry: ImportedNotebookItem,
+): Promise<string> {
+  const key = [
+    notebookId,
+    String(index),
+    entry.itemType,
+    entry.front.trim(),
+    (entry.reading ?? "").trim(),
+    entry.meaning.trim(),
+  ].join("\0");
+  const encoded = new TextEncoder().encode(key);
+  if (globalThis.crypto?.subtle) {
+    const digest = await crypto.subtle.digest("SHA-256", encoded);
+    return bytesToUuidV4(new Uint8Array(digest));
+  }
+  const fallback = new Uint8Array(16);
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < encoded.length; i++) {
+    h1 = Math.imul(h1 ^ encoded[i], 0x01000193);
+    h2 = Math.imul(h2 ^ (encoded[i] + i), 0x85ebca6b);
+    fallback[i % 16] ^= (h1 >>> 0) & 0xff;
+    fallback[(i + 7) % 16] ^= (h2 >>> 0) & 0xff;
+  }
+  return bytesToUuidV4(fallback);
 }
 
 export function resolveNotebookKanjiEntries(
@@ -140,6 +186,7 @@ export default function NotebooksPage() {
   const ensureSrsCards = useEnsureNotebookSrsCards();
   const srsCardsQuery = useSrsCards();
   const reviewSrs = useReviewSrsCard();
+  const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | NotebookItemType>("all");
@@ -272,11 +319,12 @@ export default function NotebooksPage() {
   }
 
   async function handleImportAnkiItems(imported: ImportedNotebookItem[]) {
-    if (!activeNotebook) return;
-    for (const entry of imported) {
-      await upsertItem.mutateAsync({
-        id: newUuid(),
-        notebookId: activeNotebook.id,
+    if (!activeNotebook || imported.length === 0) return;
+    const notebookId = activeNotebook.id;
+    const batch = await Promise.all(
+      imported.map(async (entry, index) => ({
+        id: await deterministicImportItemId(notebookId, index, entry),
+        notebookId,
         itemType: entry.itemType,
         front: entry.front,
         reading: entry.reading,
@@ -284,8 +332,12 @@ export default function NotebooksPage() {
         meaning: entry.meaning,
         note: entry.note,
         payload: entry.payload,
-      });
-    }
+      })),
+    );
+    await notebookStore.upsertItemsBatch(owner, batch);
+    await queryClient.invalidateQueries({
+      queryKey: ["notebook-items", owner, notebookId],
+    });
   }
 
   async function handleStartFsrsStudy() {

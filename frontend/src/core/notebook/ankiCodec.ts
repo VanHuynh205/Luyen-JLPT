@@ -44,6 +44,20 @@ const ANKI_HEADERS = [
 
 const FORMULA_TRIGGER_RE = /^[\s]*[=+\-@\t\r]/;
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
+const utf8Encoder = new TextEncoder();
+
+const ALLOWED_PAYLOAD_FIELDS = [
+  "example",
+  "sentenceJa",
+  "clozeJa",
+  "targetWord",
+  "targetReading",
+  "hanViet",
+  "meaningVi",
+  "sentenceTranslationVi",
+  "sourceLabel",
+  "audioKey",
+] as const;
 
 export function neutralizeFormulaCell(value: string): string {
   return FORMULA_TRIGGER_RE.test(value) ? `'${value}` : value;
@@ -416,10 +430,21 @@ function parseJsonItems(
       obj.payload !== null &&
       !Array.isArray(obj.payload)
     ) {
-      const ex = (obj.payload as Record<string, unknown>).example;
-      if (typeof ex === "string" && checkCellLength(ex)) {
-        const cleaned = clampCodePoints(stripHtmlToPlainText(ex), 400);
-        if (cleaned) safePayload.example = cleaned;
+      const rawPayload = obj.payload as Record<string, unknown>;
+      for (const field of ALLOWED_PAYLOAD_FIELDS) {
+        const rawValue = rawPayload[field];
+        if (typeof rawValue !== "string" || !checkCellLength(rawValue)) {
+          continue;
+        }
+        const cleaned = clampCodePoints(stripHtmlToPlainText(rawValue), 400);
+        if (!cleaned) continue;
+        const candidate = { ...safePayload, [field]: cleaned };
+        if (
+          utf8Encoder.encode(JSON.stringify(candidate)).byteLength <=
+          NOTEBOOK_LIMITS.payloadMaxBytes
+        ) {
+          safePayload[field] = cleaned;
+        }
       }
     }
 

@@ -11,9 +11,13 @@ export type Cursor = { serverUpdatedAt: string; id: string };
 export type PulledRow = { cursor: Cursor; row: ProgressRow };
 export type OutboxEntry = { opId: string; owner: string; row: ProgressRow };
 
+// biome-ignore lint/suspicious/noConfusingVoidType: backward-compatible push handlers return Promise<void>
+export type PushResult = void | { rejectedOpIds?: string[] };
+
 export interface ProgressSyncStore {
   listPending(owner: string, limit: number): Promise<OutboxEntry[]>;
   acknowledge(owner: string, opIds: string[]): Promise<void>;
+  quarantine?(owner: string, opIds: string[], reason?: string): Promise<void>;
   getCursor(owner: string, kind: ProgressKind): Promise<Cursor | null>;
   applyPulledPage(
     owner: string,
@@ -28,7 +32,7 @@ export interface ProgressRemote {
     owner: string,
     entries: OutboxEntry[],
     signal: AbortSignal,
-  ): Promise<void>;
+  ): Promise<PushResult>;
   pull(
     owner: string,
     kind: ProgressKind,
@@ -100,14 +104,33 @@ export function createProgressSync({
         const batch = await store.listPending(owner, pageSize);
         if (!batch.length) break;
         throwIfAborted(signal);
-        await withAbortDeadline(signal, RETRY_MS, (request) =>
+        const result = await withAbortDeadline(signal, RETRY_MS, (request) =>
           remote.push(owner, batch, request),
         );
         throwIfAborted(signal);
-        await store.acknowledge(
-          owner,
-          batch.map(({ opId }) => opId),
+        const batchOpIds = batch.map(({ opId }) => opId);
+        const batchOpIdSet = new Set(batchOpIds);
+        const rejectedOpIds = [
+          ...new Set(
+            (result?.rejectedOpIds ?? []).filter((opId) =>
+              batchOpIdSet.has(opId),
+            ),
+          ),
+        ];
+        const rejectedSet = new Set(rejectedOpIds);
+        const acceptedOpIds = batchOpIds.filter(
+          (opId) => !rejectedSet.has(opId),
         );
+        if (rejectedOpIds.length > 0) {
+          if (store.quarantine) {
+            await store.quarantine(owner, rejectedOpIds);
+          } else {
+            await store.acknowledge(owner, rejectedOpIds);
+          }
+        }
+        if (acceptedOpIds.length > 0) {
+          await store.acknowledge(owner, acceptedOpIds);
+        }
       }
 
       for (const kind of PROGRESS_KINDS) {
