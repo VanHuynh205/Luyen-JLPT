@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { buildComparisonLinks } from "../../../frontend/src/core/content/comparisonLinks";
 import {
+  type ContentPack,
   type GrammarComparison,
   type GrammarPattern,
   PACK_TABLES,
@@ -13,6 +14,7 @@ import { isVersion } from "../../../frontend/src/core/content/validate";
 import {
   buildPack,
   formatComparisonLinkReport,
+  formatKnowledgeGraphReport,
   writeIndex,
 } from "./build-packs";
 import { buildExams, verifyExams } from "./exams";
@@ -52,7 +54,13 @@ export function buildPacks(root: string, experimental: boolean): void {
   const releases = [n4Release(root), ...(experimental ? [sample] : [])];
   for (const release of releases) {
     const content = contentDir(root, release.level);
-    buildPack(release.level, content, output, release.version, published);
+    const manifest = buildPack(
+      release.level,
+      content,
+      output,
+      release.version,
+      published,
+    );
     const comparisons = JSON.parse(
       readFileSync(join(content, tableFilename("comparisons")), "utf8"),
     ) as GrammarComparison[];
@@ -64,6 +72,33 @@ export function buildPacks(root: string, experimental: boolean): void {
       buildComparisonLinks(comparisons, grammar),
     );
     if (linkReport) console.warn(linkReport);
+    const packForGraph = {
+      manifest,
+      vocabulary: JSON.parse(
+        readFileSync(join(content, tableFilename("vocabulary")), "utf8"),
+      ),
+      kanji: JSON.parse(
+        readFileSync(join(content, tableFilename("kanji")), "utf8"),
+      ),
+      compounds: JSON.parse(
+        readFileSync(join(content, tableFilename("compounds")), "utf8"),
+      ),
+      grammar,
+      comparisons,
+      conjugations: JSON.parse(
+        readFileSync(join(content, tableFilename("conjugations")), "utf8"),
+      ),
+      keigo: JSON.parse(
+        readFileSync(join(content, tableFilename("keigo")), "utf8"),
+      ),
+      verbPairs: JSON.parse(
+        readFileSync(join(content, tableFilename("verbPairs")), "utf8"),
+      ),
+      reading: JSON.parse(
+        readFileSync(join(content, tableFilename("reading")), "utf8"),
+      ),
+    } as ContentPack;
+    console.log(formatKnowledgeGraphReport(release.level, packForGraph));
   }
   for (const dir of [output, published]) {
     writeIndex(dir, releases);

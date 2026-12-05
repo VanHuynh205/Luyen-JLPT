@@ -3,7 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { ComparisonLinkReport } from "../../../frontend/src/core/content/comparisonLinks";
+import { buildMinnaKnowledgeGraph } from "../../../frontend/src/core/content/knowledgeGraph";
 import {
+  type ContentPack,
   LEVELS,
   type Level,
   PACK_TABLES,
@@ -113,4 +115,12 @@ export function formatComparisonLinkReport(
     ),
   ];
   return lines.join("\n");
+}
+
+export function formatKnowledgeGraphReport(
+  level: Level,
+  pack: ContentPack,
+): string {
+  const s = buildMinnaKnowledgeGraph(pack).stats();
+  return `[packs] ${level} knowledge graph: vocab=${s.vocabEdges}, kanji=${s.kanjiEdges}, verbPairs=${s.verbPairEdges}, keigo=${s.keigoEdges}, comparisons=${s.comparisonEdges}`;
 }
