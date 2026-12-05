@@ -224,11 +224,12 @@ jobs:
             test -s "$output/android-latest.json"
             node -e '
               const fs = require("node:fs");
-              const MAX_RELEASE_APK_BYTES = 31_457_280;
+              // Matches MAX_ANDROID_APK_BYTES (SEC-E7-06 / SEC-T08) for the 3-ABI universal APK (aarch64+armv7+x86_64; v0.3.1 baseline was 53.15 MiB while frontend/dist is ~4 MiB).
+              const MAX_RELEASE_APK_BYTES = 62_914_560;
               const m = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
               const apkSize = fs.statSync(process.argv[2]).size;
               if (!/^[a-f0-9]{64}$/.test(m.sha256 ?? "")) throw new Error("Missing valid 64-hex sha256 in android-latest.json");
-              if (!Number.isSafeInteger(m.sizeBytes) || m.sizeBytes < 1 || m.sizeBytes > MAX_RELEASE_APK_BYTES) throw new Error(`Release APK sizeBytes (${m.sizeBytes}) exceeds 30 MiB budget (${MAX_RELEASE_APK_BYTES})`);
+              if (!Number.isSafeInteger(m.sizeBytes) || m.sizeBytes < 1 || m.sizeBytes > MAX_RELEASE_APK_BYTES) throw new Error(`Release APK sizeBytes (${m.sizeBytes}) exceeds 60 MiB ceiling (${MAX_RELEASE_APK_BYTES})`);
               if (apkSize !== m.sizeBytes) throw new Error(`Signed APK size (${apkSize}) does not match android-latest.json sizeBytes (${m.sizeBytes})`);
             ' "$output/android-latest.json" "$output/Luyen-JLPT-android.apk"
           else
