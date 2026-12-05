@@ -4,7 +4,8 @@ test("guest progress survives reload and stays in its level", async ({
   page,
 }) => {
   await page.goto("/tu-vung");
-  await page.locator('[data-ocid="vocabulary.mark_known_button"]').click();
+  await page.locator('[data-ocid="flashcard.card"]').click();
+  await page.locator('[data-ocid="vocabulary.fsrs.rate_3"]').click();
   await expect(page.getByText("1/1182", { exact: true })).toBeVisible();
   await page.goto("/tien-do");
   const cards = page.locator('[data-ocid="progress.stat.card.1"]');

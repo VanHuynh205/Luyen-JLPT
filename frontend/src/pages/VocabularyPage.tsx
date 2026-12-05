@@ -1,3 +1,4 @@
+import { useAuth } from "@/adapters/auth/session";
 import { db } from "@/adapters/local-store/db";
 import { normalize } from "@/components/kanji-library/search";
 import { Button } from "@/components/ui/button";
@@ -13,15 +14,22 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { type CardStatus, Flashcard } from "@/components/vocabulary/Flashcard";
+import { FsrsRatingBar } from "@/components/vocabulary/FsrsRatingBar";
 import type { VocabSection } from "@/core/content/types";
+import { GUEST_OWNER } from "@/core/progress";
+import { createEmptyCard, previewIntervals } from "@/core/srs/fsrs";
+import type { SrsRating } from "@/core/srs/types";
 import { useReadyPack } from "@/hooks/useContent";
+import { useMyFlashcardStatuses } from "@/hooks/useProgress";
 import {
-  useMyFlashcardStatuses,
-  useSetFlashcardStatus,
-} from "@/hooks/useProgress";
+  useDueSrsCards,
+  useEnsureSrsSoftMigrated,
+  useReviewSrsCard,
+  useSrsCards,
+} from "@/hooks/useSrs";
+import { useRouterState } from "@tanstack/react-router";
 import {
   AlertCircle,
-  Check,
   ChevronLeft,
   ChevronRight,
   PartyPopper,
@@ -30,7 +38,7 @@ import {
   Shuffle,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const ALL = "all";
 const sections: VocabSection[] = ["từ chính", "hội thoại", "đọc", "ghi tay"];
@@ -54,9 +62,18 @@ function shuffled<T>(items: T[]): T[] {
 
 export default function VocabularyPage() {
   const { vocabulary, manifest } = useReadyPack();
+  const { session } = useAuth();
+  const owner = session?.user.id ?? GUEST_OWNER;
+  const searchStr = useRouterState({ select: (s) => s.location.searchStr });
   const statusesQuery = useMyFlashcardStatuses();
-  const setStatus = useSetFlashcardStatus();
+  const srsCardsQuery = useSrsCards("vocab");
+  const dueCardsQuery = useDueSrsCards("vocab");
+  const ensureSoftMigrated = useEnsureSrsSoftMigrated();
+  const reviewSrs = useReviewSrsCard();
 
+  const [studyMode, setStudyMode] = useState<"browse" | "due">(() =>
+    new URLSearchParams(searchStr).get("mode") === "due" ? "due" : "browse",
+  );
   const [lesson, setLesson] = useState(ALL);
   const [section, setSection] = useState(ALL);
   const [onlyUnknown, setOnlyUnknown] = useState(false);
@@ -66,6 +83,44 @@ export default function VocabularyPage() {
   const [flipped, setFlipped] = useState(false);
   const filterKey = `vocabFilter:${manifest.level}`;
   const userChangedFilterRef = useRef(false);
+  const migratedScopeRef = useRef<string | null>(null);
+  const cardShownAtRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    const scopeKey = `${owner}:${manifest.level}`;
+    if (migratedScopeRef.current === scopeKey) return;
+    migratedScopeRef.current = scopeKey;
+    ensureSoftMigrated.mutate();
+  }, [owner, manifest.level, ensureSoftMigrated]);
+
+  useEffect(() => {
+    if (new URLSearchParams(searchStr).get("mode") === "due") {
+      setStudyMode("due");
+      setIndex(0);
+      setFlipped(false);
+    }
+  }, [searchStr]);
+
+  const srsCardMap = useMemo(() => {
+    const map = new Map(
+      (srsCardsQuery.data ?? []).map((card) => [card.itemId, card]),
+    );
+    return map;
+  }, [srsCardsQuery.data]);
+
+  const vocabById = useMemo(
+    () => new Map(vocabulary.map((word) => [word.id, word])),
+    [vocabulary],
+  );
+
+  const dueDeck = useMemo(
+    () =>
+      (dueCardsQuery.data ?? []).flatMap((card) => {
+        const word = vocabById.get(card.itemId);
+        return word ? [word] : [];
+      }),
+    [dueCardsQuery.data, vocabById],
+  );
 
   const statusMap = useMemo(() => {
     const map = new Map<string, boolean>();
@@ -178,7 +233,7 @@ export default function VocabularyPage() {
     );
   }, [topicWords, searchIndex, normalizedQuery]);
 
-  const deck = useMemo(() => {
+  const browseDeck = useMemo(() => {
     let words = matchedWords;
     if (order) {
       const byId = new Map(words.map((w) => [w.id, w]));
@@ -187,9 +242,18 @@ export default function VocabularyPage() {
     return onlyUnknown ? words.filter((w) => !statusMap.get(w.id)) : words;
   }, [matchedWords, order, onlyUnknown, statusMap]);
 
+  const deck = studyMode === "due" ? dueDeck : browseDeck;
   const safeIndex = Math.min(index, Math.max(deck.length - 1, 0));
   const current = deck[safeIndex];
   const knownCount = matchedWords.filter((w) => statusMap.get(w.id)).length;
+  const dueCount = dueDeck.length;
+
+  const currentId = current?.id;
+  useEffect(() => {
+    if (currentId) {
+      cardShownAtRef.current = Date.now();
+    }
+  }, [currentId]);
 
   const resetPosition = () => {
     setIndex(0);
@@ -200,10 +264,44 @@ export default function VocabularyPage() {
     setFlipped(false);
   };
 
-  const mark = (known: boolean) => {
-    if (!current) return;
-    setStatus.mutate({ cardId: current.id, known });
-  };
+  const rateCard = useCallback(
+    (rating: SrsRating) => {
+      if (!current || reviewSrs.isPending) return;
+      const durationMs = Math.min(
+        3_600_000,
+        Math.max(0, Date.now() - cardShownAtRef.current),
+      );
+      reviewSrs.mutate(
+        {
+          cardType: "vocab",
+          itemId: current.id,
+          rating,
+          durationMs,
+        },
+        {
+          onSuccess: () => {
+            if (studyMode === "due") {
+              setFlipped(false);
+            }
+          },
+        },
+      );
+    },
+    [current, reviewSrs, studyMode],
+  );
+
+  const currentSrsCard = useMemo(() => {
+    if (!current) return null;
+    return (
+      srsCardMap.get(current.id) ??
+      createEmptyCard(owner, manifest.level, "vocab", current.id)
+    );
+  }, [current, srsCardMap, owner, manifest.level]);
+
+  const ratingPreviews = useMemo(() => {
+    if (!currentSrsCard) return null;
+    return previewIntervals(currentSrsCard, new Date().toISOString());
+  }, [currentSrsCard]);
 
   const currentStatus: CardStatus = !current
     ? "none"
@@ -212,7 +310,6 @@ export default function VocabularyPage() {
         ? "known"
         : "unknown"
       : "none";
-  const pendingFor = setStatus.isPending ? setStatus.variables : undefined;
   const statusLoading = statusesQuery.isLoading;
 
   useEffect(() => {
@@ -220,6 +317,18 @@ export default function VocabularyPage() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isInteractiveTarget(event.target)) return;
+
+      if (
+        flipped &&
+        (event.key === "1" ||
+          event.key === "2" ||
+          event.key === "3" ||
+          event.key === "4")
+      ) {
+        event.preventDefault();
+        rateCard(Number(event.key) as SrsRating);
+        return;
+      }
 
       if (event.key === " " || event.code === "Space") {
         // Let the card's own keydown handler flip when the card itself is focused.
@@ -250,7 +359,7 @@ export default function VocabularyPage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [current, deck.length, safeIndex]);
+  }, [current, deck.length, safeIndex, flipped, rateCard]);
 
   return (
     <section
@@ -272,145 +381,187 @@ export default function VocabularyPage() {
         </p>
       </header>
 
-      <div className="mb-3 flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-subtle sm:mb-6 sm:p-4">
-        <div className="relative">
-          <Label htmlFor="vocab-search" className="sr-only">
-            Tìm kiếm từ vựng
-          </Label>
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            id="vocab-search"
-            type="search"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setOrder(null);
-              resetPosition();
-            }}
-            placeholder="Tìm từ, cách đọc, Hán Việt hoặc nghĩa… (vd: 探す, さがす, tham, tìm)"
-            className="h-11 bg-background pl-10 pr-11 text-sm sm:text-base"
-            data-ocid="vocabulary.search_input"
-            autoComplete="off"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
+      <div
+        role="tablist"
+        aria-label="Chế độ học từ vựng"
+        className="mb-3 inline-flex rounded-lg border bg-card p-1 shadow-subtle sm:mb-4"
+      >
+        <Button
+          type="button"
+          role="tab"
+          aria-selected={studyMode === "browse"}
+          variant={studyMode === "browse" ? "default" : "ghost"}
+          size="sm"
+          data-ocid="vocabulary.mode.browse"
+          className="min-h-10"
+          onClick={() => {
+            setStudyMode("browse");
+            resetPosition();
+          }}
+        >
+          Duyệt theo bài
+        </Button>
+        <Button
+          type="button"
+          role="tab"
+          aria-selected={studyMode === "due"}
+          variant={studyMode === "due" ? "default" : "ghost"}
+          size="sm"
+          data-ocid="vocabulary.mode.due"
+          className="min-h-10"
+          onClick={() => {
+            setStudyMode("due");
+            resetPosition();
+          }}
+        >
+          Ôn đến hạn ({dueCount})
+        </Button>
+      </div>
+
+      {studyMode === "browse" && (
+        <div className="mb-3 flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-subtle sm:mb-6 sm:p-4">
+          <div className="relative">
+            <Label htmlFor="vocab-search" className="sr-only">
+              Tìm kiếm từ vựng
+            </Label>
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="vocab-search"
+              type="search"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
                 setOrder(null);
                 resetPosition();
               }}
-              aria-label="Xóa tìm kiếm"
-              data-ocid="vocabulary.search_clear_button"
-              className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-smooth hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <X className="size-4" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-          <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:max-w-xl sm:gap-4">
-            <div className="flex min-w-0 flex-col gap-1 sm:gap-1.5">
-              <Label htmlFor="vocab-lesson" className="text-xs sm:text-sm">
-                Bài học
-              </Label>
-              <Select
-                value={lesson}
-                onValueChange={(v) => {
-                  setLesson(v);
+              placeholder="Tìm từ, cách đọc, Hán Việt hoặc nghĩa… (vd: 探す, さがす, tham, tìm)"
+              className="h-11 bg-background pl-10 pr-11 text-sm sm:text-base"
+              data-ocid="vocabulary.search_input"
+              autoComplete="off"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
                   setOrder(null);
                   resetPosition();
-                  persistFilter({ lesson: v, section, onlyUnknown });
                 }}
+                aria-label="Xóa tìm kiếm"
+                data-ocid="vocabulary.search_clear_button"
+                className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-smooth hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <SelectTrigger
-                  id="vocab-lesson"
-                  data-ocid="vocabulary.lesson.select"
-                  className="min-h-11 min-w-0 w-full"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="max-h-72">
-                  <SelectItem value={ALL}>
-                    Tất cả bài ({vocabulary.length})
-                  </SelectItem>
-                  {lessons.map(([number, count]) => (
-                    <SelectItem key={number} value={String(number)}>
-                      Bài {number} ({count})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1 sm:gap-1.5">
-              <Label htmlFor="vocab-section" className="text-xs sm:text-sm">
-                Mục
-              </Label>
-              <Select
-                value={section}
-                onValueChange={(v) => {
-                  setSection(v);
-                  setOrder(null);
-                  resetPosition();
-                  persistFilter({ lesson, section: v, onlyUnknown });
-                }}
-              >
-                <SelectTrigger
-                  id="vocab-section"
-                  data-ocid="vocabulary.section.select"
-                  className="min-h-11 min-w-0 w-full"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>
-                    Tất cả mục ({lessonWords.length})
-                  </SelectItem>
-                  {sections.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s.charAt(0).toUpperCase() + s.slice(1)} (
-                      {sectionCounts.get(s) ?? 0})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-3">
-            <div className="flex items-center gap-2.5">
-              <Switch
-                id="vocab-only-unknown"
-                data-ocid="vocabulary.only_unknown.switch"
-                checked={onlyUnknown}
-                onCheckedChange={(checked) => {
-                  setOnlyUnknown(checked);
-                  resetPosition();
-                  persistFilter({ lesson, section, onlyUnknown: checked });
-                }}
-              />
-              <Label
-                htmlFor="vocab-only-unknown"
-                className="cursor-pointer text-xs sm:text-sm"
-              >
-                Chỉ ôn thẻ chưa thuộc
-              </Label>
-            </div>
-            {statusesQuery.isSuccess && (
-              <p className="text-xs text-muted-foreground sm:text-sm">
-                Đã thuộc{" "}
-                <span className="font-semibold tabular-nums text-foreground">
-                  {knownCount}/{matchedWords.length}
-                </span>
-                <span className="hidden sm:inline"> từ trong lựa chọn này</span>
-              </p>
+                <X className="size-4" aria-hidden="true" />
+              </button>
             )}
           </div>
+
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+            <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:max-w-xl sm:gap-4">
+              <div className="flex min-w-0 flex-col gap-1 sm:gap-1.5">
+                <Label htmlFor="vocab-lesson" className="text-xs sm:text-sm">
+                  Bài học
+                </Label>
+                <Select
+                  value={lesson}
+                  onValueChange={(v) => {
+                    setLesson(v);
+                    setOrder(null);
+                    resetPosition();
+                    persistFilter({ lesson: v, section, onlyUnknown });
+                  }}
+                >
+                  <SelectTrigger
+                    id="vocab-lesson"
+                    data-ocid="vocabulary.lesson.select"
+                    className="min-h-11 min-w-0 w-full"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-72">
+                    <SelectItem value={ALL}>
+                      Tất cả bài ({vocabulary.length})
+                    </SelectItem>
+                    {lessons.map(([number, count]) => (
+                      <SelectItem key={number} value={String(number)}>
+                        Bài {number} ({count})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex min-w-0 flex-col gap-1 sm:gap-1.5">
+                <Label htmlFor="vocab-section" className="text-xs sm:text-sm">
+                  Mục
+                </Label>
+                <Select
+                  value={section}
+                  onValueChange={(v) => {
+                    setSection(v);
+                    setOrder(null);
+                    resetPosition();
+                    persistFilter({ lesson, section: v, onlyUnknown });
+                  }}
+                >
+                  <SelectTrigger
+                    id="vocab-section"
+                    data-ocid="vocabulary.section.select"
+                    className="min-h-11 min-w-0 w-full"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL}>
+                      Tất cả mục ({lessonWords.length})
+                    </SelectItem>
+                    {sections.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s.charAt(0).toUpperCase() + s.slice(1)} (
+                        {sectionCounts.get(s) ?? 0})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-3">
+              <div className="flex items-center gap-2.5">
+                <Switch
+                  id="vocab-only-unknown"
+                  data-ocid="vocabulary.only_unknown.switch"
+                  checked={onlyUnknown}
+                  onCheckedChange={(checked) => {
+                    setOnlyUnknown(checked);
+                    resetPosition();
+                    persistFilter({ lesson, section, onlyUnknown: checked });
+                  }}
+                />
+                <Label
+                  htmlFor="vocab-only-unknown"
+                  className="cursor-pointer text-xs sm:text-sm"
+                >
+                  Chỉ ôn thẻ chưa thuộc
+                </Label>
+              </div>
+              {statusesQuery.isSuccess && (
+                <p className="text-xs text-muted-foreground sm:text-sm">
+                  Đã thuộc{" "}
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {knownCount}/{matchedWords.length}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {" "}
+                    từ trong lựa chọn này
+                  </span>
+                </p>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
       {statusLoading ? (
         <div data-ocid="vocabulary.loading_state" aria-busy="true">
@@ -439,7 +590,7 @@ export default function VocabularyPage() {
             Thử lại
           </Button>
         </div>
-      ) : matchedWords.length === 0 ? (
+      ) : studyMode === "browse" && matchedWords.length === 0 ? (
         <div
           data-ocid="vocabulary.no_match.empty_state"
           className="flex flex-col items-center gap-3 rounded-xl border bg-card p-10 text-center shadow-subtle"
@@ -477,22 +628,31 @@ export default function VocabularyPage() {
         >
           <PartyPopper className="size-10 text-primary" aria-hidden="true" />
           <h2 className="font-display text-xl font-semibold">
-            Bạn đã thuộc hết thẻ trong lựa chọn này!
+            {studyMode === "due"
+              ? "Không còn thẻ FSRS nào đến hạn hôm nay!"
+              : "Bạn đã thuộc hết thẻ trong lựa chọn này!"}
           </h2>
           <p className="max-w-md text-sm text-muted-foreground">
-            Hãy chọn bài khác hoặc tắt bộ lọc để ôn lại toàn bộ thẻ.
+            {studyMode === "due"
+              ? "Bạn có thể chuyển sang Duyệt theo bài để học thêm từ mới."
+              : "Hãy chọn bài khác hoặc tắt bộ lọc để ôn lại toàn bộ thẻ."}
           </p>
           <Button
             type="button"
             data-ocid="vocabulary.show_all_button"
             className="min-h-11"
             onClick={() => {
+              if (studyMode === "due") {
+                setStudyMode("browse");
+                resetPosition();
+                return;
+              }
               setOnlyUnknown(false);
               resetPosition();
               persistFilter({ lesson, section, onlyUnknown: false });
             }}
           >
-            Xem tất cả thẻ
+            {studyMode === "due" ? "Duyệt theo bài" : "Xem tất cả thẻ"}
           </Button>
         </div>
       ) : (
@@ -509,33 +669,21 @@ export default function VocabularyPage() {
             }
           />
 
-          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-3">
-            <Button
-              type="button"
-              variant={currentStatus === "unknown" ? "secondary" : "outline"}
-              data-ocid="vocabulary.mark_unknown_button"
-              className="min-h-[45px]"
-              disabled={setStatus.isPending}
-              onClick={() => mark(false)}
-            >
-              <X className="size-4" aria-hidden="true" />
-              {pendingFor?.cardId === current.id && !pendingFor.known
-                ? "Đang lưu…"
-                : "Chưa thuộc"}
-            </Button>
-            <Button
-              type="button"
-              variant={currentStatus === "known" ? "default" : "outline"}
-              data-ocid="vocabulary.mark_known_button"
-              className="min-h-[45px]"
-              disabled={setStatus.isPending}
-              onClick={() => mark(true)}
-            >
-              <Check className="size-4" aria-hidden="true" />
-              {pendingFor?.cardId === current.id && pendingFor.known
-                ? "Đang lưu…"
-                : "Đã thuộc"}
-            </Button>
+          <div className="mt-3 sm:mt-6">
+            {flipped && ratingPreviews ? (
+              <FsrsRatingBar
+                previews={ratingPreviews}
+                disabled={reviewSrs.isPending}
+                onRate={rateCard}
+              />
+            ) : (
+              <p
+                data-ocid="vocabulary.flip_hint"
+                className="flex min-h-12 items-center justify-center rounded-lg border border-dashed bg-muted/40 px-4 text-center text-xs text-muted-foreground sm:text-sm"
+              >
+                Nhấn thẻ hoặc Space để lật rồi đánh giá mức nhớ (1–4)
+              </p>
+            )}
           </div>
 
           <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:mt-4 sm:flex sm:items-center sm:justify-between sm:gap-3">
@@ -587,7 +735,7 @@ export default function VocabularyPage() {
           </div>
 
           <p className="mt-3 hidden text-center text-xs text-muted-foreground sm:block">
-            Phím tắt: Space lật thẻ · ← / → chuyển thẻ
+            Phím tắt: Space lật thẻ · 1–4 đánh giá FSRS · ← / → chuyển thẻ
           </p>
         </div>
       )}

@@ -60,8 +60,9 @@ test("360px layout keeps primary study actions at least 44px high", async ({ pag
   await expect(menu).toBeVisible();
   expect((await menu.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await page.getByRole("link", { name: "Bắt đầu học" }).click();
-  const known = page.getByRole("button", { name: "Đã thuộc", exact: true });
-  await expect(known).toBeVisible();
-  expect((await known.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await page.locator('[data-ocid="flashcard.card"]').click();
+  const rateGood = page.locator('[data-ocid="vocabulary.fsrs.rate_3"]');
+  await expect(rateGood).toBeVisible();
+  expect((await rateGood.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });

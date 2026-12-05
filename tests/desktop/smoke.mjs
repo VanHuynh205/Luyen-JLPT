@@ -273,7 +273,7 @@ try {
       [flashcard],
     ),
   );
-  await click('[data-ocid="vocabulary.mark_known_button"]');
+  await click('[data-ocid="vocabulary.fsrs.rate_3"]');
   const known = () =>
     evaluate(`
     return [...document.querySelectorAll('[data-ocid="flashcard.status_badge"]')]

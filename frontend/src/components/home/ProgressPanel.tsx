@@ -12,6 +12,7 @@ interface ProgressPanelProps {
   onRetry: () => void;
   level: string;
   sections: StudySection[];
+  dueCount?: number;
 }
 
 export function ProgressPanel({
@@ -22,6 +23,7 @@ export function ProgressPanel({
   onRetry,
   level,
   sections,
+  dueCount = 0,
 }: ProgressPanelProps) {
   return (
     <section
@@ -106,6 +108,26 @@ export function ProgressPanel({
             );
           })}
         </ul>
+      )}
+
+      {stats && !isLoading && !isError && dueCount > 0 && (
+        <div
+          data-ocid="home.progress.due_banner"
+          className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs sm:text-sm"
+        >
+          <span className="text-foreground">
+            Thẻ FSRS đến hạn hôm nay:{" "}
+            <strong className="tabular-nums">{dueCount} thẻ</strong>
+          </span>
+          <Link
+            to="/tu-vung"
+            search={{ mode: "due" } as never}
+            data-ocid="home.progress.due_link"
+            className="shrink-0 font-medium text-primary hover:underline"
+          >
+            Ôn ngay {dueCount} thẻ
+          </Link>
+        </div>
       )}
 
       {stats && !isLoading && !isError && (

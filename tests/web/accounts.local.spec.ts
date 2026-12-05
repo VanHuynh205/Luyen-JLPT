@@ -76,10 +76,11 @@ test("second-learner-isolated / second-user-empty-progress: offline write syncs 
       Authorization: `Bearer ${(await firstSession.json()).access_token}`,
     };
     await page.goto("/tu-vung");
-    const mark = page.locator('[data-ocid="vocabulary.mark_known_button"]');
-    await expect(mark).toBeVisible();
+    await page.locator('[data-ocid="flashcard.card"]').click();
+    const rateGood = page.locator('[data-ocid="vocabulary.fsrs.rate_3"]');
+    await expect(rateGood).toBeVisible();
     await context.setOffline(true);
-    await mark.click();
+    await rateGood.click();
     await expect(page.getByText("1/1182", { exact: true })).toBeVisible();
     await context.setOffline(false);
     await expect

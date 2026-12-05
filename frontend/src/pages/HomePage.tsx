@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useReadyPack } from "@/hooks/useContent";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { useIsSignedIn, useMyProgress } from "@/hooks/useProgress";
+import { useDueSrsCount } from "@/hooks/useSrs";
 import { DeskHeroStage } from "@/scene/DeskHeroStage";
 import { Link } from "@tanstack/react-router";
 import gsap from "gsap";
@@ -23,6 +24,7 @@ export default function HomePage() {
   const studySections = useMemo(() => getStudySections(pack), [pack]);
   const { isInitializing } = useIsSignedIn();
   const progress = useMyProgress();
+  const { data: dueCount } = useDueSrsCount("vocab");
   const { mode } = useMotionPreference();
   const pageRef = useRef<HTMLDivElement>(null);
 
@@ -171,6 +173,7 @@ export default function HomePage() {
                 isError={progress.isError}
                 isRefetching={progress.isFetching}
                 stats={showStats}
+                dueCount={dueCount}
                 onRetry={() => void progress.refetch()}
               />
             </div>
