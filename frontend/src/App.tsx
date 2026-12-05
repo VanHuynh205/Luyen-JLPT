@@ -1,6 +1,6 @@
 import { completeNativeSignIn } from "@/adapters/auth/client";
-import { listenForNativeAuth } from "@/adapters/auth/nativeAuth";
 import { db } from "@/adapters/local-store/db";
+import { listenForAppDeepLinks } from "@/adapters/native/deepLinkDispatcher";
 import { syncLocalStudyReminder } from "@/adapters/native/localNotifications";
 import { Layout } from "@/components/Layout";
 import { NativeUpdates } from "@/components/NativeUpdates";
@@ -25,13 +25,16 @@ import GrammarVerbPairsPage from "@/pages/GrammarVerbPairsPage";
 import HomePage from "@/pages/HomePage";
 import KanjiLibraryPage from "@/pages/KanjiLibraryPage";
 import KanjiQuizPage from "@/pages/KanjiQuizPage";
+import LocalReaderPage from "@/pages/LocalReaderPage";
 import NotebooksPage from "@/pages/NotebooksPage";
 import ProgressPage from "@/pages/ProgressPage";
+import QuickLookupPage from "@/pages/QuickLookupPage";
 import ReadingDetailPage from "@/pages/ReadingDetailPage";
 import ReadingListPage from "@/pages/ReadingListPage";
 import VocabularyPage from "@/pages/VocabularyPage";
 import {
   Link,
+  Outlet,
   RouterProvider,
   createHashHistory,
   createRootRoute,
@@ -70,6 +73,14 @@ function StudyReminderSync() {
 function RootShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { resolved } = useThemePreference();
+  if (pathname === "/tra-nhanh") {
+    return (
+      <>
+        <Outlet />
+        <Toaster theme={resolved} position="top-center" closeButton />
+      </>
+    );
+  }
   return (
     <>
       <Layout routeKey={pathname} />
@@ -184,6 +195,18 @@ const routes = [
   }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: "/tu-doc",
+    component: LocalReaderPage,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/tra-nhanh",
+    validateSearch: (search: Record<string, unknown>): { q?: string } =>
+      typeof search.q === "string" ? { q: search.q } : {},
+    component: QuickLookupPage,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: "/luyen-de",
     component: ExamListPage,
   }),
@@ -222,32 +245,45 @@ declare module "@tanstack/react-router" {
 export default function App() {
   useEffect(() => {
     if (!isTauri()) return;
+    // Skip deep-link listener inside the isolated quick-lookup window (denies deep-link:allow-get-current).
+    if (
+      window.location.hash.startsWith("#/tra-nhanh") ||
+      window.location.pathname === "/tra-nhanh"
+    ) {
+      return;
+    }
     let active = true;
     let cleanup: (() => void) | undefined;
     let exchange = Promise.resolve();
-    void listenForNativeAuth((callback) => {
-      exchange = exchange
-        .then(async () => {
-          if (!active) return;
-          let signedIn = false;
-          if (callback.code) {
-            signedIn = await completeNativeSignIn(
-              callback.code,
-              callback.flowId,
-            ).then(
-              () => true,
-              () => false,
-            );
-          }
-          if (!active) return;
-          await router.navigate({ to: "/tai-khoan", replace: true });
-          if (!signedIn) {
-            toast.error("Liên kết tài khoản không hợp lệ hoặc đã hết hạn.");
-          }
-        })
-        .catch(() => {
-          if (active) toast.error("Không mở được liên kết tài khoản.");
-        });
+    void listenForAppDeepLinks({
+      onAuth: (callback) => {
+        exchange = exchange
+          .then(async () => {
+            if (!active) return;
+            let signedIn = false;
+            if (callback.code) {
+              signedIn = await completeNativeSignIn(
+                callback.code,
+                callback.flowId,
+              ).then(
+                () => true,
+                () => false,
+              );
+            }
+            if (!active) return;
+            await router.navigate({ to: "/tai-khoan", replace: true });
+            if (!signedIn) {
+              toast.error("Liên kết tài khoản không hợp lệ hoặc đã hết hạn.");
+            }
+          })
+          .catch(() => {
+            if (active) toast.error("Không mở được liên kết tài khoản.");
+          });
+      },
+      onLookup: (query) => {
+        if (!active) return;
+        void router.navigate({ to: "/tra-nhanh", search: { q: query } });
+      },
     })
       .then((unlisten) => {
         if (active) cleanup = unlisten;

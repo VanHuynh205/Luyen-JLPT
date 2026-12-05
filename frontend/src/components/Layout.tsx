@@ -25,6 +25,7 @@ import {
   BookOpenText,
   ChevronRight,
   ClipboardCheck,
+  FileText,
   Home,
   Languages,
   Layers,
@@ -41,6 +42,7 @@ const NAV_ITEMS = [
   { to: "/kanji", label: "Kanji", id: "kanji", exact: false },
   { to: "/ngu-phap", label: "Ngữ pháp", id: "grammar", exact: false },
   { to: "/doc-hieu", label: "Đọc hiểu", id: "reading", exact: false },
+  { to: "/tu-doc", label: "Tự đọc", id: "reader", exact: false },
   { to: "/luyen-de", label: "Luyện đề", id: "exam", exact: false },
   { to: "/so-tay", label: "Sổ tay", id: "notebooks", exact: false },
   { to: "/tien-do", label: "Tiến độ của tôi", id: "progress", exact: false },
@@ -50,7 +52,13 @@ type MobileMenuKey = "study" | "exam";
 
 interface MobileMenuSubLink {
   id: string;
-  to: "/tu-vung" | "/kanji" | "/ngu-phap" | "/luyen-de" | "/doc-hieu";
+  to:
+    | "/tu-vung"
+    | "/kanji"
+    | "/ngu-phap"
+    | "/luyen-de"
+    | "/doc-hieu"
+    | "/tu-doc";
   label: string;
   hint: string;
   icon: typeof Layers;
@@ -134,6 +142,13 @@ const MOBILE_TABS: ReadonlyArray<MobileTabItem> = [
         hint: "Đoạn văn & câu hỏi",
         icon: BookOpenText,
       },
+      {
+        id: "reader",
+        to: "/tu-doc",
+        label: "Tự đọc",
+        hint: "Dán văn bản & gắn Furigana",
+        icon: FileText,
+      },
     ],
   },
   {
@@ -167,7 +182,9 @@ function isMobileMenuActive(id: MobileMenuKey, pathname: string): boolean {
     pathname === "/luyen-de" ||
     pathname.startsWith("/luyen-de/") ||
     pathname === "/doc-hieu" ||
-    pathname.startsWith("/doc-hieu/")
+    pathname.startsWith("/doc-hieu/") ||
+    pathname === "/tu-doc" ||
+    pathname.startsWith("/tu-doc/")
   );
 }
 
