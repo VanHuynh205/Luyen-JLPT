@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { validateTauriCspConfig } from "./tauri-csp-contract";
+
+const VALID_DEV_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co; media-src 'self' blob: https://*.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'self'";
+
+const VALID_RELEASE_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://abcdefghij1234567890.supabase.co; media-src 'self' blob: https://abcdefghij1234567890.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'self'";
+
+describe("Tauri CSP contract (SEC-E9-03 / SEC-T09)", () => {
+  it("accepts a hardened dev CSP with media-src blob:, worker-src 'self', and no wss wildcard", () => {
+    expect(validateTauriCspConfig(VALID_DEV_CSP, {})).toEqual([]);
+  });
+
+  it("rejects unsafe-eval, wss://*.supabase.co, wildcard media-src/script-src, and missing directives", () => {
+    const unsafeEval = validateTauriCspConfig(
+      `${VALID_DEV_CSP}; script-src 'self' 'unsafe-eval'`,
+      {},
+    );
+    expect(unsafeEval.some((e) => /unsafe-eval/i.test(e))).toBe(true);
+
+    const wssWildcard = validateTauriCspConfig(
+      VALID_DEV_CSP.replace(
+        "https://*.supabase.co",
+        "https://*.supabase.co wss://*.supabase.co",
+      ),
+      {},
+    );
+    expect(wssWildcard.some((e) => /wss/i.test(e))).toBe(true);
+
+    const mediaWildcard = validateTauriCspConfig(
+      VALID_DEV_CSP.replace(
+        "media-src 'self' blob: https://*.supabase.co",
+        "media-src *",
+      ),
+      {},
+    );
+    expect(mediaWildcard.some((e) => /media-src/i.test(e))).toBe(true);
+  });
+
+  it("enforces exact 20-char Supabase project ref pinning when releaseSupabaseOrigin is supplied", () => {
+    const releaseOrigin = "https://abcdefghij1234567890.supabase.co";
+    expect(
+      validateTauriCspConfig(VALID_RELEASE_CSP, {
+        releaseSupabaseOrigin: releaseOrigin,
+      }),
+    ).toEqual([]);
+
+    const unpinned = validateTauriCspConfig(VALID_DEV_CSP, {
+      releaseSupabaseOrigin: releaseOrigin,
+    });
+    expect(unpinned.length).toBeGreaterThan(0);
+
+    const badRef = validateTauriCspConfig(VALID_RELEASE_CSP, {
+      releaseSupabaseOrigin: "https://short.supabase.co",
+    });
+    expect(badRef.some((e) => /20/i.test(e))).toBe(true);
+  });
+});
