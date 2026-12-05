@@ -64,6 +64,11 @@ type WireRow = WireBase &
         difficulty_after: number;
         duration_ms: number;
       }
+    | {
+        kanji_id: string;
+        mnemonic: string;
+        deleted: boolean;
+      }
   );
 type RemoteRow = WireRow & { server_updated_at: string };
 
@@ -80,6 +85,7 @@ const columns = {
     "card_type,item_id,state,stability,difficulty,reps,lapses,due_at,last_review_at",
   srs_reviews:
     "id,card_type,item_id,rating,state_before,state_after,stability_after,difficulty_after,duration_ms",
+  user_mnemonics: "kanji_id,mnemonic,deleted",
 } satisfies Record<ProgressKind, string>;
 
 const onConflictByKind: Record<ProgressKind, string> = {
@@ -90,6 +96,7 @@ const onConflictByKind: Record<ProgressKind, string> = {
   exam_attempts: "id",
   srs_cards: "user_id,level,card_type,item_id",
   srs_reviews: "id",
+  user_mnemonics: "user_id,level,kanji_id",
 };
 
 const ignoreDuplicatesByKind: Record<ProgressKind, boolean> = {
@@ -100,15 +107,20 @@ const ignoreDuplicatesByKind: Record<ProgressKind, boolean> = {
   exam_attempts: false,
   srs_cards: false,
   srs_reviews: true,
+  user_mnemonics: false,
 };
 
 function isStatus(kind: ProgressKind) {
   return (
-    kind === "card_status" || kind === "grammar_learned" || kind === "srs_cards"
+    kind === "card_status" ||
+    kind === "grammar_learned" ||
+    kind === "srs_cards" ||
+    kind === "user_mnemonics"
   );
 }
 
 function cursorIdColumn(kind: ProgressKind): string {
+  if (kind === "user_mnemonics") return "kanji_id";
   return isStatus(kind) ? "item_id" : "id";
 }
 
@@ -179,6 +191,13 @@ function toWire(row: ProgressRow): WireRow {
         stability_after: row.stabilityAfter,
         difficulty_after: row.difficultyAfter,
         duration_ms: row.durationMs,
+      };
+    case "user_mnemonics":
+      return {
+        ...base,
+        kanji_id: row.kanjiId,
+        mnemonic: row.mnemonic,
+        deleted: row.deleted,
       };
   }
 }
@@ -260,6 +279,15 @@ function fromWire(kind: ProgressKind, wire: RemoteRow): ProgressRow {
       stabilityAfter: wire.stability_after,
       difficultyAfter: wire.difficulty_after,
       durationMs: wire.duration_ms,
+    };
+  if (kind === "user_mnemonics" && "kanji_id" in wire)
+    return {
+      ...base,
+      kind,
+      id: wire.kanji_id,
+      kanjiId: wire.kanji_id,
+      mnemonic: wire.mnemonic,
+      deleted: wire.deleted,
     };
   throw new Error("Unexpected progress row");
 }

@@ -19,7 +19,7 @@ import {
   validateProgressRow,
 } from "../../core/progress";
 import type { Cursor, PulledRow } from "../../core/sync";
-import { type ActiveExamDraft, db } from "./db";
+import { type ActiveExamDraft, type UserMnemonicRow, db } from "./db";
 import { fromExamProgressRow, toExamProgressRow } from "./exams";
 import { isOwnerRetired, ownerRetirementKey } from "./retirement";
 import {
@@ -127,6 +127,34 @@ function shouldClearDraftAfterPull(
   return false;
 }
 
+function toUserMnemonicProgressRow(
+  row: UserMnemonicRow,
+): Extract<ProgressRow, { kind: "user_mnemonics" }> {
+  return {
+    owner: row.owner,
+    level: row.level,
+    kind: "user_mnemonics",
+    id: row.kanjiId,
+    kanjiId: row.kanjiId,
+    mnemonic: row.mnemonic,
+    deleted: row.deleted,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function fromUserMnemonicProgressRow(
+  row: Extract<ProgressRow, { kind: "user_mnemonics" }>,
+): UserMnemonicRow {
+  return {
+    owner: row.owner,
+    level: row.level,
+    kanjiId: row.kanjiId,
+    mnemonic: row.mnemonic,
+    deleted: row.deleted,
+    updatedAt: row.updatedAt,
+  };
+}
+
 export const progressStore = {
   async setCardStatus(scope: ProgressScope, itemId: string, known: boolean) {
     await write({
@@ -198,17 +226,126 @@ export const progressStore = {
     );
   },
 
+  async setKanjiMnemonic(
+    scope: ProgressScope,
+    kanjiId: string,
+    mnemonic: string,
+  ): Promise<UserMnemonicRow> {
+    const trimmed = mnemonic.trim();
+    const next: UserMnemonicRow = {
+      owner: scope.owner,
+      level: scope.level,
+      kanjiId,
+      mnemonic: trimmed,
+      deleted: false,
+      updatedAt: new Date().toISOString(),
+    };
+    const progressRow = toUserMnemonicProgressRow(next);
+    validateProgressRow(progressRow);
+    return db.transaction(
+      "rw",
+      [db.userMnemonics, db.progressOutbox, db.settings],
+      async () => {
+        if (await isOwnerRetired(scope.owner)) {
+          throw new Error("Owner is retired");
+        }
+        const previous = await db.userMnemonics.get([
+          scope.owner,
+          scope.level,
+          kanjiId,
+        ]);
+        if (
+          previous &&
+          timestampKey(next.updatedAt) <= timestampKey(previous.updatedAt)
+        ) {
+          next.updatedAt = new Date(
+            Date.parse(previous.updatedAt) + 1,
+          ).toISOString();
+          progressRow.updatedAt = next.updatedAt;
+        }
+        await db.userMnemonics.put(next);
+        await queue(progressRow);
+        return next;
+      },
+    );
+  },
+
+  async deleteKanjiMnemonic(
+    scope: ProgressScope,
+    kanjiId: string,
+  ): Promise<void> {
+    const next: UserMnemonicRow = {
+      owner: scope.owner,
+      level: scope.level,
+      kanjiId,
+      mnemonic: "",
+      deleted: true,
+      updatedAt: new Date().toISOString(),
+    };
+    const progressRow = toUserMnemonicProgressRow(next);
+    validateProgressRow(progressRow);
+    await db.transaction(
+      "rw",
+      [db.userMnemonics, db.progressOutbox, db.settings],
+      async () => {
+        if (await isOwnerRetired(scope.owner)) {
+          throw new Error("Owner is retired");
+        }
+        const previous = await db.userMnemonics.get([
+          scope.owner,
+          scope.level,
+          kanjiId,
+        ]);
+        if (
+          previous &&
+          timestampKey(next.updatedAt) <= timestampKey(previous.updatedAt)
+        ) {
+          next.updatedAt = new Date(
+            Date.parse(previous.updatedAt) + 1,
+          ).toISOString();
+          progressRow.updatedAt = next.updatedAt;
+        }
+        await db.userMnemonics.put(next);
+        await queue(progressRow);
+      },
+    );
+  },
+
+  async listKanjiMnemonics({
+    owner,
+    level,
+  }: ProgressScope): Promise<UserMnemonicRow[]> {
+    const rows = await db.userMnemonics
+      .where("[owner+level]")
+      .equals([owner, level])
+      .toArray();
+    return rows.filter((row) => !row.deleted);
+  },
+
   async hasGuestProgress() {
-    const [progressCount, examCount, draftCount, srsCardCount, srsReviewCount] =
-      await Promise.all([
-        db.progress.where("owner").equals(GUEST_OWNER).count(),
-        db.examAttempts.where("owner").equals(GUEST_OWNER).count(),
-        db.activeExamDrafts.where("owner").equals(GUEST_OWNER).count(),
-        db.srsCards.where("owner").equals(GUEST_OWNER).count(),
-        db.srsReviews.where("owner").equals(GUEST_OWNER).count(),
-      ]);
+    const [
+      progressCount,
+      examCount,
+      draftCount,
+      srsCardCount,
+      srsReviewCount,
+      mnemonicCount,
+    ] = await Promise.all([
+      db.progress.where("owner").equals(GUEST_OWNER).count(),
+      db.examAttempts.where("owner").equals(GUEST_OWNER).count(),
+      db.activeExamDrafts.where("owner").equals(GUEST_OWNER).count(),
+      db.srsCards.where("owner").equals(GUEST_OWNER).count(),
+      db.srsReviews.where("owner").equals(GUEST_OWNER).count(),
+      db.userMnemonics.where("owner").equals(GUEST_OWNER).count(),
+    ]);
     return (
-      progressCount + examCount + draftCount + srsCardCount + srsReviewCount > 0
+      progressCount +
+        examCount +
+        draftCount +
+        srsCardCount +
+        srsReviewCount +
+        mnemonicCount >
+      0
     );
   },
 
@@ -265,6 +402,7 @@ export const progressStore = {
         db.activeExamDrafts,
         db.srsCards,
         db.srsReviews,
+        db.userMnemonics,
         db.settings,
       ],
       async () => {
@@ -402,12 +540,37 @@ export const progressStore = {
         }
         await db.srsReviews.where("owner").equals(GUEST_OWNER).delete();
 
+        const guestMnemonics = await db.userMnemonics
+          .where("owner")
+          .equals(GUEST_OWNER)
+          .toArray();
+        for (const source of guestMnemonics) {
+          const migrated: UserMnemonicRow = { ...source, owner };
+          const existing = await db.userMnemonics.get([
+            owner,
+            migrated.level,
+            migrated.kanjiId,
+          ]);
+          if (
+            existing &&
+            timestampKey(existing.updatedAt) >= timestampKey(migrated.updatedAt)
+          ) {
+            continue;
+          }
+          const progressRow = toUserMnemonicProgressRow(migrated);
+          validateProgressRow(progressRow);
+          await db.userMnemonics.put(migrated);
+          await queue(progressRow);
+        }
+        await db.userMnemonics.where("owner").equals(GUEST_OWNER).delete();
+
         return (
           rows.length > 0 ||
           guestAttempts.length > 0 ||
           guestDrafts.length > 0 ||
           guestSrsCards.length > 0 ||
-          guestSrsReviews.length > 0
+          guestSrsReviews.length > 0 ||
+          guestMnemonics.length > 0
         );
       },
     );
@@ -449,6 +612,7 @@ export const progressStore = {
         db.activeExamDrafts,
         db.srsCards,
         db.srsReviews,
+        db.userMnemonics,
         db.settings,
       ],
       async () => {
@@ -533,6 +697,22 @@ export const progressStore = {
             const existing = await db.srsReviews.get(incoming.id);
             if (!existing) {
               await db.srsReviews.put(incoming);
+            }
+            continue;
+          }
+          if (row.kind === "user_mnemonics") {
+            const incoming = fromUserMnemonicProgressRow(row);
+            const existing = await db.userMnemonics.get([
+              incoming.owner,
+              incoming.level,
+              incoming.kanjiId,
+            ]);
+            if (
+              !existing ||
+              timestampKey(incoming.updatedAt) >=
+                timestampKey(existing.updatedAt)
+            ) {
+              await db.userMnemonics.put(incoming);
             }
             continue;
           }

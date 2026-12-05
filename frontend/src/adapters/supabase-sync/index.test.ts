@@ -940,3 +940,74 @@ it("pushes srs_cards with LWW merge-duplicates and srs_reviews with append-only 
     serverUpdatedAt: time,
   });
 });
+
+it("pushes user_mnemonics with merge-duplicates on user_id,level,kanji_id and pulls with kanji_id cursor", async () => {
+  const mnemonicRow: Extract<ProgressRow, { kind: "user_mnemonics" }> = {
+    owner,
+    level: "n4",
+    kind: "user_mnemonics",
+    id: "kanji-01",
+    kanjiId: "kanji-01",
+    mnemonic: "Người dưới mái nhà ăn cơm",
+    deleted: false,
+    updatedAt: time,
+  };
+  const { remote, requests } = setup([
+    {
+      user_id: owner,
+      level: "n4",
+      kanji_id: "kanji-01",
+      mnemonic: "Người dưới mái nhà ăn cơm",
+      deleted: false,
+      client_updated_at: time,
+      server_updated_at: time,
+    },
+  ]);
+  const signal = new AbortController().signal;
+  await remote.push(
+    owner,
+    [{ owner, opId: "op-m1", row: mnemonicRow }],
+    signal,
+  );
+
+  const pushReq = requests.find(
+    (r) =>
+      r.method === "POST" &&
+      new URL(r.url).pathname.endsWith("/user_mnemonics"),
+  )!;
+  expect(new URL(pushReq.url).searchParams.get("on_conflict")).toBe(
+    "user_id,level,kanji_id",
+  );
+  expect(pushReq.headers.get("prefer")).toContain(
+    "resolution=merge-duplicates",
+  );
+  expect(await pushReq.json()).toEqual([
+    {
+      user_id: owner,
+      level: "n4",
+      kanji_id: "kanji-01",
+      mnemonic: "Người dưới mái nhà ăn cơm",
+      deleted: false,
+      client_updated_at: time,
+    },
+  ]);
+
+  const pulled = await remote.pull(
+    owner,
+    "user_mnemonics",
+    { id: "kanji-00", serverUpdatedAt: time },
+    10,
+    signal,
+  );
+  expect(pulled).toHaveLength(1);
+  expect(pulled[0].row).toEqual(mnemonicRow);
+  expect(pulled[0].cursor).toEqual({
+    id: "kanji-01",
+    serverUpdatedAt: time,
+  });
+  const pullUrl = new URL(requests[requests.length - 1].url);
+  expect(pullUrl.searchParams.get("order")).toBe(
+    "server_updated_at.asc,kanji_id.asc",
+  );
+  expect(pullUrl.searchParams.get("or")).toContain("kanji_id.gt.");
+});

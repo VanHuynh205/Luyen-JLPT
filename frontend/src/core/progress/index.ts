@@ -70,6 +70,12 @@ export type ProgressRow = Base &
         SrsReviewRecord,
         "id" | "owner" | "level" | "reviewedAt"
       >)
+    | {
+        kind: "user_mnemonics";
+        kanjiId: string;
+        mnemonic: string;
+        deleted: boolean;
+      }
   );
 
 export type ProgressKind = ProgressRow["kind"];
@@ -81,13 +87,15 @@ export const PROGRESS_KINDS: readonly ProgressKind[] = [
   "exam_attempts",
   "srs_cards",
   "srs_reviews",
+  "user_mnemonics",
 ];
 
 export function isState(row: ProgressRow) {
   return (
     row.kind === "card_status" ||
     row.kind === "grammar_learned" ||
-    row.kind === "srs_cards"
+    row.kind === "srs_cards" ||
+    row.kind === "user_mnemonics"
   );
 }
 
@@ -167,6 +175,22 @@ export function validateProgressRow(row: ProgressRow) {
       durationMs: row.durationMs,
       reviewedAt: row.updatedAt,
     });
+    return;
+  }
+  if (row.kind === "user_mnemonics") {
+    if (
+      !itemId(row.kanjiId) ||
+      row.id !== row.kanjiId ||
+      typeof row.deleted !== "boolean" ||
+      typeof row.mnemonic !== "string" ||
+      row.mnemonic.includes("\0")
+    ) {
+      throw new Error("Invalid user mnemonic");
+    }
+    const len = [...row.mnemonic].length;
+    if (len > 1000 || (!row.deleted && len < 1)) {
+      throw new Error("Invalid user mnemonic length (1..1000)");
+    }
     return;
   }
   if (row.kind === "exam_attempts") {
@@ -343,6 +367,7 @@ export function summarizeProgress(rows: ProgressRow[]): ProgressSummary {
       case "exam_attempts":
       case "srs_cards":
       case "srs_reviews":
+      case "user_mnemonics":
         break;
     }
   }

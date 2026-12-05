@@ -102,6 +102,7 @@ function OwnerProgress({
         void cache.invalidateQueries({ queryKey: ["exam-draft", owner] });
         void cache.invalidateQueries({ queryKey: ["srs", owner] });
         void cache.invalidateQueries({ queryKey: ["activity", owner] });
+        void cache.invalidateQueries({ queryKey: ["kanji-mnemonics", owner] });
       },
       onComplete: () => setPulled(true),
       onError: () => {
@@ -122,6 +123,7 @@ function OwnerProgress({
       cache.removeQueries({ queryKey: ["exam-draft", owner] });
       cache.removeQueries({ queryKey: ["srs", owner] });
       cache.removeQueries({ queryKey: ["activity", owner] });
+      cache.removeQueries({ queryKey: ["kanji-mnemonics", owner] });
     };
   }, [owner, confirmed, cache]);
   const merge = async () => {
@@ -134,6 +136,7 @@ function OwnerProgress({
       await cache.invalidateQueries({ queryKey: ["exam-draft"] });
       await cache.invalidateQueries({ queryKey: ["srs"] });
       await cache.invalidateQueries({ queryKey: ["activity"] });
+      await cache.invalidateQueries({ queryKey: ["kanji-mnemonics"] });
       setPrompt(false);
     } catch {
       toast.error("Chưa gộp được tiến độ. Vui lòng thử lại.");

@@ -348,8 +348,22 @@ it("wipes all owner-scoped v4 tables in purgeOwner while preserving ownerB (SEC-
     },
   ]);
   await db.userMnemonics.bulkPut([
-    { owner: "ownerA", level: "n4", kanjiId: "k1" },
-    { owner: "ownerB", level: "n4", kanjiId: "k1" },
+    {
+      owner: "ownerA",
+      level: "n4",
+      kanjiId: "k1",
+      mnemonic: "Mẹo A",
+      deleted: false,
+      updatedAt: "2026-11-27T08:00:00.000Z",
+    },
+    {
+      owner: "ownerB",
+      level: "n4",
+      kanjiId: "k1",
+      mnemonic: "Mẹo B",
+      deleted: false,
+      updatedAt: "2026-11-27T08:00:00.000Z",
+    },
   ]);
   await db.notebooks.bulkPut([
     { id: "nA", owner: "ownerA", updatedAt: "2026-11-27T08:00:00.000Z" },
