@@ -5,39 +5,40 @@ test("ReadingDetailPage renders audited furigana by default and persists toggle 
 }) => {
   await page.goto("/doc-hieu/reading-01");
   const panel = page.locator('[data-ocid="reading_detail.passage.panel"]');
-  const furiganaSwitch = page.locator(
-    '[data-ocid="reading_detail.furigana.switch"]',
+  const alwaysBtn = page.locator(
+    '[data-ocid="reading_detail.furigana.mode.always"]',
   );
+  const offBtn = page.locator('[data-ocid="reading_detail.furigana.mode.off"]');
 
   await expect(panel).toBeVisible();
-  await expect(furiganaSwitch).toHaveAttribute("aria-checked", "true");
+  await expect(alwaysBtn).toHaveAttribute("aria-pressed", "true");
 
   const rtTags = panel.locator("ruby rt");
   expect(await rtTags.count()).toBeGreaterThan(5);
   await expect(rtTags.first()).toHaveText("たなか");
 
-  await furiganaSwitch.click();
-  await expect(furiganaSwitch).toHaveAttribute("aria-checked", "false");
+  await offBtn.click();
+  await expect(offBtn).toHaveAttribute("aria-pressed", "true");
   await expect(rtTags).toHaveCount(0);
   await expect(panel).toContainText("田中さんへ");
 
   await page.reload();
-  await expect(furiganaSwitch).toHaveAttribute("aria-checked", "false");
+  await expect(offBtn).toHaveAttribute("aria-pressed", "true");
   await expect(panel.locator("ruby rt")).toHaveCount(0);
 
   // Shared per-level preference stays off on GrammarDetailPage as well
   await page.goto("/ngu-phap/grammar-G001");
-  const grammarSwitch = page.locator(
-    '[data-ocid="grammar_detail.furigana.switch"]',
+  const grammarOff = page.locator(
+    '[data-ocid="grammar_detail.furigana.mode.off"]',
   );
-  await expect(grammarSwitch).toHaveAttribute("aria-checked", "false");
+  await expect(grammarOff).toHaveAttribute("aria-pressed", "true");
   await expect(
     page.locator('[data-ocid="grammar_detail.examples.list"] ruby rt'),
   ).toHaveCount(0);
 
   await page.goto("/doc-hieu/reading-01");
-  await furiganaSwitch.click();
-  await expect(furiganaSwitch).toHaveAttribute("aria-checked", "true");
+  await alwaysBtn.click();
+  await expect(alwaysBtn).toHaveAttribute("aria-pressed", "true");
   expect(await panel.locator("ruby rt").count()).toBeGreaterThan(5);
 });
 
@@ -58,14 +59,15 @@ test("GrammarDetailPage toggles furigana on examples and preserves 4 core sectio
   const examplesList = page.locator(
     '[data-ocid="grammar_detail.examples.list"]',
   );
-  const furiganaSwitch = page.locator(
-    '[data-ocid="grammar_detail.furigana.switch"]',
+  const alwaysBtn = page.locator(
+    '[data-ocid="grammar_detail.furigana.mode.always"]',
   );
-  await expect(furiganaSwitch).toHaveAttribute("aria-checked", "true");
+  const offBtn = page.locator('[data-ocid="grammar_detail.furigana.mode.off"]');
+  await expect(alwaysBtn).toHaveAttribute("aria-pressed", "true");
   await expect(examplesList.locator("ruby rt")).toHaveText(["さいふ"]);
 
-  await furiganaSwitch.click();
-  await expect(furiganaSwitch).toHaveAttribute("aria-checked", "false");
+  await offBtn.click();
+  await expect(offBtn).toHaveAttribute("aria-pressed", "true");
   await expect(examplesList.locator("ruby rt")).toHaveCount(0);
   await expect(examplesList).toContainText("財布をなくしたんですか。");
 });
@@ -116,7 +118,7 @@ test("360px mobile layout keeps furigana toggle >= 44px without horizontal overf
   expect(
     (
       await page
-        .locator('label[for="reading-furigana-switch"]')
+        .locator('[data-ocid="reading_detail.furigana.mode.always"]')
         .boundingBox()
     )?.height,
   ).toBeGreaterThanOrEqual(44);
@@ -131,7 +133,7 @@ test("360px mobile layout keeps furigana toggle >= 44px without horizontal overf
   expect(
     (
       await page
-        .locator('label[for="grammar-furigana-switch"]')
+        .locator('[data-ocid="grammar_detail.furigana.mode.always"]')
         .boundingBox()
     )?.height,
   ).toBeGreaterThanOrEqual(44);

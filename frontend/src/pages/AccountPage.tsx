@@ -16,11 +16,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import type { FuriganaMode } from "@/core/exam/adaptiveRuby";
 import { GUEST_OWNER } from "@/core/progress";
 import {
   DAILY_GOAL_OPTIONS,
   DEFAULT_DAILY_GOAL,
 } from "@/core/progress/activity";
+import { useContent } from "@/hooks/useContent";
+import { useFuriganaPreference } from "@/hooks/useFuriganaPreference";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import {
   type ThemePreference,
@@ -48,7 +51,16 @@ const THEME_OPTIONS: ReadonlyArray<{
   { value: "system", label: "Theo hệ thống", icon: Monitor },
 ];
 
+const FURIGANA_OPTIONS: ReadonlyArray<{ value: FuriganaMode; label: string }> =
+  [
+    { value: "always", label: "Luôn hiện" },
+    { value: "adaptive", label: "Thông minh" },
+    { value: "off", label: "Ẩn" },
+  ];
+
 function MotionSettingsCard() {
+  const { level } = useContent();
+  const { furiganaMode, setFuriganaMode } = useFuriganaPreference(level);
   const { setPreference, mode, osReduced, webglSupported, lowPerf } =
     useMotionPreference();
   const { preference: themePreference, setPreference: setThemePreference } =
@@ -100,6 +112,30 @@ function MotionSettingsCard() {
               </Button>
             );
           })}
+        </div>
+      </fieldset>
+      <fieldset className="mt-4 space-y-2.5 border-t pt-4">
+        <legend className="text-sm font-medium text-foreground">
+          Chế độ Furigana ({level.toUpperCase()})
+        </legend>
+        <p className="text-xs text-muted-foreground">
+          Chế độ Thông minh tự ẩn phiên âm của chữ Kanji và từ vựng bạn đã ôn
+          vững trên FSRS (chạm để xem lại khi cần).
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {FURIGANA_OPTIONS.map((option) => (
+            <Button
+              key={option.value}
+              type="button"
+              variant={furiganaMode === option.value ? "default" : "outline"}
+              aria-pressed={furiganaMode === option.value}
+              data-ocid={`account.furigana.${option.value}.button`}
+              className="min-h-11 min-w-11"
+              onClick={() => setFuriganaMode(option.value)}
+            >
+              {option.label}
+            </Button>
+          ))}
         </div>
       </fieldset>
       <div className="mt-4 flex min-h-11 items-center justify-between gap-4 border-t pt-4">

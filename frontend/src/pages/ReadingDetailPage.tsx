@@ -3,11 +3,11 @@ import { HankoStamp } from "@/components/motion/HankoStamp";
 import { QuestionCard } from "@/components/reading/QuestionCard";
 import { StudyAids } from "@/components/reading/StudyAids";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import type { Level, ReadingPassage } from "@/core/content/types";
+import type { FuriganaMode } from "@/core/exam/adaptiveRuby";
 import { useReadyPack } from "@/hooks/useContent";
 import { useFuriganaPreference } from "@/hooks/useFuriganaPreference";
+import { useMasteredKanji } from "@/hooks/useMasteredKanji";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { useRecordReadingResult } from "@/hooks/useProgress";
 import { Link, useParams } from "@tanstack/react-router";
@@ -27,6 +27,13 @@ function BackLink() {
   );
 }
 
+const FURIGANA_OPTIONS: ReadonlyArray<{ value: FuriganaMode; label: string }> =
+  [
+    { value: "always", label: "Luôn hiện" },
+    { value: "adaptive", label: "Thông minh" },
+    { value: "off", label: "Ẩn" },
+  ];
+
 function ReadingDetailContent({
   passage,
   level,
@@ -35,7 +42,8 @@ function ReadingDetailContent({
   level: Level;
 }) {
   const { mode } = useMotionPreference();
-  const { showFurigana, setShowFurigana } = useFuriganaPreference(level);
+  const { furiganaMode, setFuriganaMode } = useFuriganaPreference(level);
+  const mastered = useMasteredKanji();
   const recordResult = useRecordReadingResult();
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -133,28 +141,40 @@ function ReadingDetailContent({
             className="rounded-xl border bg-card p-6 shadow-subtle md:p-8"
           >
             {passage.textRuby && (
-              <div className="mb-4 flex items-center justify-end border-b pb-3">
-                <div className="flex min-h-11 items-center gap-2.5">
-                  <Switch
-                    id="reading-furigana-switch"
-                    data-ocid="reading_detail.furigana.switch"
-                    checked={showFurigana}
-                    onCheckedChange={setShowFurigana}
-                  />
-                  <Label
-                    htmlFor="reading-furigana-switch"
-                    className="min-h-12 cursor-pointer text-sm"
-                  >
-                    Hiện Furigana
-                  </Label>
-                </div>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Furigana
+                </span>
+                <fieldset
+                  aria-label="Chế độ hiển thị Furigana"
+                  className="flex flex-wrap gap-1.5 border-0 p-0"
+                >
+                  {FURIGANA_OPTIONS.map((option) => (
+                    <Button
+                      key={option.value}
+                      type="button"
+                      size="sm"
+                      variant={
+                        furiganaMode === option.value ? "default" : "outline"
+                      }
+                      aria-pressed={furiganaMode === option.value}
+                      data-ocid={`reading_detail.furigana.mode.${option.value}`}
+                      className="min-h-11 px-3 text-xs"
+                      onClick={() => setFuriganaMode(option.value)}
+                    >
+                      {option.label}
+                    </Button>
+                  ))}
+                </fieldset>
               </div>
             )}
-            {showFurigana && passage.textRuby ? (
+            {furiganaMode !== "off" && passage.textRuby ? (
               <RubyText
                 text={passage.textRuby}
                 font="serif"
                 as="p"
+                furiganaMode={furiganaMode}
+                mastered={mastered}
                 className="whitespace-pre-line text-lg leading-loose text-foreground"
               />
             ) : (

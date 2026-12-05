@@ -3,8 +3,6 @@ import { DetailSection } from "@/components/grammar/DetailSection";
 import { GrammarQuiz } from "@/components/grammar/GrammarQuiz";
 import { LearnedToggle } from "@/components/grammar/LearnedToggle";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -15,8 +13,10 @@ import {
 } from "@/components/ui/table";
 import { buildComparisonLinks } from "@/core/content/comparisonLinks";
 import type { GrammarPattern } from "@/core/content/types";
+import type { FuriganaMode } from "@/core/exam/adaptiveRuby";
 import { useReadyPack } from "@/hooks/useContent";
 import { useFuriganaPreference } from "@/hooks/useFuriganaPreference";
+import { useMasteredKanji } from "@/hooks/useMasteredKanji";
 import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ChevronRight, SearchX } from "lucide-react";
 import { useMemo } from "react";
@@ -90,11 +90,19 @@ function BackLink() {
   );
 }
 
+const FURIGANA_OPTIONS: ReadonlyArray<{ value: FuriganaMode; label: string }> =
+  [
+    { value: "always", label: "Luôn hiện" },
+    { value: "adaptive", label: "Thông minh" },
+    { value: "off", label: "Ẩn" },
+  ];
+
 export default function GrammarDetailPage() {
   const { grammar: grammarPatterns, comparisons, manifest } = useReadyPack();
-  const { showFurigana, setShowFurigana } = useFuriganaPreference(
+  const { furiganaMode, setFuriganaMode } = useFuriganaPreference(
     manifest.level,
   );
+  const mastered = useMasteredKanji();
   const { patternId } = useParams({ from: "/ngu-phap/$patternId" });
   const index = grammarPatterns.findIndex((p) => p.id === patternId);
   const pattern = index >= 0 ? grammarPatterns[index] : undefined;
@@ -230,21 +238,31 @@ export default function GrammarDetailPage() {
 
         <DetailSection id="vi-du" label="Ví dụ" jpLabel="例文">
           {hasRubyExamples && (
-            <div className="mb-3 flex items-center justify-end">
-              <div className="flex min-h-11 items-center gap-2.5">
-                <Switch
-                  id="grammar-furigana-switch"
-                  data-ocid="grammar_detail.furigana.switch"
-                  checked={showFurigana}
-                  onCheckedChange={setShowFurigana}
-                />
-                <Label
-                  htmlFor="grammar-furigana-switch"
-                  className="min-h-12 cursor-pointer text-sm"
-                >
-                  Hiện Furigana
-                </Label>
-              </div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Furigana
+              </span>
+              <fieldset
+                aria-label="Chế độ hiển thị Furigana"
+                className="flex flex-wrap gap-1.5 border-0 p-0"
+              >
+                {FURIGANA_OPTIONS.map((option) => (
+                  <Button
+                    key={option.value}
+                    type="button"
+                    size="sm"
+                    variant={
+                      furiganaMode === option.value ? "default" : "outline"
+                    }
+                    aria-pressed={furiganaMode === option.value}
+                    data-ocid={`grammar_detail.furigana.mode.${option.value}`}
+                    className="min-h-11 px-3 text-xs"
+                    onClick={() => setFuriganaMode(option.value)}
+                  >
+                    {option.label}
+                  </Button>
+                ))}
+              </fieldset>
             </div>
           )}
           <ol className="space-y-3" data-ocid="grammar_detail.examples.list">
@@ -262,10 +280,12 @@ export default function GrammarDetailPage() {
                     {i + 1}
                   </span>
                   <div className="min-w-0 space-y-1">
-                    {showFurigana && rubyReading ? (
+                    {furiganaMode !== "off" && rubyReading ? (
                       <RubyText
                         text={rubyReading}
                         as="p"
+                        furiganaMode={furiganaMode}
+                        mastered={mastered}
                         className="break-words text-lg font-medium leading-loose text-foreground md:text-xl"
                       />
                     ) : (
