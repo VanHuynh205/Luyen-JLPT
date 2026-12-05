@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { deleteAccount } from "../functions/_shared/delete-account.ts";
 import { corsHeadersFor } from "../functions/_shared/http.ts";
 import { resolveLogin } from "../functions/_shared/resolve-login.ts";
+import { signAudioPack } from "../functions/_shared/sign-audio-pack.ts";
 
 const config = {
   url: "http://supabase.test",
@@ -308,4 +309,170 @@ Deno.test("resolve-login works with sb_publishable_* apikey header and no Author
     access_token: "access-token",
     refresh_token: "refresh-token",
   });
+});
+
+Deno.test("sign-audio-pack rejects missing, invalid, or anonymous bearer tokens with 401", async () => {
+  const noAuth = await signAudioPack(
+    new Request("http://example.test", {
+      method: "POST",
+      body: JSON.stringify({
+        packId: "audio-n4-exams",
+        objectPath: "n4/audio-n4-exams-1.0.0.tar",
+      }),
+    }),
+    config,
+    unexpectedFetch,
+  );
+  assert.equal(noAuth.status, 401);
+
+  const anon = await signAudioPack(
+    new Request("http://example.test", {
+      method: "POST",
+      headers: { authorization: "Bearer valid-token" },
+      body: JSON.stringify({
+        packId: "audio-n4-exams",
+        objectPath: "n4/audio-n4-exams-1.0.0.tar",
+      }),
+    }),
+    config,
+    async () =>
+      Response.json({
+        id: userId,
+        role: "authenticated",
+        is_anonymous: true,
+        email: "anon@example.test",
+        email_confirmed_at: "2026-11-27T00:00:00Z",
+      }),
+  );
+  assert.equal(anon.status, 401);
+});
+
+Deno.test("sign-audio-pack rejects unconfirmed email with 403 and never signs", async () => {
+  const res = await signAudioPack(
+    new Request("http://example.test", {
+      method: "POST",
+      headers: { authorization: "Bearer valid-token" },
+      body: JSON.stringify({
+        packId: "audio-n4-exams",
+        objectPath: "n4/audio-n4-exams-1.0.0.tar",
+      }),
+    }),
+    config,
+    async () =>
+      Response.json({
+        id: userId,
+        role: "authenticated",
+        is_anonymous: false,
+        email: "pending@example.test",
+        email_confirmed_at: null,
+      }),
+  );
+  assert.equal(res.status, 403);
+  assert.deepEqual(await res.json(), { error: "email_not_confirmed" });
+});
+
+Deno.test("sign-audio-pack blocks path traversal (../) and unknown packId with 400 before upstream", async () => {
+  for (
+    const body of [
+      {
+        packId: "audio-n4-exams",
+        objectPath: "../other-bucket/secret.ogg",
+      },
+      {
+        packId: "audio-n4-exams",
+        objectPath: "n4/../secret.ogg",
+      },
+      {
+        packId: "unknown-pack",
+        objectPath: "n4/audio-n4-exams-1.0.0.tar",
+      },
+    ]
+  ) {
+    const res = await signAudioPack(
+      new Request("http://example.test", {
+        method: "POST",
+        headers: { authorization: "Bearer valid-token" },
+        body: JSON.stringify(body),
+      }),
+      config,
+      unexpectedFetch,
+    );
+    assert.equal(res.status, 400);
+  }
+});
+
+Deno.test("sign-audio-pack returns 429 on 31st request and 200 with TTL=300, no-store, and allowlisted CORS when allowed", async () => {
+  const allowed = ["https://luyen-jlpt.example.com"];
+  const makeReq = () =>
+    new Request("http://example.test", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer valid-token",
+        origin: "https://luyen-jlpt.example.com",
+      },
+      body: JSON.stringify({
+        packId: "audio-n4-exams",
+        objectPath: "n4/audio-n4-exams-1.0.0.tar",
+      }),
+    });
+
+  const denied = await signAudioPack(
+    makeReq(),
+    { ...config, allowedOrigins: allowed },
+    async (input) => {
+      const path = new URL(String(input)).pathname;
+      if (path === "/auth/v1/user") {
+        return Response.json({
+          id: userId,
+          role: "authenticated",
+          is_anonymous: false,
+          email: "ok@example.test",
+          email_confirmed_at: "2026-11-27T00:00:00Z",
+        });
+      }
+      return Response.json([{ allowed: false, remaining: 0 }]);
+    },
+  );
+  assert.equal(denied.status, 429);
+  assert.deepEqual(await denied.json(), { error: "rate_limited" });
+
+  let signBody: { expiresIn?: number } | undefined;
+  const ok = await signAudioPack(
+    makeReq(),
+    { ...config, allowedOrigins: allowed },
+    async (input, init) => {
+      const path = new URL(String(input)).pathname;
+      if (path === "/auth/v1/user") {
+        return Response.json({
+          id: userId,
+          role: "authenticated",
+          is_anonymous: false,
+          email: "ok@example.test",
+          email_confirmed_at: "2026-11-27T00:00:00Z",
+        });
+      }
+      if (path === "/rest/v1/rpc/consume_audio_sign_quota") {
+        return Response.json([{ allowed: true, remaining: 29 }]);
+      }
+      signBody = await new Request(input, init).json();
+      return Response.json({
+        signedURL:
+          "/object/sign/audio-packs/n4/audio-n4-exams-1.0.0.tar?token=sig",
+      });
+    },
+  );
+  assert.equal(ok.status, 200);
+  assert.equal(signBody?.expiresIn, 300);
+  assert.equal(ok.headers.get("cache-control"), "private, no-store");
+  assert.equal(
+    ok.headers.get("access-control-allow-origin"),
+    "https://luyen-jlpt.example.com",
+  );
+  assert.equal(ok.headers.get("vary"), "Origin");
+  const payload = await ok.json();
+  assert.equal(
+    payload.signedUrl,
+    "http://supabase.test/storage/v1/object/sign/audio-packs/n4/audio-n4-exams-1.0.0.tar?token=sig",
+  );
+  assert.equal(payload.expiresIn, 300);
 });

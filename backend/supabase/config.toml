@@ -51,3 +51,6 @@ verify_jwt = false
 
 [functions.delete-account]
 verify_jwt = false
+
+[functions.sign-audio-pack]
+verify_jwt = false
