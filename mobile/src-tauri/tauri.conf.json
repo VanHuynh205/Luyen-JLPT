@@ -33,7 +33,8 @@
   "plugins": {
     "deep-link": {
       "mobile": [
-        { "scheme": ["luyenjlpt"], "host": "auth-callback" }
+        { "scheme": ["luyenjlpt"], "host": "auth-callback" },
+        { "scheme": ["luyenjlpt"], "host": "lookup" }
       ]
     },
     "http": { "scopeRedirects": true }

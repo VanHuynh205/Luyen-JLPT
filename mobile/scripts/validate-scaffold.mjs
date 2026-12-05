@@ -14,8 +14,10 @@ if (config.bundle.android.minSdkVersion !== 26 || config.bundle.iOS.minimumSyste
   throw new Error("Expected Android API 26 and iOS 15 minimums");
 if (!config.app.windows[0].useHttpsScheme)
   throw new Error("Android asset origin must be secure for Web Crypto pack validation");
-if (!config.plugins["deep-link"].mobile.some(({ scheme, host }) => scheme.includes("luyenjlpt") && host === "auth-callback"))
-  throw new Error("Expected the luyenjlpt://auth-callback registration");
+for (const expectedHost of ["auth-callback", "lookup"]) {
+  if (!config.plugins["deep-link"].mobile.some(({ scheme, host }) => scheme.includes("luyenjlpt") && host === expectedHost))
+    throw new Error(`Expected the luyenjlpt://${expectedHost} registration`);
+}
 if (!config.plugins.http.scopeRedirects) throw new Error("HTTP redirects must be scoped");
 
 if (!process.argv.includes("--config-only")) {
