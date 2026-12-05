@@ -677,8 +677,31 @@ export const progressStore = {
       .delete();
   },
 
-  async quarantine(owner: string, opIds: string[], reason = "server_rejected") {
-    if (!opIds.length) return;
+  async quarantine(
+    owner: string,
+    entries:
+      | string[]
+      | Array<{
+          opId: string;
+          code?: string;
+          reason?: string;
+          message?: string;
+        }>,
+    fallbackReason = "server_rejected",
+  ) {
+    if (!entries.length) return;
+    const reasonByOpId = new Map<string, string>();
+    for (const entry of entries) {
+      if (typeof entry === "string") {
+        if (!reasonByOpId.has(entry)) reasonByOpId.set(entry, fallbackReason);
+      } else if (!reasonByOpId.has(entry.opId)) {
+        reasonByOpId.set(
+          entry.opId,
+          entry.code ?? entry.reason ?? fallbackReason,
+        );
+      }
+    }
+    const opIds = [...reasonByOpId.keys()];
     await db.transaction("rw", [db.progressOutbox, db.settings], async () => {
       const matched = await db.progressOutbox
         .where("opId")
@@ -696,7 +719,7 @@ export const progressStore = {
         opId: entry.opId,
         kind: entry.row.kind,
         itemId: entry.row.id,
-        reason,
+        reason: reasonByOpId.get(entry.opId) ?? fallbackReason,
         quarantinedAt,
       }));
       const combined = [...existing, ...added].slice(

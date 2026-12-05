@@ -11,13 +11,35 @@ export type Cursor = { serverUpdatedAt: string; id: string };
 export type PulledRow = { cursor: Cursor; row: ProgressRow };
 export type OutboxEntry = { opId: string; owner: string; row: ProgressRow };
 
+export type RejectedOutboxOp = {
+  opId: string;
+  code: string;
+  message?: string;
+};
+
 // biome-ignore lint/suspicious/noConfusingVoidType: backward-compatible push handlers return Promise<void>
-export type PushResult = void | { rejectedOpIds?: string[] };
+export type PushResult = void | {
+  acceptedOpIds?: string[];
+  rejectedOpIds?: string[];
+  rejected?: RejectedOutboxOp[];
+  partial?: boolean;
+};
 
 export interface ProgressSyncStore {
   listPending(owner: string, limit: number): Promise<OutboxEntry[]>;
   acknowledge(owner: string, opIds: string[]): Promise<void>;
-  quarantine?(owner: string, opIds: string[], reason?: string): Promise<void>;
+  quarantine?(
+    owner: string,
+    entries:
+      | string[]
+      | Array<{
+          opId: string;
+          code?: string;
+          reason?: string;
+          message?: string;
+        }>,
+    reason?: string,
+  ): Promise<void>;
   getCursor(owner: string, kind: ProgressKind): Promise<Cursor | null>;
   applyPulledPage(
     owner: string,
@@ -42,6 +64,10 @@ export interface ProgressRemote {
   ): Promise<PulledRow[]>;
 }
 
+function cursorIdForRow(row: ProgressRow): string {
+  return row.kind === "srs_cards" ? row.itemId : row.id;
+}
+
 function assertPage(
   owner: string,
   kind: ProgressKind,
@@ -50,20 +76,28 @@ function assertPage(
   limit: number,
 ) {
   if (page.length > limit) throw new Error("Progress page exceeds its limit");
-  let previousTime = after && timestampKey(after.serverUpdatedAt);
-  const seen = new Set(after ? [after.id] : []);
+  const afterTime = after && timestampKey(after.serverUpdatedAt);
+  let previousTime = afterTime;
+  const seenRowIds = new Set<string>();
   for (const { row, cursor } of page) {
-    if (row.owner !== owner || row.kind !== kind || row.id !== cursor.id) {
+    if (
+      row.owner !== owner ||
+      row.kind !== kind ||
+      cursorIdForRow(row) !== cursor.id
+    ) {
       throw new Error("Progress page scope mismatch");
     }
     const currentTime = timestampKey(cursor.serverUpdatedAt);
     if (previousTime && currentTime < previousTime)
       throw new Error("Progress cursor did not advance");
-    if (currentTime !== previousTime) seen.clear();
-    if (seen.has(cursor.id)) {
+    if (after && currentTime === afterTime && cursor.id === after.id) {
       throw new Error("Progress cursor did not advance");
     }
-    seen.add(cursor.id);
+    if (currentTime !== previousTime) seenRowIds.clear();
+    if (seenRowIds.has(row.id)) {
+      throw new Error("Progress cursor did not advance");
+    }
+    seenRowIds.add(row.id);
     previousTime = currentTime;
   }
 }
@@ -98,6 +132,7 @@ export function createProgressSync({
 
   async function run(signal: AbortSignal) {
     let changed = false;
+    let pushIncomplete = false;
     try {
       while (true) {
         throwIfAborted(signal);
@@ -110,26 +145,44 @@ export function createProgressSync({
         throwIfAborted(signal);
         const batchOpIds = batch.map(({ opId }) => opId);
         const batchOpIdSet = new Set(batchOpIds);
-        const rejectedOpIds = [
-          ...new Set(
-            (result?.rejectedOpIds ?? []).filter((opId) =>
-              batchOpIdSet.has(opId),
-            ),
-          ),
-        ];
-        const rejectedSet = new Set(rejectedOpIds);
-        const acceptedOpIds = batchOpIds.filter(
-          (opId) => !rejectedSet.has(opId),
-        );
-        if (rejectedOpIds.length > 0) {
+        const rawRejected: RejectedOutboxOp[] = Array.isArray(result?.rejected)
+          ? result.rejected
+          : (result?.rejectedOpIds ?? []).map((opId) => ({
+              opId,
+              code: "server_rejected",
+            }));
+        const rejectedByOpId = new Map<string, RejectedOutboxOp>();
+        for (const entry of rawRejected) {
+          if (batchOpIdSet.has(entry.opId) && !rejectedByOpId.has(entry.opId)) {
+            rejectedByOpId.set(entry.opId, entry);
+          }
+        }
+        const rejected = [...rejectedByOpId.values()];
+        const acceptedOpIds = Array.isArray(result?.acceptedOpIds)
+          ? [
+              ...new Set(
+                result.acceptedOpIds.filter(
+                  (opId) => batchOpIdSet.has(opId) && !rejectedByOpId.has(opId),
+                ),
+              ),
+            ]
+          : batchOpIds.filter((opId) => !rejectedByOpId.has(opId));
+        if (rejected.length > 0) {
           if (store.quarantine) {
-            await store.quarantine(owner, rejectedOpIds);
+            await store.quarantine(owner, rejected);
           } else {
-            await store.acknowledge(owner, rejectedOpIds);
+            await store.acknowledge(
+              owner,
+              rejected.map((entry) => entry.opId),
+            );
           }
         }
         if (acceptedOpIds.length > 0) {
           await store.acknowledge(owner, acceptedOpIds);
+        }
+        if (result?.partial) {
+          pushIncomplete = true;
+          break;
         }
       }
 
@@ -153,7 +206,7 @@ export function createProgressSync({
     } finally {
       if (changed && !signal.aborted) onChange?.();
     }
-    if (!signal.aborted) onComplete?.();
+    if (!signal.aborted && !pushIncomplete) onComplete?.();
   }
 
   function syncNow(): Promise<void> {

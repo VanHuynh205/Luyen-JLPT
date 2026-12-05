@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type ProgressRemote, createProgressSync } from ".";
 import { db } from "../../adapters/local-store/db";
@@ -6,6 +7,7 @@ import {
   outboxRejectedKey,
   progressStore,
 } from "../../adapters/local-store/progress";
+import { createSupabaseProgressRemote } from "../../adapters/supabase-sync";
 
 const scope = { owner: "signed-in", level: "n4" } as const;
 const newer = "2026-11-22T01:00:00.123457Z";
@@ -267,4 +269,354 @@ it("keeps items pending in outbox when push throws a transient error", async () 
   expect(await progressStore.listPending(scope.owner, 10)).toHaveLength(1);
   expect(await db.settings.get(outboxRejectedKey(scope.owner))).toBeUndefined();
   expect(pull).not.toHaveBeenCalled();
+});
+
+it("pulls srs_cards and continues through srs_reviews, user_mnemonics, notebooks, and notebook_items end-to-end", async () => {
+  const ownerId = "10a99891-7c81-46e4-abcd-2b9095c49de1";
+  const reviewId = "60000000-0000-4000-8000-000000000001";
+  const notebookId = "61000000-0000-4000-8000-000000000001";
+  const notebookItemId = "62000000-0000-4000-8000-000000000001";
+  const t1 = "2026-11-22T01:00:00.123456+00:00";
+
+  const pulledTables: string[] = [];
+  const client = createClient("https://sync.test", "test-key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input, init) => {
+        const request = new Request(input, init);
+        const url = new URL(request.url);
+        const table = url.pathname.split("/").pop() ?? "";
+        pulledTables.push(table);
+        if (table === "srs_cards") {
+          return Response.json([
+            {
+              user_id: ownerId,
+              level: "n4",
+              card_type: "vocab",
+              item_id: "item-001",
+              state: 2,
+              stability: 4.5,
+              difficulty: 5.1,
+              reps: 2,
+              lapses: 0,
+              due_at: "2026-12-01T08:00:00.000Z",
+              last_review_at: t1,
+              client_updated_at: t1,
+              server_updated_at: t1,
+            },
+            {
+              user_id: ownerId,
+              level: "n4",
+              card_type: "kanji",
+              item_id: "item-001",
+              state: 1,
+              stability: 2.0,
+              difficulty: 4.8,
+              reps: 1,
+              lapses: 0,
+              due_at: "2026-12-02T08:00:00.000Z",
+              last_review_at: t1,
+              client_updated_at: t1,
+              server_updated_at: t1,
+            },
+          ]);
+        }
+        if (table === "srs_reviews") {
+          return Response.json([
+            {
+              id: reviewId,
+              user_id: ownerId,
+              level: "n4",
+              card_type: "vocab",
+              item_id: "item-001",
+              rating: 3,
+              state_before: 0,
+              state_after: 2,
+              stability_after: 4.5,
+              difficulty_after: 5.1,
+              duration_ms: 1400,
+              client_updated_at: t1,
+              server_updated_at: t1,
+            },
+          ]);
+        }
+        if (table === "user_mnemonics") {
+          return Response.json([
+            {
+              user_id: ownerId,
+              level: "n4",
+              kanji_id: "kanji-01",
+              mnemonic: "Ghi nhớ nhanh",
+              deleted: false,
+              client_updated_at: t1,
+              server_updated_at: t1,
+            },
+          ]);
+        }
+        if (table === "notebooks") {
+          return Response.json([
+            {
+              id: notebookId,
+              user_id: ownerId,
+              title: "Sổ từ N4",
+              description: "Bài 26",
+              deleted_at: null,
+              client_updated_at: t1,
+              server_updated_at: t1,
+            },
+          ]);
+        }
+        if (table === "notebook_items") {
+          return Response.json([
+            {
+              id: notebookItemId,
+              user_id: ownerId,
+              notebook_id: notebookId,
+              item_type: "vocab",
+              item_ref_id: "item-001",
+              front: "届く",
+              reading: "とどく",
+              han_viet: "GIỚI",
+              meaning: "đến nơi",
+              note: "",
+              payload: {},
+              deleted_at: null,
+              client_updated_at: t1,
+              server_updated_at: t1,
+            },
+          ]);
+        }
+        return Response.json([]);
+      },
+    },
+  });
+
+  const onComplete = vi.fn();
+  const sync = createProgressSync({
+    owner: ownerId,
+    store: progressStore,
+    remote: createSupabaseProgressRemote(client),
+    onComplete,
+  });
+
+  await sync.syncNow();
+
+  expect(onComplete).toHaveBeenCalledTimes(1);
+  expect(pulledTables).toContain("srs_cards");
+  expect(pulledTables).toContain("srs_reviews");
+  expect(pulledTables).toContain("user_mnemonics");
+  expect(pulledTables).toContain("notebooks");
+  expect(pulledTables).toContain("notebook_items");
+
+  expect(await db.srsCards.where("owner").equals(ownerId).count()).toBe(2);
+  expect(await db.srsReviews.get(reviewId)).toBeDefined();
+  expect(await db.userMnemonics.get([ownerId, "n4", "kanji-01"])).toMatchObject(
+    { mnemonic: "Ghi nhớ nhanh" },
+  );
+  expect(await db.notebooks.get(notebookId)).toMatchObject({
+    title: "Sổ từ N4",
+  });
+  expect(await db.notebookItems.get(notebookItemId)).toMatchObject({
+    front: "届く",
+  });
+
+  expect(await progressStore.getCursor(ownerId, "srs_cards")).toEqual({
+    serverUpdatedAt: t1,
+    id: "item-001",
+  });
+  expect(await progressStore.getCursor(ownerId, "srs_reviews")).toEqual({
+    serverUpdatedAt: t1,
+    id: reviewId,
+  });
+  expect(await progressStore.getCursor(ownerId, "user_mnemonics")).toEqual({
+    serverUpdatedAt: t1,
+    id: "kanji-01",
+  });
+  expect(await progressStore.getCursor(ownerId, "notebooks")).toEqual({
+    serverUpdatedAt: t1,
+    id: notebookId,
+  });
+  expect(await progressStore.getCursor(ownerId, "notebook_items")).toEqual({
+    serverUpdatedAt: t1,
+    id: notebookItemId,
+  });
+});
+
+it("bisects a 100-row batch with 1 bad 23514 row, quarantines it with real code, and runs pull()", async () => {
+  const ownerId = "10a99891-7c81-46e4-abcd-2b9095c49de1";
+  const ownerScope = { owner: ownerId, level: "n4" } as const;
+  for (let i = 0; i < 100; i++) {
+    await progressStore.setCardStatus(
+      ownerScope,
+      `card-${String(i).padStart(3, "0")}`,
+      true,
+    );
+  }
+
+  let pushRequests = 0;
+  let pullRequests = 0;
+  const client = createClient("https://sync.test", "test-key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input, init) => {
+        const request = new Request(input, init);
+        if (request.method === "GET") {
+          pullRequests += 1;
+          return Response.json([]);
+        }
+        pushRequests += 1;
+        const body = (await request.json()) as Array<{ item_id: string }>;
+        if (body.some((row) => row.item_id === "card-042")) {
+          return Response.json(
+            {
+              code: "23514",
+              message: "violates check constraint",
+              details: null,
+              hint: null,
+            },
+            { status: 400 },
+          );
+        }
+        return Response.json(null);
+      },
+    },
+  });
+
+  const onComplete = vi.fn();
+  const sync = createProgressSync({
+    owner: ownerId,
+    store: progressStore,
+    remote: createSupabaseProgressRemote(client),
+    onComplete,
+  });
+
+  await sync.syncNow();
+
+  expect(pushRequests).toBeLessThanOrEqual(20);
+  expect(pullRequests).toBeGreaterThan(0);
+  expect(onComplete).toHaveBeenCalledTimes(1);
+  expect(await progressStore.listPending(ownerId, 100)).toEqual([]);
+
+  const quarantined = (await db.settings.get(outboxRejectedKey(ownerId)))
+    ?.value as Array<{ itemId: string; reason: string }>;
+  expect(quarantined).toHaveLength(1);
+  expect(quarantined[0]).toMatchObject({
+    itemId: "card-042",
+    reason: "23514",
+  });
+});
+
+it("commits partial progress on mid-fallback timeout, runs pull(), and retries remaining ops next cycle", async () => {
+  await progressStore.setCardStatus(scope, "card-1", true);
+  await progressStore.setCardStatus(scope, "card-2", true);
+  await progressStore.setCardStatus(scope, "card-3", true);
+
+  let pushCalls = 0;
+  const pull = vi.fn<ProgressRemote["pull"]>().mockResolvedValue([]);
+  const remote: ProgressRemote = {
+    push: async (_owner, entries) => {
+      pushCalls += 1;
+      if (pushCalls === 1) {
+        return {
+          acceptedOpIds: [entries[0].opId],
+          rejected: [{ opId: entries[1].opId, code: "23502" }],
+          rejectedOpIds: [entries[1].opId],
+          partial: true,
+        };
+      }
+      return undefined;
+    },
+    pull,
+  };
+
+  const onComplete = vi.fn();
+  const sync = createProgressSync({
+    owner: scope.owner,
+    store: progressStore,
+    remote,
+    onComplete,
+  });
+
+  await sync.syncNow();
+
+  expect(pushCalls).toBe(1);
+  expect(pull).toHaveBeenCalled();
+  expect(onComplete).not.toHaveBeenCalled();
+
+  const remaining = await progressStore.listPending(scope.owner, 10);
+  expect(remaining).toHaveLength(1);
+  expect(remaining[0].row.id).toBe("card-3");
+
+  const quarantined = (await db.settings.get(outboxRejectedKey(scope.owner)))
+    ?.value as Array<{ itemId: string; reason: string }>;
+  expect(quarantined).toHaveLength(1);
+  expect(quarantined[0]).toMatchObject({ itemId: "card-2", reason: "23502" });
+
+  await sync.syncNow();
+  expect(pushCalls).toBe(2);
+  expect(await progressStore.listPending(scope.owner, 10)).toEqual([]);
+  expect(onComplete).toHaveBeenCalledTimes(1);
+});
+
+it("keeps PGRST204 ops pending for retry while quarantining 23502 ops with code 23502", async () => {
+  const ownerId = "10a99891-7c81-46e4-abcd-2b9095c49de1";
+  const ownerScope = { owner: ownerId, level: "n4" } as const;
+  await progressStore.setCardStatus(ownerScope, "card-pgrst", true);
+
+  const pgrstClient = createClient("https://sync.test", "test-key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async () =>
+        Response.json(
+          {
+            code: "PGRST204",
+            message: "schema cache miss",
+            details: null,
+            hint: null,
+          },
+          { status: 400 },
+        ),
+    },
+  });
+  const syncPgrst = createProgressSync({
+    owner: ownerId,
+    store: progressStore,
+    remote: createSupabaseProgressRemote(pgrstClient),
+  });
+  await expect(syncPgrst.syncNow()).rejects.toMatchObject({ code: "PGRST204" });
+  expect(await progressStore.listPending(ownerId, 10)).toHaveLength(1);
+  expect(await db.settings.get(outboxRejectedKey(ownerId))).toBeUndefined();
+
+  const notNullClient = createClient("https://sync.test", "test-key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input, init) => {
+        const req = new Request(input, init);
+        if (req.method === "GET") return Response.json([]);
+        return Response.json(
+          {
+            code: "23502",
+            message: "not null violation",
+            details: null,
+            hint: null,
+          },
+          { status: 400 },
+        );
+      },
+    },
+  });
+  const syncNotNull = createProgressSync({
+    owner: ownerId,
+    store: progressStore,
+    remote: createSupabaseProgressRemote(notNullClient),
+  });
+  await syncNotNull.syncNow();
+  expect(await progressStore.listPending(ownerId, 10)).toEqual([]);
+  const quarantined = (await db.settings.get(outboxRejectedKey(ownerId)))
+    ?.value as Array<{ itemId: string; reason: string }>;
+  expect(quarantined).toHaveLength(1);
+  expect(quarantined[0]).toMatchObject({
+    itemId: "card-pgrst",
+    reason: "23502",
+  });
 });

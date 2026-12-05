@@ -1,5 +1,8 @@
 import { db } from "@/adapters/local-store/db";
-import { progressStore } from "@/adapters/local-store/progress";
+import {
+  outboxRejectedKey,
+  progressStore,
+} from "@/adapters/local-store/progress";
 import { isQuickLookupOverlayWindow } from "@/adapters/native/windowContext";
 import { createSupabaseProgressRemote } from "@/adapters/supabase-sync";
 import { Button } from "@/components/ui/button";
@@ -21,8 +24,15 @@ const AccountProgressContext = createContext<{
   enabled: boolean;
   online: boolean;
   queued: number | null;
+  rejected: number;
   synced: boolean;
-}>({ enabled: false, online: true, queued: null, synced: false });
+}>({
+  enabled: false,
+  online: true,
+  queued: null,
+  rejected: 0,
+  synced: false,
+});
 
 export const useAccountProgress = () => useContext(AccountProgressContext);
 
@@ -54,6 +64,7 @@ function OwnerProgress({
     () => globalThis.navigator?.onLine !== false,
   );
   const [queued, setQueued] = useState<number | null>(null);
+  const [rejected, setRejected] = useState(0);
   const [pulled, setPulled] = useState(false);
 
   useEffect(() => {
@@ -80,6 +91,14 @@ function OwnerProgress({
         if (count > 0) setPulled(false);
       },
       error: () => setQueued(null),
+    });
+    const rejectedSubscription = liveQuery(() =>
+      db.settings.get(outboxRejectedKey(owner)),
+    ).subscribe({
+      next: (row) => {
+        setRejected(Array.isArray(row?.value) ? row.value.length : 0);
+      },
+      error: () => setRejected(0),
     });
     void progressStore
       .hasGuestProgress()
@@ -119,6 +138,7 @@ function OwnerProgress({
     return () => {
       active = false;
       subscription.unsubscribe();
+      rejectedSubscription.unsubscribe();
       sync.stop();
       cache.removeQueries({ queryKey: ["progress", owner] });
       cache.removeQueries({ queryKey: ["exam-attempts", owner] });
@@ -152,7 +172,8 @@ function OwnerProgress({
         enabled: !!(owner && confirmed && supabase),
         online,
         queued,
-        synced: pulled && queued === 0,
+        rejected,
+        synced: pulled && queued === 0 && rejected === 0,
       }}
     >
       {prompt && (

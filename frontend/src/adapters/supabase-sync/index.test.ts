@@ -713,7 +713,17 @@ it("stops cleanly when 23505 remote row completes concurrently during conflict u
       [{ opId: "op-invalid", owner, row: localRow }],
       new AbortController().signal,
     ),
-  ).resolves.toEqual({ rejectedOpIds: ["op-invalid"] });
+  ).resolves.toEqual({
+    acceptedOpIds: [],
+    rejectedOpIds: ["op-invalid"],
+    rejected: [
+      {
+        opId: "op-invalid",
+        code: "23514",
+        message: "new row violates check constraint",
+      },
+    ],
+  });
 });
 
 it("still pushes remaining batch exam_attempts rows when another row in the same batch conflicts", async () => {
@@ -1212,7 +1222,17 @@ it("isolates 1 deterministically rejected record in a batch while pushing valid 
     new AbortController().signal,
   );
 
-  expect(result).toEqual({ rejectedOpIds: ["op-bad-item"] });
+  expect(result).toEqual({
+    acceptedOpIds: ["op-srs-review", "op-good-item"],
+    rejectedOpIds: ["op-bad-item"],
+    rejected: [
+      {
+        opId: "op-bad-item",
+        code: "23503",
+        message: "insert or update on table violates foreign key constraint",
+      },
+    ],
+  });
   expect(accepted).toEqual([srsReviewId, goodItemId]);
 });
 
@@ -1244,4 +1264,143 @@ it("still throws on transient 5xx server errors without quarantining", async () 
       new AbortController().signal,
     ),
   ).rejects.toMatchObject({ message: "Internal Server Error" });
+});
+
+it("quarantines 23502 with real error code while treating PGRST204 as retryable", async () => {
+  const cardRow: Extract<ProgressRow, { kind: "card_status" }> = {
+    owner,
+    level: "n4",
+    kind: "card_status",
+    id: "card-1",
+    known: true,
+    updatedAt: time,
+  };
+
+  const { remote: notNullRemote } = setupHandler(async () =>
+    Response.json(
+      {
+        code: "23502",
+        message: 'null value in column "known" violates not-null constraint',
+        details: null,
+        hint: null,
+      },
+      { status: 400 },
+    ),
+  );
+
+  await expect(
+    notNullRemote.push(
+      owner,
+      [{ owner, opId: "op-23502", row: cardRow }],
+      new AbortController().signal,
+    ),
+  ).resolves.toEqual({
+    acceptedOpIds: [],
+    rejectedOpIds: ["op-23502"],
+    rejected: [
+      {
+        opId: "op-23502",
+        code: "23502",
+        message: 'null value in column "known" violates not-null constraint',
+      },
+    ],
+  });
+
+  const { remote: schemaCacheRemote } = setupHandler(async () =>
+    Response.json(
+      {
+        code: "PGRST204",
+        message: "Could not find the column in the schema cache",
+        details: null,
+        hint: null,
+      },
+      { status: 400 },
+    ),
+  );
+
+  await expect(
+    schemaCacheRemote.push(
+      owner,
+      [{ owner, opId: "op-pgrst204", row: cardRow }],
+      new AbortController().signal,
+    ),
+  ).rejects.toMatchObject({ code: "PGRST204" });
+});
+
+it("bisects a 100-row batch with 1 bad row in <= 20 requests and returns partial progress on abort", async () => {
+  const entries = Array.from({ length: 100 }, (_, index) => ({
+    owner,
+    opId: `op-${String(index).padStart(3, "0")}`,
+    row: {
+      owner,
+      level: "n4",
+      kind: "card_status",
+      id: `card-${String(index).padStart(3, "0")}`,
+      known: true,
+      updatedAt: time,
+    } satisfies ProgressRow,
+  }));
+
+  const { remote, requests } = setupHandler(async (request) => {
+    const body = (await request.json()) as Array<{ item_id: string }>;
+    if (body.some((row) => row.item_id === "card-073")) {
+      return Response.json(
+        {
+          code: "23514",
+          message: "check constraint failed",
+          details: null,
+          hint: null,
+        },
+        { status: 400 },
+      );
+    }
+    return Response.json(null);
+  });
+
+  const result = await remote.push(
+    owner,
+    entries,
+    new AbortController().signal,
+  );
+  expect(requests.length).toBeLessThanOrEqual(20);
+  expect(result).toMatchObject({
+    rejectedOpIds: ["op-073"],
+    rejected: [
+      {
+        opId: "op-073",
+        code: "23514",
+        message: "check constraint failed",
+      },
+    ],
+  });
+  expect(result?.acceptedOpIds).toHaveLength(99);
+  expect(result?.acceptedOpIds).not.toContain("op-073");
+  expect(result?.partial).toBeUndefined();
+
+  // Mid-fallback abort after left half (50 ops) succeeds returns partial progress
+  const abortController = new AbortController();
+  let callCount = 0;
+  const { remote: partialRemote } = setupHandler(async (request) => {
+    callCount += 1;
+    const body = (await request.json()) as Array<{ item_id: string }>;
+    if (body.some((row) => row.item_id === "card-073")) {
+      if (callCount >= 3) {
+        abortController.abort(new DOMException("Timed out", "TimeoutError"));
+      }
+      return Response.json(
+        { code: "23514", message: "bad row", details: null, hint: null },
+        { status: 400 },
+      );
+    }
+    return Response.json(null);
+  });
+
+  const partialResult = await partialRemote.push(
+    owner,
+    entries,
+    abortController.signal,
+  );
+  expect(partialResult?.partial).toBe(true);
+  expect(partialResult?.acceptedOpIds).toHaveLength(50);
+  expect(partialResult?.rejected).toEqual([]);
 });

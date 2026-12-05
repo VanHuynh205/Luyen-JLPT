@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
   status: "loading",
   online: true,
   signedIn: false,
-  progress: { synced: false, queued: 0 as number | null },
+  progress: { synced: false, queued: 0 as number | null, rejected: 0 },
   preference: { synced: false, pending: false },
 }));
 
@@ -47,7 +47,7 @@ beforeEach(() => {
   state.status = "loading";
   state.online = true;
   state.signedIn = false;
-  state.progress = { synced: false, queued: 0 };
+  state.progress = { synced: false, queued: 0, rejected: 0 };
   state.preference = { synced: false, pending: false };
 });
 
@@ -82,7 +82,7 @@ it("keeps content routes gated and offers guests a non-blocking invite", () => {
 it("only reports fully synced after both initial reads, with no pending operations", () => {
   state.signedIn = true;
   expect(renderToStaticMarkup(<Layout />)).toContain("Chưa đồng bộ");
-  state.progress = { synced: true, queued: 2 };
+  state.progress = { synced: true, queued: 2, rejected: 0 };
   state.preference.pending = true;
   expect(renderToStaticMarkup(<Layout />)).toContain("Chờ đồng bộ 3");
   state.progress.queued = 0;
@@ -95,7 +95,7 @@ it("only reports fully synced after both initial reads, with no pending operatio
 it("reports offline ahead of synced, and still shows the queued count", () => {
   state.signedIn = true;
   state.online = false;
-  state.progress = { synced: true, queued: 2 };
+  state.progress = { synced: true, queued: 2, rejected: 0 };
   state.preference = { synced: true, pending: false };
   const html = renderToStaticMarkup(<Layout />);
   expect(html).toContain("Ngoại tuyến · Chờ đồng bộ 2");
@@ -104,9 +104,19 @@ it("reports offline ahead of synced, and still shows the queued count", () => {
 
 it("does not call an unknown outbox size synced", () => {
   state.signedIn = true;
-  state.progress = { synced: true, queued: null };
+  state.progress = { synced: true, queued: null, rejected: 0 };
   state.preference.synced = true;
   expect(renderToStaticMarkup(<Layout />)).toContain("Chưa đồng bộ");
+});
+
+it("shows rejected status instead of synced when quarantined items exist", () => {
+  state.signedIn = true;
+  state.online = true;
+  state.progress = { synced: false, queued: 0, rejected: 2 };
+  state.preference = { synced: true, pending: false };
+  const html = renderToStaticMarkup(<Layout />);
+  expect(html).toContain("Có 2 mục bị từ chối");
+  expect(html).not.toContain("Đã đồng bộ");
 });
 
 it("includes Luyện đề in desktop/sheet nav while keeping 5 FR-39 mobile bottom tabs", () => {

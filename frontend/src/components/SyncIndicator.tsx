@@ -1,20 +1,41 @@
 import { useAccountProgress } from "@/adapters/auth/AccountProgress";
 import { useContent } from "@/hooks/useContent";
-import { CircleCheck, CloudOff, CloudUpload } from "lucide-react";
+import {
+  AlertTriangle,
+  CircleCheck,
+  CloudOff,
+  CloudUpload,
+} from "lucide-react";
 
 export function SyncIndicator() {
-  const { enabled, online, queued, synced } = useAccountProgress();
+  const {
+    enabled,
+    online,
+    queued,
+    rejected = 0,
+    synced,
+  } = useAccountProgress();
   const { preferenceSync } = useContent();
   if (!enabled && online) return null;
 
   const count =
     queued === null ? null : queued + Number(preferenceSync.pending);
-  const isSynced = synced && preferenceSync.synced && count === 0;
-  const Icon = !online ? CloudOff : isSynced ? CircleCheck : CloudUpload;
+  const hasRejected = online && count === 0 && rejected > 0;
+  const isSynced =
+    synced && preferenceSync.synced && count === 0 && rejected === 0;
+  const Icon = !online
+    ? CloudOff
+    : hasRejected
+      ? AlertTriangle
+      : isSynced
+        ? CircleCheck
+        : CloudUpload;
   const pending = count ? `Chờ đồng bộ ${count}` : null;
   const label = !online
     ? ["Ngoại tuyến", pending].filter(Boolean).join(" · ")
-    : (pending ?? (isSynced ? "Đã đồng bộ" : "Chưa đồng bộ"));
+    : hasRejected
+      ? `Có ${rejected} mục bị từ chối`
+      : (pending ?? (isSynced ? "Đã đồng bộ" : "Chưa đồng bộ"));
 
   return (
     <output

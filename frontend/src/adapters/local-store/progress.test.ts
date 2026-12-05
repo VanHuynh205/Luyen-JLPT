@@ -1043,3 +1043,27 @@ it("quarantines rejected outbox entries capped at 50, isolates owners, and clear
     await db.settings.get(outboxRejectedKey(account.owner)),
   ).toBeUndefined();
 });
+
+it("preserves per-entry error codes when quarantining structured rejected entries", async () => {
+  await progressStore.setCardStatus(account, "card-check", true);
+  await progressStore.setCardStatus(account, "card-notnull", true);
+  const pending = await progressStore.listPending(account.owner, 10);
+  const checkOp = pending.find((entry) => entry.row.id === "card-check")!;
+  const notNullOp = pending.find((entry) => entry.row.id === "card-notnull")!;
+
+  await progressStore.quarantine(account.owner, [
+    { opId: checkOp.opId, code: "23514", message: "check constraint failed" },
+    { opId: notNullOp.opId, code: "23502", message: "null value in column" },
+  ]);
+
+  expect(await progressStore.listPending(account.owner, 10)).toEqual([]);
+  const stored = (await db.settings.get(outboxRejectedKey(account.owner)))
+    ?.value as Array<{ opId: string; itemId: string; reason: string }>;
+  expect(stored).toHaveLength(2);
+  expect(stored.find((item) => item.opId === checkOp.opId)?.reason).toBe(
+    "23514",
+  );
+  expect(stored.find((item) => item.opId === notNullOp.opId)?.reason).toBe(
+    "23502",
+  );
+});

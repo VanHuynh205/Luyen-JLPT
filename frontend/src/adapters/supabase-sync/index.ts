@@ -16,7 +16,7 @@ import {
 } from "../../core/progress";
 import type { KanjiQuizMode } from "../../core/progress/types";
 import type { SrsCardType, SrsRating, SrsState } from "../../core/srs/types";
-import type { ProgressRemote } from "../../core/sync";
+import type { ProgressRemote, RejectedOutboxOp } from "../../core/sync";
 
 type WireLevelBase = {
   user_id: string;
@@ -437,18 +437,28 @@ const MAX_CONFLICT_RETRIES = 3;
 const DETERMINISTIC_REJECTION_CODES = new Set([
   "23503",
   "23514",
+  "23502",
   "22P02",
   "22001",
+  "22003",
   "42501",
-  "PGRST204",
 ]);
 
-function isDeterministicRejection(error: unknown): boolean {
+function deterministicRejectionError(
+  error: unknown,
+): { code: string; message?: string } | null {
   if (typeof error !== "object" || error === null || !("code" in error)) {
-    return false;
+    return null;
   }
   const code = (error as { code?: unknown }).code;
-  return typeof code === "string" && DETERMINISTIC_REJECTION_CODES.has(code);
+  if (typeof code !== "string" || !DETERMINISTIC_REJECTION_CODES.has(code)) {
+    return null;
+  }
+  const message = (error as { message?: unknown }).message;
+  return {
+    code,
+    ...(typeof message === "string" && message ? { message } : {}),
+  };
 }
 
 function isExamAttemptRow(row: ProgressRow): row is ExamAttemptProgressRow {
@@ -619,147 +629,155 @@ export function createSupabaseProgressRemote(
       ) {
         throw new Error("Progress push scope mismatch");
       }
-      const rejectedOpIds: string[] = [];
-      for (const kind of PROGRESS_KINDS) {
-        const meta = kindMeta[kind];
-        const status = isStatus(kind);
-        const isExamAttempt = kind === "exam_attempts";
-        const batch = new Map<string, { row: ProgressRow; opIds: string[] }>();
-        for (const { opId, row } of entries) {
-          if (row.kind !== kind) continue;
-          const key = status
-            ? meta.hasLevel && "level" in row
-              ? `${row.level}:${row.id}`
-              : row.id
-            : row.id;
-          const previous = batch.get(key);
-          if (!previous) {
-            batch.set(key, { row, opIds: [opId] });
-          } else {
-            previous.opIds.push(opId);
-            if (
-              status &&
-              timestampKey(row.updatedAt) > timestampKey(previous.row.updatedAt)
-            ) {
-              previous.row = row;
-            } else if (
-              previous.row.kind === "exam_attempts" &&
-              row.kind === "exam_attempts"
-            ) {
-              previous.row = {
-                ...mergeExamAttempts(previous.row, row),
-                kind: "exam_attempts",
-              };
-            }
-          }
-        }
-        if (!batch.size) continue;
-        const itemsToPush = [...batch.values()];
-        for (
-          let offset = 0;
-          offset < itemsToPush.length;
-          offset += MAX_PUSH_BATCH
-        ) {
-          const chunk = itemsToPush.slice(offset, offset + MAX_PUSH_BATCH);
-          throwIfAborted(signal);
-          const { error } = await client
-            .from(kind)
-            .upsert(
-              chunk.map((item) => toWire(item.row)),
-              {
-                onConflict: meta.onConflict,
-                ignoreDuplicates: meta.ignoreDuplicates,
-              },
-            )
-            .abortSignal(signal);
-          if (!error) continue;
+      const acceptedOpIds: string[] = [];
+      const rejected: RejectedOutboxOp[] = [];
+      type BatchItem = { row: ProgressRow; opIds: string[] };
 
-          if (isExamAttempt && isExamConflictError(error)) {
-            if (chunk.length === 1 && isExamAttemptRow(chunk[0].row)) {
-              try {
-                await resolveExamAttemptConflict(
-                  client,
-                  owner,
-                  chunk[0].row,
-                  error,
-                  signal,
-                );
-              } catch (resolveError) {
-                if (isDeterministicRejection(resolveError)) {
-                  rejectedOpIds.push(...chunk[0].opIds);
-                } else {
-                  throw resolveError;
-                }
+      const recordAccepted = (items: BatchItem[]) => {
+        for (const item of items) {
+          acceptedOpIds.push(...item.opIds);
+        }
+      };
+
+      const recordRejected = (
+        item: BatchItem,
+        rejection: { code: string; message?: string },
+      ) => {
+        for (const opId of item.opIds) {
+          rejected.push({
+            opId,
+            code: rejection.code,
+            ...(rejection.message ? { message: rejection.message } : {}),
+          });
+        }
+      };
+
+      const pushChunkWithBisect = async (
+        kind: ProgressKind,
+        meta: KindSyncMeta,
+        chunk: BatchItem[],
+      ): Promise<void> => {
+        throwIfAborted(signal);
+        const { error } = await client
+          .from(kind)
+          .upsert(
+            chunk.map((item) => toWire(item.row)),
+            {
+              onConflict: meta.onConflict,
+              ignoreDuplicates: meta.ignoreDuplicates,
+            },
+          )
+          .abortSignal(signal);
+        if (!error) {
+          recordAccepted(chunk);
+          return;
+        }
+
+        if (kind === "exam_attempts" && isExamConflictError(error)) {
+          if (chunk.length === 1 && isExamAttemptRow(chunk[0].row)) {
+            try {
+              await resolveExamAttemptConflict(
+                client,
+                owner,
+                chunk[0].row,
+                error,
+                signal,
+              );
+              recordAccepted(chunk);
+            } catch (resolveError) {
+              const rejection = deterministicRejectionError(resolveError);
+              if (rejection) {
+                recordRejected(chunk[0], rejection);
+              } else {
+                throw resolveError;
               }
+            }
+            return;
+          }
+          const mid = Math.ceil(chunk.length / 2);
+          await pushChunkWithBisect(kind, meta, chunk.slice(0, mid));
+          await pushChunkWithBisect(kind, meta, chunk.slice(mid));
+          return;
+        }
+
+        const rejection = deterministicRejectionError(error);
+        if (!rejection) {
+          throw error;
+        }
+
+        if (chunk.length === 1) {
+          recordRejected(chunk[0], rejection);
+          return;
+        }
+
+        const mid = Math.ceil(chunk.length / 2);
+        await pushChunkWithBisect(kind, meta, chunk.slice(0, mid));
+        await pushChunkWithBisect(kind, meta, chunk.slice(mid));
+      };
+
+      try {
+        for (const kind of PROGRESS_KINDS) {
+          const meta = kindMeta[kind];
+          const status = isStatus(kind);
+          const batch = new Map<string, BatchItem>();
+          for (const { opId, row } of entries) {
+            if (row.kind !== kind) continue;
+            const key = status
+              ? meta.hasLevel && "level" in row
+                ? `${row.level}:${row.id}`
+                : row.id
+              : row.id;
+            const previous = batch.get(key);
+            if (!previous) {
+              batch.set(key, { row, opIds: [opId] });
             } else {
-              for (const item of chunk) {
-                if (!isExamAttemptRow(item.row)) continue;
-                throwIfAborted(signal);
-                const { error: singleError } = await client
-                  .from("exam_attempts")
-                  .upsert([toWire(item.row)], {
-                    onConflict: "id",
-                    ignoreDuplicates: false,
-                  })
-                  .abortSignal(signal);
-                if (!singleError) continue;
-                if (isExamConflictError(singleError)) {
-                  try {
-                    await resolveExamAttemptConflict(
-                      client,
-                      owner,
-                      item.row,
-                      singleError,
-                      signal,
-                    );
-                  } catch (resolveError) {
-                    if (isDeterministicRejection(resolveError)) {
-                      rejectedOpIds.push(...item.opIds);
-                    } else {
-                      throw resolveError;
-                    }
-                  }
-                  continue;
-                }
-                if (isDeterministicRejection(singleError)) {
-                  rejectedOpIds.push(...item.opIds);
-                  continue;
-                }
-                throw singleError;
+              previous.opIds.push(opId);
+              if (
+                status &&
+                timestampKey(row.updatedAt) >
+                  timestampKey(previous.row.updatedAt)
+              ) {
+                previous.row = row;
+              } else if (
+                previous.row.kind === "exam_attempts" &&
+                row.kind === "exam_attempts"
+              ) {
+                previous.row = {
+                  ...mergeExamAttempts(previous.row, row),
+                  kind: "exam_attempts",
+                };
               }
             }
-            continue;
           }
-
-          if (!isDeterministicRejection(error)) {
-            throw error;
-          }
-
-          if (chunk.length === 1) {
-            rejectedOpIds.push(...chunk[0].opIds);
-            continue;
-          }
-
-          for (const item of chunk) {
-            throwIfAborted(signal);
-            const { error: singleError } = await client
-              .from(kind)
-              .upsert([toWire(item.row)], {
-                onConflict: meta.onConflict,
-                ignoreDuplicates: meta.ignoreDuplicates,
-              })
-              .abortSignal(signal);
-            if (!singleError) continue;
-            if (isDeterministicRejection(singleError)) {
-              rejectedOpIds.push(...item.opIds);
-              continue;
-            }
-            throw singleError;
+          if (!batch.size) continue;
+          const itemsToPush = [...batch.values()];
+          for (
+            let offset = 0;
+            offset < itemsToPush.length;
+            offset += MAX_PUSH_BATCH
+          ) {
+            const chunk = itemsToPush.slice(offset, offset + MAX_PUSH_BATCH);
+            await pushChunkWithBisect(kind, meta, chunk);
           }
         }
+      } catch (error) {
+        if (acceptedOpIds.length > 0 || rejected.length > 0) {
+          return {
+            acceptedOpIds,
+            rejected,
+            rejectedOpIds: rejected.map((entry) => entry.opId),
+            partial: true,
+          };
+        }
+        throw error;
       }
-      if (rejectedOpIds.length > 0) {
-        return { rejectedOpIds };
+
+      if (rejected.length > 0) {
+        return {
+          acceptedOpIds,
+          rejected,
+          rejectedOpIds: rejected.map((entry) => entry.opId),
+        };
       }
     },
 
