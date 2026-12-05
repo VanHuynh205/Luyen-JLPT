@@ -1,8 +1,12 @@
 import { SpeakButton } from "@/components/audio/SpeakButton";
-import { RubyText } from "@/components/exam/RubyText";
 import { DetailSection } from "@/components/grammar/DetailSection";
 import { GrammarQuiz } from "@/components/grammar/GrammarQuiz";
 import { LearnedToggle } from "@/components/grammar/LearnedToggle";
+import { InteractiveJaText } from "@/components/lookup/InteractiveJaText";
+import {
+  type LookupSelection,
+  WordLookupHost,
+} from "@/components/lookup/WordLookupHost";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -20,7 +24,7 @@ import { useFuriganaPreference } from "@/hooks/useFuriganaPreference";
 import { useMasteredKanji } from "@/hooks/useMasteredKanji";
 import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ChevronRight, SearchX } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 const RUBY_TOKEN_RE = /\{[^|{}]+\|[^|{}]+\}/;
 
@@ -104,6 +108,8 @@ export default function GrammarDetailPage() {
     manifest.level,
   );
   const mastered = useMasteredKanji();
+  const [lookupSelection, setLookupSelection] =
+    useState<LookupSelection | null>(null);
   const { patternId } = useParams({ from: "/ngu-phap/$patternId" });
   const index = grammarPatterns.findIndex((p) => p.id === patternId);
   const pattern = index >= 0 ? grammarPatterns[index] : undefined;
@@ -281,22 +287,21 @@ export default function GrammarDetailPage() {
                     {i + 1}
                   </span>
                   <div className="min-w-0 flex-1 space-y-1">
-                    {furiganaMode !== "off" && rubyReading ? (
-                      <RubyText
-                        text={rubyReading}
-                        as="p"
-                        furiganaMode={furiganaMode}
-                        mastered={mastered}
-                        className="break-words text-lg font-medium leading-loose text-foreground md:text-xl"
-                      />
-                    ) : (
-                      <p
-                        lang="ja"
-                        className="break-words text-lg font-medium text-foreground md:text-xl"
-                      >
-                        {example.japanese}
-                      </p>
-                    )}
+                    <InteractiveJaText
+                      text={
+                        furiganaMode === "off"
+                          ? example.japanese
+                          : (rubyReading ?? example.japanese)
+                      }
+                      as="p"
+                      enabled={true}
+                      furiganaMode={furiganaMode}
+                      mastered={mastered}
+                      sourceLabel={`${pattern.pattern} · Ví dụ ${i + 1}`}
+                      sentenceTranslationVi={example.meaning}
+                      onSelectWord={setLookupSelection}
+                      className="break-words text-lg font-medium leading-loose text-foreground md:text-xl"
+                    />
                     {example.reading && !rubyReading && (
                       <p
                         lang="ja"
@@ -419,6 +424,11 @@ export default function GrammarDetailPage() {
       <div className="mt-6">
         <BackLink />
       </div>
+
+      <WordLookupHost
+        selection={lookupSelection}
+        onClose={() => setLookupSelection(null)}
+      />
     </article>
   );
 }

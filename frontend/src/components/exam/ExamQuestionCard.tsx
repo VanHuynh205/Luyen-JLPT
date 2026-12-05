@@ -1,3 +1,7 @@
+import {
+  InteractiveJaText,
+  type LookupWordSelection,
+} from "@/components/lookup/InteractiveJaText";
 import { Button } from "@/components/ui/button";
 import type { ExamQuestion } from "@/core/exam/types";
 import { cn } from "@/lib/utils";
@@ -19,8 +23,10 @@ export interface ExamQuestionCardProps {
   selected: number | undefined;
   locked: boolean;
   showScriptControl?: boolean;
+  sourceLabel?: string;
   onSelect: (choiceIndex: number) => void;
   onJumpCue?: (startSec: number, endSec: number) => void;
+  onLookupWord?: (selection: LookupWordSelection) => void;
 }
 
 export function ExamQuestionCard({
@@ -28,8 +34,10 @@ export function ExamQuestionCard({
   selected,
   locked,
   showScriptControl = false,
+  sourceLabel,
   onSelect,
   onJumpCue,
+  onLookupWord,
 }: ExamQuestionCardProps) {
   const [scriptOpen, setScriptOpen] = useState(false);
 
@@ -50,8 +58,12 @@ export function ExamQuestionCard({
           <span className="mr-2 font-display font-semibold text-primary tabular-nums">
             Câu {question.number}.
           </span>
-          <RubyText
+          <InteractiveJaText
             text={promptText}
+            enabled={locked}
+            sourceLabel={sourceLabel ?? `Câu ${question.number}`}
+            sentenceTranslationVi={locked ? question.translation : undefined}
+            onSelectWord={locked ? onLookupWord : undefined}
             className="whitespace-pre-line break-words"
           />
         </div>
@@ -222,9 +234,17 @@ export function ExamQuestionCard({
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Script nghe
               </p>
-              <RubyText
+              <InteractiveJaText
                 text={question.scriptRuby || question.script || ""}
                 as="p"
+                enabled={locked}
+                sourceLabel={
+                  sourceLabel
+                    ? `${sourceLabel} · Script`
+                    : `Câu ${question.number} · Script`
+                }
+                sentenceTranslationVi={question.scriptTranslation}
+                onSelectWord={locked ? onLookupWord : undefined}
                 className="whitespace-pre-line break-words text-sm leading-loose text-foreground"
               />
               {question.scriptTranslation && (

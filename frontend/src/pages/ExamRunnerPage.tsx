@@ -8,6 +8,11 @@ import { ExamTimerBar } from "@/components/exam/ExamTimerBar";
 import { JlptScoreBreakdown } from "@/components/exam/JlptScoreBreakdown";
 import { QuickRemediationModal } from "@/components/exam/QuickRemediationModal";
 import { RubyText } from "@/components/exam/RubyText";
+import { InteractiveJaText } from "@/components/lookup/InteractiveJaText";
+import {
+  type LookupSelection,
+  WordLookupHost,
+} from "@/components/lookup/WordLookupHost";
 import { HankoStamp } from "@/components/motion/HankoStamp";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -885,6 +890,14 @@ function ExamRunnerSession({
   const activeSection = exam.sections[activeIndex];
   const activeStatus = displayedStatuses[activeIndex] ?? "locked";
   const activeLocked = isSectionLocked(activeStatus);
+  const [lookupSelection, setLookupSelection] =
+    useState<LookupSelection | null>(null);
+
+  useEffect(() => {
+    if (!activeLocked) {
+      setLookupSelection(null);
+    }
+  }, [activeLocked]);
 
   const hasStartedCurrentRun =
     runningIndex >= 0 ||
@@ -1538,10 +1551,20 @@ function ExamRunnerSession({
                             data-ocid={`exam_runner.passage.${group.id}`}
                             className="rounded-xl border border-border bg-card p-5 sm:p-6"
                           >
-                            <RubyText
+                            <InteractiveJaText
                               text={passageText}
                               as="p"
                               font="serif"
+                              enabled={activeLocked}
+                              sourceLabel={`${exam.title} · ${group.label}`}
+                              sentenceTranslationVi={
+                                activeLocked
+                                  ? group.passageTranslation
+                                  : undefined
+                              }
+                              onSelectWord={
+                                activeLocked ? setLookupSelection : undefined
+                              }
                               className="whitespace-pre-line break-words text-base leading-loose text-foreground sm:text-lg"
                             />
                           </article>
@@ -1572,8 +1595,12 @@ function ExamRunnerSession({
                                 activeSection.key === "listening" &&
                                 listeningScriptMode
                               }
+                              sourceLabel={`${exam.title} · Câu ${question.number}`}
                               onSelect={(choiceIndex) =>
                                 handleSelectChoice(question.id, choiceIndex)
+                              }
+                              onLookupWord={
+                                activeLocked ? setLookupSelection : undefined
                               }
                               onJumpCue={
                                 activeLocked &&
@@ -1602,8 +1629,12 @@ function ExamRunnerSession({
                               activeSection.key === "listening" &&
                               listeningScriptMode
                             }
+                            sourceLabel={`${exam.title} · Câu ${question.number}`}
                             onSelect={(choiceIndex) =>
                               handleSelectChoice(question.id, choiceIndex)
+                            }
+                            onLookupWord={
+                              activeLocked ? setLookupSelection : undefined
                             }
                             onJumpCue={
                               activeLocked && activeSection.key === "listening"
@@ -1671,6 +1702,11 @@ function ExamRunnerSession({
           </div>
         )
       ) : null}
+
+      <WordLookupHost
+        selection={activeLocked ? lookupSelection : null}
+        onClose={() => setLookupSelection(null)}
+      />
     </section>
   );
 }

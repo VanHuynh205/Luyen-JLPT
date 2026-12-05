@@ -1,4 +1,8 @@
-import { RubyText } from "@/components/exam/RubyText";
+import { InteractiveJaText } from "@/components/lookup/InteractiveJaText";
+import {
+  type LookupSelection,
+  WordLookupHost,
+} from "@/components/lookup/WordLookupHost";
 import { HankoStamp } from "@/components/motion/HankoStamp";
 import { QuestionCard } from "@/components/reading/QuestionCard";
 import { StudyAids } from "@/components/reading/StudyAids";
@@ -47,6 +51,8 @@ function ReadingDetailContent({
   const recordResult = useRecordReadingResult();
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [lookupSelection, setLookupSelection] =
+    useState<LookupSelection | null>(null);
 
   const total = passage.questions.length;
   const answeredCount = Object.keys(answers).length;
@@ -168,23 +174,22 @@ function ReadingDetailContent({
                 </fieldset>
               </div>
             )}
-            {furiganaMode !== "off" && passage.textRuby ? (
-              <RubyText
-                text={passage.textRuby}
-                font="serif"
-                as="p"
-                furiganaMode={furiganaMode}
-                mastered={mastered}
-                className="whitespace-pre-line text-lg leading-loose text-foreground"
-              />
-            ) : (
-              <p
-                lang="ja"
-                className="whitespace-pre-line font-jp text-lg leading-loose text-foreground"
-              >
-                {passage.text}
-              </p>
-            )}
+            <InteractiveJaText
+              text={
+                furiganaMode === "off"
+                  ? passage.text
+                  : (passage.textRuby ?? passage.text)
+              }
+              font="serif"
+              as="p"
+              enabled={true}
+              furiganaMode={furiganaMode}
+              mastered={mastered}
+              sourceLabel={passage.title}
+              sentenceTranslationVi={passage.translation}
+              onSelectWord={setLookupSelection}
+              className="whitespace-pre-line text-lg leading-loose text-foreground"
+            />
           </article>
           {(submitted || total === 0) && <StudyAids passage={passage} />}
         </div>
@@ -227,6 +232,11 @@ function ReadingDetailContent({
           )}
         </div>
       </div>
+
+      <WordLookupHost
+        selection={lookupSelection}
+        onClose={() => setLookupSelection(null)}
+      />
     </section>
   );
 }
