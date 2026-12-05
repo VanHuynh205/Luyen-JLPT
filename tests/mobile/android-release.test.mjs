@@ -223,7 +223,27 @@ test("patch-android-manifest.mjs idempotently hardens manifest, writes XML confi
     assert.match(pluginKt, /"release-assets\.githubusercontent\.com"/);
     assert.match(pluginKt, /"github-releases\.githubusercontent\.com"/);
     assert.doesNotMatch(pluginKt, /endsWith\("\.githubusercontent\.com"\)/);
+    assert.match(pluginKt, /fun fetchUpdateMetadata\(invoke: Invoke\)/);
+    assert.match(
+      pluginKt,
+      /METADATA_URL\s*=\s*"https:\/\/github\.com\/VanHuynh205\/Luyen-JLPT\/releases\/latest\/download\/android-latest\.json"/,
+    );
+    assert.match(pluginKt, /MAX_METADATA_BYTES\s*=\s*65_536L/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("Rust mobile backend exposes fetch_android_update_metadata alongside install_android_apk", () => {
+  const updaterRs = readFileSync(
+    new URL("../../mobile/src-tauri/src/android_updater.rs", import.meta.url),
+    "utf8",
+  );
+  const libRs = readFileSync(
+    new URL("../../mobile/src-tauri/src/lib.rs", import.meta.url),
+    "utf8",
+  );
+  assert.match(updaterRs, /pub async fn fetch_android_update_metadata/);
+  assert.match(updaterRs, /run_mobile_plugin_async::<[^>]+>\("fetchUpdateMetadata"/);
+  assert.match(libRs, /android_updater::fetch_android_update_metadata/);
 });

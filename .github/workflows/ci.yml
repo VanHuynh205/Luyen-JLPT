@@ -39,7 +39,7 @@ jobs:
           pnpm e2e:web
       - name: Start local Supabase and run database assertions
         run: |
-          pnpm dlx deno@2.9.6 test --no-config --no-lock --node-modules-dir=none backend/supabase/tests/functions.test.ts
+          pnpm dlx deno@2.9.6 test --no-config --no-lock --node-modules-dir=none --allow-env backend/supabase/tests/functions.test.ts
           pnpm dlx supabase@3.2.0 --workdir backend start
           pnpm dlx supabase@3.2.0 --workdir backend test db
       - name: Run two-account browser integration against local services

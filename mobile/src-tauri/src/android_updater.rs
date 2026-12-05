@@ -97,6 +97,29 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[tauri::command]
+pub async fn fetch_android_update_metadata<R: Runtime>(app: AppHandle<R>) -> Result<String, String> {
+    #[cfg(target_os = "android")]
+    {
+        let handle = app.state::<AndroidUpdaterHandle<R>>().0.clone();
+        let response = handle
+            .run_mobile_plugin_async::<serde_json::Value>("fetchUpdateMetadata", serde_json::json!({}))
+            .await
+            .map_err(|err| err.to_string())?;
+        response
+            .get("body")
+            .and_then(|value| value.as_str())
+            .map(str::to_string)
+            .ok_or_else(|| "Phản hồi siêu dữ liệu cập nhật Android không hợp lệ.".into())
+    }
+
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = &app;
+        Err("Kiểm tra cập nhật Android chỉ hỗ trợ trên Android.".into())
+    }
+}
+
+#[tauri::command]
 pub async fn install_android_apk<R: Runtime>(
     app: AppHandle<R>,
     url: String,

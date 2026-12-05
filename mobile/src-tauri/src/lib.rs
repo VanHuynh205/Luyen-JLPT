@@ -10,7 +10,10 @@ pub fn run() {
                 .build(),
         )
         .plugin(android_updater::init())
-        .invoke_handler(tauri::generate_handler![android_updater::install_android_apk]);
+        .invoke_handler(tauri::generate_handler![
+            android_updater::fetch_android_update_metadata,
+            android_updater::install_android_apk,
+        ]);
     #[cfg(target_os = "android")]
     let builder = builder.plugin(tauri_plugin_http::init());
     builder

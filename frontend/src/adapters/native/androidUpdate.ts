@@ -1,7 +1,6 @@
 export const nativeReleases =
   "https://github.com/VanHuynh205/Luyen-JLPT/releases";
-const metadataUrl = `${nativeReleases}/latest/download/android-latest.json`;
-const metadataLimit = 8192;
+const metadataLimit = 65_536;
 export const MAX_ANDROID_APK_BYTES = 62_914_560; // 60 MiB hard ceiling (SEC-E7-06)
 
 export type AndroidUpdate = {
@@ -93,33 +92,19 @@ export function availableAndroidUpdate(
 }
 
 export async function checkAndroidUpdate(current: string, signal: AbortSignal) {
-  const { fetch } = await import("@tauri-apps/plugin-http");
-  const response = await fetch(metadataUrl, {
-    signal,
-    maxRedirections: 3,
-    connectTimeout: 5000,
+  if (signal.aborted) return;
+  const { invoke } = await import("@tauri-apps/api/core");
+  let onAbort: (() => void) | undefined;
+  const raw = await new Promise<string | undefined>((resolve, reject) => {
+    onAbort = () => resolve(undefined);
+    signal.addEventListener("abort", onAbort, { once: true });
+    invoke<string>("fetch_android_update_metadata").then(resolve, reject);
+  }).finally(() => {
+    if (onAbort) signal.removeEventListener("abort", onAbort);
   });
-  if (!response.ok || !response.body) {
-    await response.body?.cancel();
-    return;
-  }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
-  let bytes = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      if (bytes > metadataLimit) return;
-      text += decoder.decode(value, { stream: true });
-    }
-    return availableAndroidUpdate(current, JSON.parse(text + decoder.decode()));
-  } finally {
-    await reader.cancel().catch(() => {});
-    reader.releaseLock();
-  }
+  if (signal.aborted || typeof raw !== "string") return;
+  if (new TextEncoder().encode(raw).byteLength > metadataLimit) return;
+  return availableAndroidUpdate(current, JSON.parse(raw));
 }
 
 export async function downloadAndInstallAndroidUpdate(

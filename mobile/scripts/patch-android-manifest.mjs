@@ -50,6 +50,7 @@ import app.tauri.plugin.Channel
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -71,10 +72,15 @@ class InstallApkArgs {
 class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
     companion object {
         private const val EXPECTED_PACKAGE = "vn.luyenjlpt.app"
+        private const val METADATA_URL =
+            "https://github.com/VanHuynh205/Luyen-JLPT/releases/latest/download/android-latest.json"
+        private const val MAX_METADATA_BYTES = 65_536L
         private const val MAX_APK_BYTES = 62_914_560L
         private const val MAX_REDIRECTS = 5
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 30_000
+        private const val METADATA_CONNECT_TIMEOUT_MS = 10_000
+        private const val METADATA_READ_TIMEOUT_MS = 10_000
         private val CANONICAL_URL = Regex(
             "^https://github\\\\.com/VanHuynh205/Luyen-JLPT/releases/download/v(0|[1-9]\\\\d{0,3})\\\\.(0|[1-9]\\\\d{0,2})\\\\.(0|[1-9]\\\\d{0,2})/Luyen-JLPT-android\\\\.apk$"
         )
@@ -106,6 +112,50 @@ class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
                 file.delete()
             }
         }
+    }
+
+    @Command
+    fun fetchUpdateMetadata(invoke: Invoke) {
+        Thread({
+            var connection: HttpsURLConnection? = null
+            try {
+                val conn = openVerifiedHttpsConnection(
+                    METADATA_URL,
+                    "application/json",
+                    METADATA_CONNECT_TIMEOUT_MS,
+                    METADATA_READ_TIMEOUT_MS
+                )
+                connection = conn
+                if (conn.responseCode != HttpURLConnection.HTTP_OK) {
+                    throw IllegalStateException("Máy chủ trả mã lỗi HTTP \${conn.responseCode}.")
+                }
+                val contentLength = conn.contentLengthLong
+                if (contentLength > MAX_METADATA_BYTES) {
+                    throw SecurityException("Siêu dữ liệu cập nhật vượt quá dung lượng cho phép.")
+                }
+                val output = ByteArrayOutputStream()
+                var totalRead = 0L
+                conn.inputStream.use { input ->
+                    val buffer = ByteArray(4 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        totalRead += read.toLong()
+                        if (totalRead > MAX_METADATA_BYTES) {
+                            throw SecurityException("Siêu dữ liệu cập nhật vượt quá dung lượng cho phép.")
+                        }
+                        output.write(buffer, 0, read)
+                    }
+                }
+                val result = JSObject()
+                result.put("body", output.toString(Charsets.UTF_8.name()))
+                invoke.resolve(result)
+            } catch (e: Exception) {
+                invoke.reject(e.message ?: "Không thể tải siêu dữ liệu cập nhật Android.")
+            } finally {
+                connection?.disconnect()
+            }
+        }, "luyen-apk-metadata").start()
     }
 
     @Command
@@ -210,59 +260,71 @@ class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    private fun openVerifiedHttpsConnection(
+        initialUrl: String,
+        acceptHeader: String,
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int
+    ): HttpsURLConnection {
+        var currentUrl = URL(initialUrl)
+        var redirects = 0
+        while (true) {
+            if (!currentUrl.protocol.equals("https", ignoreCase = true)) {
+                throw SecurityException("Từ chối chuyển hướng không dùng HTTPS.")
+            }
+            if (!currentUrl.userInfo.isNullOrEmpty()) {
+                throw SecurityException("Từ chối URL cập nhật chứa thông tin xác thực.")
+            }
+            if (!isAllowedDownloadHost(currentUrl.host)) {
+                throw SecurityException("Tên miền cập nhật không nằm trong danh sách cho phép.")
+            }
+            val conn = (currentUrl.openConnection() as? HttpsURLConnection)
+                ?: throw SecurityException("Kết nối cập nhật bắt buộc dùng HTTPS.")
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = connectTimeoutMs
+            conn.readTimeout = readTimeoutMs
+            conn.requestMethod = "GET"
+            conn.setRequestProperty("Accept", acceptHeader)
+            conn.connect()
+
+            val status = conn.responseCode
+            if (status in listOf(
+                    HttpURLConnection.HTTP_MOVED_PERM,
+                    HttpURLConnection.HTTP_MOVED_TEMP,
+                    HttpURLConnection.HTTP_SEE_OTHER,
+                    307,
+                    308
+                )
+            ) {
+                val location = conn.getHeaderField("Location")
+                    ?: throw SecurityException("Chuyển hướng cập nhật thiếu Location.")
+                conn.disconnect()
+                redirects += 1
+                if (redirects > MAX_REDIRECTS) {
+                    throw SecurityException("Quá nhiều lượt chuyển hướng khi tải bản cập nhật.")
+                }
+                currentUrl = URL(currentUrl, location)
+                continue
+            }
+            return conn
+        }
+    }
+
     private fun downloadHttpsApk(
         initialUrl: String,
         target: File,
         sizeCap: Long,
         onProgress: Channel?
     ) {
-        var currentUrl = URL(initialUrl)
         var connection: HttpsURLConnection? = null
         try {
-            var redirects = 0
-            while (true) {
-                if (!currentUrl.protocol.equals("https", ignoreCase = true)) {
-                    throw SecurityException("Từ chối chuyển hướng không dùng HTTPS.")
-                }
-                if (!currentUrl.userInfo.isNullOrEmpty()) {
-                    throw SecurityException("Từ chối URL tải APK chứa thông tin xác thực.")
-                }
-                if (!isAllowedDownloadHost(currentUrl.host)) {
-                    throw SecurityException("Tên miền tải APK không nằm trong danh sách cho phép.")
-                }
-                val conn = (currentUrl.openConnection() as? HttpsURLConnection)
-                    ?: throw SecurityException("Kết nối tải APK bắt buộc dùng HTTPS.")
-                conn.instanceFollowRedirects = false
-                conn.connectTimeout = CONNECT_TIMEOUT_MS
-                conn.readTimeout = READ_TIMEOUT_MS
-                conn.requestMethod = "GET"
-                conn.setRequestProperty("Accept", "application/octet-stream")
-                conn.connect()
-
-                val status = conn.responseCode
-                if (status in listOf(
-                        HttpURLConnection.HTTP_MOVED_PERM,
-                        HttpURLConnection.HTTP_MOVED_TEMP,
-                        HttpURLConnection.HTTP_SEE_OTHER,
-                        307,
-                        308
-                    )
-                ) {
-                    val location = conn.getHeaderField("Location")
-                        ?: throw SecurityException("Chuyển hướng tải APK thiếu Location.")
-                    conn.disconnect()
-                    redirects += 1
-                    if (redirects > MAX_REDIRECTS) {
-                        throw SecurityException("Quá nhiều lượt chuyển hướng khi tải APK.")
-                    }
-                    currentUrl = URL(currentUrl, location)
-                    continue
-                }
-                connection = conn
-                break
-            }
-
-            val conn = connection ?: throw IllegalStateException("Không mở được kết nối tải APK.")
+            val conn = openVerifiedHttpsConnection(
+                initialUrl,
+                "application/octet-stream",
+                CONNECT_TIMEOUT_MS,
+                READ_TIMEOUT_MS
+            )
+            connection = conn
             if (conn.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IllegalStateException("Máy chủ trả mã lỗi HTTP \${conn.responseCode}.")
             }

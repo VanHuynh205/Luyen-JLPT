@@ -84,4 +84,35 @@ describe("validateWebEnv", () => {
       ).toThrow(/publishable|anon/i);
     }
   });
+
+  it("rejects http://localhost and http://127.0.0.1 when production mode is enabled", () => {
+    const key = "sb_publishable_valid_key_123";
+    for (const localUrl of [
+      "http://localhost:54321",
+      "http://127.0.0.1:54321",
+    ]) {
+      expect(() =>
+        validateWebEnv(
+          {
+            VITE_SUPABASE_URL: localUrl,
+            VITE_SUPABASE_PUBLISHABLE_KEY: key,
+          },
+          { production: true },
+        ),
+      ).toThrow(/HTTPS/i);
+    }
+
+    expect(
+      validateWebEnv(
+        {
+          VITE_SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
+          VITE_SUPABASE_PUBLISHABLE_KEY: key,
+        },
+        { production: true },
+      ),
+    ).toEqual({
+      url: "https://abcdefghijklmnopqrst.supabase.co",
+      key,
+    });
+  });
 });

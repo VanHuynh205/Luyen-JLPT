@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MAX_ANDROID_APK_BYTES,
   availableAndroidUpdate,
+  checkAndroidUpdate,
   downloadAndInstallAndroidUpdate,
 } from "./androidUpdate";
 
@@ -119,5 +120,30 @@ describe("Android update metadata (SEC-T08)", () => {
       "SHA-256 mismatch",
     );
     expect(unlisten).toHaveBeenCalledTimes(1);
+  });
+
+  it("fetches android-latest.json via native fetch_android_update_metadata command and validates payload", async () => {
+    invokeMock.mockResolvedValueOnce(JSON.stringify(update));
+    const controller = new AbortController();
+
+    await expect(
+      checkAndroidUpdate("0.3.1", controller.signal),
+    ).resolves.toEqual(update);
+    expect(invokeMock).toHaveBeenCalledWith("fetch_android_update_metadata");
+
+    // Oversized payload is rejected without throwing
+    invokeMock.mockResolvedValueOnce(" ".repeat(70_000));
+    await expect(
+      checkAndroidUpdate("0.3.1", controller.signal),
+    ).resolves.toBeUndefined();
+
+    // Already-aborted signal short-circuits without invoking native command
+    invokeMock.mockClear();
+    const aborted = new AbortController();
+    aborted.abort();
+    await expect(
+      checkAndroidUpdate("0.3.1", aborted.signal),
+    ).resolves.toBeUndefined();
+    expect(invokeMock).not.toHaveBeenCalled();
   });
 });

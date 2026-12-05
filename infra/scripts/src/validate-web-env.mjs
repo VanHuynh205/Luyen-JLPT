@@ -23,9 +23,11 @@ function isPublishableOrAnonKey(key) {
 /**
  * Validates web build Supabase environment variables.
  * @param {Record<string, string | undefined>} [env]
+ * @param {{ production?: boolean }} [options]
  * @returns {{ url: string; key: string }}
  */
-export function validateWebEnv(env = process.env) {
+export function validateWebEnv(env = process.env, options = {}) {
+  const production = Boolean(options.production);
   const rawUrl = env.VITE_SUPABASE_URL?.trim() ?? "";
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
 
@@ -45,7 +47,9 @@ export function validateWebEnv(env = process.env) {
   }
 
   const isLocalHttp =
-    parsed.protocol === "http:" && LOCAL_HTTP_HOSTS.has(parsed.hostname);
+    !production &&
+    parsed.protocol === "http:" &&
+    LOCAL_HTTP_HOSTS.has(parsed.hostname);
   const isHttps = parsed.protocol === "https:" && parsed.hostname.length > 0;
   if (
     (!isHttps && !isLocalHttp) ||
@@ -56,7 +60,9 @@ export function validateWebEnv(env = process.env) {
     parsed.hash
   ) {
     throw new Error(
-      "VITE_SUPABASE_URL must be an HTTPS origin without path, query, fragment, or credentials (or http://127.0.0.1 / http://localhost for local testing).",
+      production
+        ? "VITE_SUPABASE_URL must be an HTTPS origin without path, query, fragment, or credentials in production mode."
+        : "VITE_SUPABASE_URL must be an HTTPS origin without path, query, fragment, or credentials (or http://127.0.0.1 / http://localhost for local testing).",
     );
   }
 
@@ -75,7 +81,9 @@ const isMain =
 
 if (isMain) {
   try {
-    validateWebEnv(process.env);
+    validateWebEnv(process.env, {
+      production: process.argv.includes("--production"),
+    });
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
