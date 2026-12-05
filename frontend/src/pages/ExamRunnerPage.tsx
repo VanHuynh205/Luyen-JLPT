@@ -1,6 +1,8 @@
 import { useAuth } from "@/adapters/auth/session";
+import { extensionPackStore } from "@/adapters/extensions/index";
 import type { ActiveExamDraft } from "@/adapters/local-store/db";
 import { examStore } from "@/adapters/local-store/exams";
+import { ChoukaiPlayer } from "@/components/exam/ChoukaiPlayer";
 import { ExamQuestionCard } from "@/components/exam/ExamQuestionCard";
 import { ExamTimerBar } from "@/components/exam/ExamTimerBar";
 import { JlptScoreBreakdown } from "@/components/exam/JlptScoreBreakdown";
@@ -10,6 +12,7 @@ import { HankoStamp } from "@/components/motion/HankoStamp";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { ShadowingLoop } from "@/core/audio/types";
 import type { ContentPack } from "@/core/content/types";
 import {
   type ExamSectionMetaInput,
@@ -257,20 +260,30 @@ function BackToListLink() {
 function SectionIntro({
   section,
   sectionNumber,
+  hasSourceAudio,
+  audioPackInstalled,
   onStart,
+  onStartListeningAudio,
   onStartListeningScript,
   onSkipListening,
 }: {
   section: ExamSection;
   sectionNumber: number;
+  hasSourceAudio: boolean;
+  audioPackInstalled: boolean;
   onStart: () => void;
+  onStartListeningAudio: () => void;
   onStartListeningScript: () => void;
   onSkipListening: () => void;
 }) {
   const questionCount = countSectionQuestions(section);
   const minutes = Math.round(section.durationSeconds / 60);
-  const isListeningNoAudio =
-    section.key === "listening" && !section.audioAvailable;
+  const isListeningSection = section.key === "listening";
+  const canStartWithAudio =
+    isListeningSection &&
+    section.groups.length > 0 &&
+    (section.audioAvailable || (hasSourceAudio && audioPackInstalled));
+  const isListeningNoAudio = isListeningSection && !canStartWithAudio;
 
   return (
     <div
@@ -318,39 +331,68 @@ function SectionIntro({
         </ul>
       )}
 
-      {isListeningNoAudio ? (
+      {isListeningSection ? (
         <div className="mt-6 space-y-4">
-          <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/60 p-4 text-sm text-foreground">
-            <Headphones
-              className="mt-0.5 size-5 shrink-0 text-primary"
-              aria-hidden="true"
-            />
-            <div className="min-w-0 space-y-1">
-              <p className="font-medium">
-                Tệp âm thanh (.mp3) chưa được đóng gói để giữ ứng dụng gọn nhẹ.
-              </p>
-              {section.audioNote && (
-                <p className="text-muted-foreground">{section.audioNote}</p>
-              )}
-              {section.groups.length > 0 ? (
-                <p className="text-muted-foreground">
-                  Bạn có thể làm phần Nghe bằng script hội thoại (tính giờ chuẩn{" "}
-                  {minutes} phút) hoặc bỏ qua phần này để xem tổng kết đề ngay.
+          {isListeningNoAudio && (
+            <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/60 p-4 text-sm text-foreground">
+              <Headphones
+                className="mt-0.5 size-5 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-1">
+                <p className="font-medium">
+                  {hasSourceAudio
+                    ? "Chưa tải gói Audio Nghe hiểu (Opus) về máy."
+                    : "Tệp âm thanh (.mp3) chưa được đóng gói để giữ ứng dụng gọn nhẹ."}
                 </p>
-              ) : (
-                <p className="text-muted-foreground">
-                  Đề này chưa có script phần Nghe. Bạn có thể hoàn tất và xem
-                  tổng kết ngay.
-                </p>
-              )}
+                {section.audioNote && (
+                  <p className="text-muted-foreground">{section.audioNote}</p>
+                )}
+                {hasSourceAudio && (
+                  <p className="text-muted-foreground">
+                    <Link
+                      to="/tai-khoan"
+                      data-ocid="exam_runner.audio_pack_cta"
+                      className="font-medium text-primary underline underline-offset-4"
+                    >
+                      Mở Tài khoản để tải gói Audio Nghe hiểu
+                    </Link>{" "}
+                    hoặc làm bài ngay bằng script hội thoại bên dưới.
+                  </p>
+                )}
+                {section.groups.length > 0 ? (
+                  <p className="text-muted-foreground">
+                    Bạn có thể làm phần Nghe bằng script hội thoại (tính giờ
+                    chuẩn {minutes} phút) hoặc bỏ qua phần này để xem tổng kết
+                    đề ngay.
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground">
+                    Đề này chưa có script phần Nghe. Bạn có thể hoàn tất và xem
+                    tổng kết ngay.
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             {section.groups.length > 0 ? (
               <>
+                {canStartWithAudio && (
+                  <Button
+                    type="button"
+                    data-ocid="exam_runner.start_listening_audio_button"
+                    className="min-h-11 rounded-md"
+                    onClick={onStartListeningAudio}
+                  >
+                    <Headphones className="size-4" aria-hidden="true" />
+                    Bắt đầu Phần Nghe (có Audio)
+                  </Button>
+                )}
                 <Button
                   type="button"
+                  variant={canStartWithAudio ? "outline" : "default"}
                   data-ocid="exam_runner.start_listening_script_button"
                   className="min-h-11 rounded-md"
                   onClick={onStartListeningScript}
@@ -427,6 +469,25 @@ function ExamRunnerSession({
   );
 
   const [attemptId, setAttemptId] = useState<string>(initialState.attemptId);
+  const [audioPackInstalled, setAudioPackInstalled] = useState(false);
+  const [shadowingLoop, setShadowingLoop] = useState<ShadowingLoop | null>(
+    null,
+  );
+
+  useEffect(() => {
+    let active = true;
+    void extensionPackStore
+      .getMeta("audio-n4-exams")
+      .then((meta) => {
+        if (active) setAudioPackInstalled(meta !== null);
+      })
+      .catch(() => {
+        if (active) setAudioPackInstalled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [attemptNumber, setAttemptNumber] = useState<number>(
     initialState.attemptNumber,
   );
@@ -1315,7 +1376,10 @@ function ExamRunnerSession({
           <SectionIntro
             section={activeSection}
             sectionNumber={activeIndex + 1}
+            hasSourceAudio={exam.hasSourceAudio}
+            audioPackInstalled={audioPackInstalled}
             onStart={() => handleStartSection(false)}
+            onStartListeningAudio={() => handleStartSection(false)}
             onStartListeningScript={() => handleStartSection(true)}
             onSkipListening={handleSkipListening}
           />
@@ -1350,6 +1414,21 @@ function ExamRunnerSession({
               remainingSeconds={activeRemaining}
               status={activeStatus}
             />
+
+            {activeSection.key === "listening" &&
+              (audioPackInstalled || activeSection.audioAvailable) &&
+              (!listeningScriptMode || activeLocked) && (
+                <ChoukaiPlayer
+                  mode={activeLocked ? "review" : "exam"}
+                  examCode={exam.code}
+                  trackKey={`${exam.id}/full.opus`}
+                  remoteObjectPath={`${exam.level}/${exam.id}/full.opus`}
+                  cues={activeSection.groups.flatMap((g) =>
+                    g.questions.flatMap((q) => q.audioCues ?? []),
+                  )}
+                  externalLoop={shadowingLoop}
+                />
+              )}
 
             {activeStatus === "timed_out" && (
               <div
@@ -1496,6 +1575,17 @@ function ExamRunnerSession({
                               onSelect={(choiceIndex) =>
                                 handleSelectChoice(question.id, choiceIndex)
                               }
+                              onJumpCue={
+                                activeLocked &&
+                                activeSection.key === "listening"
+                                  ? (startSec, endSec) =>
+                                      setShadowingLoop({
+                                        startSec,
+                                        endSec,
+                                        enabled: true,
+                                      })
+                                  : undefined
+                              }
                             />
                           ))}
                         </div>
@@ -1514,6 +1604,16 @@ function ExamRunnerSession({
                             }
                             onSelect={(choiceIndex) =>
                               handleSelectChoice(question.id, choiceIndex)
+                            }
+                            onJumpCue={
+                              activeLocked && activeSection.key === "listening"
+                                ? (startSec, endSec) =>
+                                    setShadowingLoop({
+                                      startSec,
+                                      endSec,
+                                      enabled: true,
+                                    })
+                                : undefined
                             }
                           />
                         ))}

@@ -8,6 +8,7 @@ import {
   FileText,
   Image as ImageIcon,
   Lightbulb,
+  Repeat,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -19,6 +20,7 @@ export interface ExamQuestionCardProps {
   locked: boolean;
   showScriptControl?: boolean;
   onSelect: (choiceIndex: number) => void;
+  onJumpCue?: (startSec: number, endSec: number) => void;
 }
 
 export function ExamQuestionCard({
@@ -27,6 +29,7 @@ export function ExamQuestionCard({
   locked,
   showScriptControl = false,
   onSelect,
+  onJumpCue,
 }: ExamQuestionCardProps) {
   const [scriptOpen, setScriptOpen] = useState(false);
 
@@ -232,6 +235,30 @@ export function ExamQuestionCard({
                   {question.scriptTranslation}
                 </p>
               )}
+              {onJumpCue &&
+                question.audioCues &&
+                question.audioCues.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    {question.audioCues.map((cue, idx) => (
+                      <Button
+                        key={`${question.id}-cue-${idx}`}
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="min-h-11 rounded-md text-xs tabular-nums"
+                        onClick={() => onJumpCue(cue.startSec, cue.endSec)}
+                      >
+                        <Repeat className="size-3.5" aria-hidden="true" />
+                        {cue.speaker && (
+                          <span lang="ja" className="font-jp-sans">
+                            {cue.speaker}
+                          </span>
+                        )}
+                        Lặp câu {idx + 1}
+                      </Button>
+                    ))}
+                  </div>
+                )}
             </div>
           )}
         </div>
