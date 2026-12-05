@@ -1,5 +1,7 @@
 import { createDexieExtensionStore } from "@/adapters/extensions/dexieExtensionStore";
 import { db } from "@/adapters/local-store/db";
+import { sanitizeLookupQuery } from "@/adapters/native/deepLinkDispatcher";
+import { isQuickLookupOverlayWindow } from "@/adapters/native/windowContext";
 import { PitchBadge } from "@/components/audio/PitchBadge";
 import { SpeakButton } from "@/components/audio/SpeakButton";
 import { ConjugationDrawer } from "@/components/dictionary/ConjugationDrawer";
@@ -16,6 +18,7 @@ import { validateDictPack } from "@/core/dictionary/validate";
 import { type WordClass, inferWordClass } from "@/core/japanese/conjugate";
 import { filterClipboardForLookup } from "@/core/native/clipboardGuard";
 import { useContent } from "@/hooks/useContent";
+import { useRouterState } from "@tanstack/react-router";
 import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -24,9 +27,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 export const QUICK_LOOKUP_CLIPBOARD_SETTING_KEY = "quickLookupReadClipboard";
 const QUICK_LOOKUP_OPEN_EVENT = "quick-lookup:open";
-const MAX_QUERY_CODE_POINTS = 120;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: strip C0/DEL controls from URL query input.
-const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]/g;
 
 const SOURCE_LABELS: Record<UnifiedSearchSource, string> = {
   "minna-vocab": "Từ vựng",
@@ -42,37 +42,48 @@ interface ConjugationTarget {
   wordClass: WordClass;
 }
 
-function sanitizeInitialQuery(raw: string | null): string {
-  if (!raw) return "";
-  const cleaned = raw
-    .replace(CONTROL_CHARS_RE, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const chars = [...cleaned];
-  return chars.length <= MAX_QUERY_CODE_POINTS
-    ? cleaned
-    : chars.slice(0, MAX_QUERY_CODE_POINTS).join("");
+export function readQueryFromSearchStr(searchStr: string | undefined): string {
+  if (!searchStr) return "";
+  const raw = new URLSearchParams(searchStr).get("q");
+  return raw ? sanitizeLookupQuery(raw) : "";
+}
+
+export function resolveNextLookupQuery(
+  currentQuery: string,
+  prevRouteQuery: string,
+  nextRouteQuery: string,
+): string {
+  if (nextRouteQuery === prevRouteQuery) return currentQuery;
+  return nextRouteQuery || currentQuery;
 }
 
 function readInitialQueryFromLocation(): string {
   if (typeof window === "undefined") return "";
   const fromSearch = new URLSearchParams(window.location.search).get("q");
-  if (fromSearch) return sanitizeInitialQuery(fromSearch);
+  if (fromSearch) return sanitizeLookupQuery(fromSearch);
 
   const hash = window.location.hash;
   const queryStart = hash.indexOf("?");
   if (queryStart >= 0) {
     const fromHash = new URLSearchParams(hash.slice(queryStart + 1)).get("q");
-    if (fromHash) return sanitizeInitialQuery(fromHash);
+    if (fromHash) return sanitizeLookupQuery(fromHash);
   }
   return "";
 }
 
 export function QuickLookupPage() {
   const { pack } = useContent();
-  const [query, setQuery] = useState<string>(() =>
-    readInitialQueryFromLocation(),
+  const isOverlayWindow = isQuickLookupOverlayWindow();
+  const routeSearchStr = useRouterState({
+    select: (s) => s.location.searchStr,
+  });
+  const routeQuery = useMemo(
+    () =>
+      readQueryFromSearchStr(routeSearchStr) || readInitialQueryFromLocation(),
+    [routeSearchStr],
   );
+  const [query, setQuery] = useState<string>(() => routeQuery);
+  const lastRouteQueryRef = useRef(routeQuery);
   const [extEntries, setExtEntries] = useState<
     readonly DictEntry[] | undefined
   >(undefined);
@@ -80,21 +91,38 @@ export function QuickLookupPage() {
     useState<ConjugationTarget | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    const prev = lastRouteQueryRef.current;
+    if (routeQuery === prev) return;
+    lastRouteQueryRef.current = routeQuery;
+    setQuery((current) => resolveNextLookupQuery(current, prev, routeQuery));
+  }, [routeQuery]);
+
   // Strictly read optional dict-javi-core from Dexie (quick-lookup capability grants no fs access).
   useEffect(() => {
     if (typeof window === "undefined") return;
     let cancelled = false;
     const dexieStore = createDexieExtensionStore();
-    void dexieStore
-      .getEntryJson<DictPack>("dict-javi-core", "dict.json")
-      .then((raw) => {
+    void (async () => {
+      try {
+        const raw =
+          (await dexieStore.getEntryJson<DictPack>(
+            "dict-javi-core",
+            "pack.json",
+          )) ??
+          (await dexieStore.getEntryJson<DictPack>(
+            "dict-javi-core",
+            "dict.json",
+          ));
         if (cancelled || !raw) return;
         const checked = validateDictPack(raw);
         if (checked.ok) {
           setExtEntries(checked.value.entries);
         }
-      })
-      .catch(() => undefined);
+      } catch {
+        // Optional dict-javi-core is absent or unreadable.
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -347,7 +375,7 @@ export function QuickLookupPage() {
                       </div>
                     </div>
 
-                    {crossLinks.length > 0 && (
+                    {!isOverlayWindow && crossLinks.length > 0 && (
                       <MinnaCrossLinks links={crossLinks} maxItems={3} />
                     )}
                   </li>

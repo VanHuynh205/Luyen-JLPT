@@ -123,8 +123,10 @@ describe("createWasmTokenizerClient (AD-16 / SEC-E12-01)", () => {
     });
 
     const client = createWasmTokenizerClient({
-      loadPackBytes: async () => new Uint8Array([10, 20, 30]),
-      expectedSha256: "a".repeat(64),
+      loadPack: async () => ({
+        bytes: new Uint8Array([10, 20, 30]),
+        expectedSha256: "a".repeat(64),
+      }),
       createWorker,
     });
     expect(createWorker).not.toHaveBeenCalled();
@@ -132,7 +134,11 @@ describe("createWasmTokenizerClient (AD-16 / SEC-E12-01)", () => {
     const first = await client.tokenize("図書館");
     expect(first).toEqual({ ok: true, value: sampleTokens });
     expect(createWorker).toHaveBeenCalledTimes(1);
-    expect(workers[0]?.posted[0]?.msg.type).toBe("init");
+    const initPosted = workers[0]?.posted[0]?.msg;
+    expect(initPosted?.type).toBe("init");
+    if (initPosted?.type === "init") {
+      expect(initPosted.expectedSha256).toBe("a".repeat(64));
+    }
     expect(workers[0]?.posted[0]?.transfer?.length).toBe(1);
 
     const second = await client.tokenize("図書館");
@@ -178,6 +184,7 @@ describe("createWasmTokenizerClient (AD-16 / SEC-E12-01)", () => {
 
     const client = createWasmTokenizerClient({
       loadPackBytes: async () => new Uint8Array([1, 2, 3]),
+      expectedSha256: "b".repeat(64),
       workerTimeoutMs: 40,
       createWorker,
     });
@@ -232,6 +239,30 @@ describe("createWasmTokenizerClient (AD-16 / SEC-E12-01)", () => {
 
     const validSha = await sha256Hex(payloadBytes);
     const handle = createTokenizerWorkerHandler();
+
+    const missingSha = await handle({
+      type: "init",
+      requestId: 10,
+      bytes: payloadBytes,
+      expectedSha256: "",
+    });
+    expect(missingSha).toMatchObject({
+      type: "error",
+      requestId: 10,
+      code: "wasm-unavailable",
+    });
+
+    const invalidSha = await handle({
+      type: "init",
+      requestId: 11,
+      bytes: payloadBytes,
+      expectedSha256: "not-a-valid-64-hex-sha256",
+    });
+    expect(invalidSha).toMatchObject({
+      type: "error",
+      requestId: 11,
+      code: "wasm-unavailable",
+    });
 
     const mismatch = await handle({
       type: "init",

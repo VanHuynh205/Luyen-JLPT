@@ -24,18 +24,26 @@ export function useGlobalSearch(
   useEffect(() => {
     if (typeof window === "undefined") return;
     let cancelled = false;
-    void extensionPackStore
-      .getEntryJson<DictPack>("dict-javi-core", "dict.json")
-      .then((raw) => {
+    void (async () => {
+      try {
+        const raw =
+          (await extensionPackStore.getEntryJson<DictPack>(
+            "dict-javi-core",
+            "pack.json",
+          )) ??
+          (await extensionPackStore.getEntryJson<DictPack>(
+            "dict-javi-core",
+            "dict.json",
+          ));
         if (cancelled || !raw) return;
         const checked = validateDictPack(raw);
         if (checked.ok) {
           setExtEntries(checked.value.entries);
         }
-      })
-      .catch(() => {
+      } catch {
         // Optional dict-javi-core is absent or unreadable; Minna-only offline search stays active.
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };

@@ -283,13 +283,20 @@ export interface LocalReaderPageProps {
 
 function defaultTokenizerFactory(): TokenizerPort {
   return createWasmTokenizerClient({
-    loadPackBytes: async () => {
-      const blob = await extensionPackStore.getEntryBlob(
-        "tokenizer-wasm",
-        "dict.bin",
-      );
+    loadPack: async () => {
+      const meta = await extensionPackStore.getMeta("tokenizer-wasm");
+      if (!meta) return null;
+      const blob =
+        (await extensionPackStore.getEntryBlob(
+          "tokenizer-wasm",
+          "pack.json",
+        )) ??
+        (await extensionPackStore.getEntryBlob("tokenizer-wasm", "dict.bin"));
       if (!blob) return null;
-      return new Uint8Array(await blob.arrayBuffer());
+      return {
+        bytes: new Uint8Array(await blob.arrayBuffer()),
+        expectedSha256: meta.sha256,
+      };
     },
   });
 }
@@ -327,14 +334,24 @@ export function LocalReaderPage({
   useEffect(() => {
     if (typeof window === "undefined") return;
     let cancelled = false;
-    void extensionPackStore
-      .getEntryJson<DictPack>("dict-javi-core", "dict.json")
-      .then((raw) => {
+    void (async () => {
+      try {
+        const raw =
+          (await extensionPackStore.getEntryJson<DictPack>(
+            "dict-javi-core",
+            "pack.json",
+          )) ??
+          (await extensionPackStore.getEntryJson<DictPack>(
+            "dict-javi-core",
+            "dict.json",
+          ));
         if (cancelled || !raw) return;
         const checked = validateDictPack(raw);
         if (checked.ok) setExtEntries(checked.value.entries);
-      })
-      .catch(() => undefined);
+      } catch {
+        // Optional dict-javi-core is absent or unreadable.
+      }
+    })();
     return () => {
       cancelled = true;
     };

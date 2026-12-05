@@ -2,6 +2,7 @@ import { completeNativeSignIn } from "@/adapters/auth/client";
 import { db } from "@/adapters/local-store/db";
 import { listenForAppDeepLinks } from "@/adapters/native/deepLinkDispatcher";
 import { syncLocalStudyReminder } from "@/adapters/native/localNotifications";
+import { isQuickLookupOverlayWindow } from "@/adapters/native/windowContext";
 import { Layout } from "@/components/Layout";
 import { NativeUpdates } from "@/components/NativeUpdates";
 import { PwaUpdatePrompt } from "@/components/PwaUpdatePrompt";
@@ -246,10 +247,7 @@ export default function App() {
   useEffect(() => {
     if (!isTauri()) return;
     // Skip deep-link listener inside the isolated quick-lookup window (denies deep-link:allow-get-current).
-    if (
-      window.location.hash.startsWith("#/tra-nhanh") ||
-      window.location.pathname === "/tra-nhanh"
-    ) {
+    if (isQuickLookupOverlayWindow()) {
       return;
     }
     let active = true;

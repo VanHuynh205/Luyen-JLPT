@@ -103,6 +103,16 @@ async function startStaticServer(distDir) {
       res.writeHead(200, { "content-type": type });
       res.end(body);
     } catch {
+      if (!extname(rawPath)) {
+        try {
+          const fallback = await readFile(join(distDir, "index.html"));
+          res.writeHead(200, { "content-type": MIME_TYPES[".html"] });
+          res.end(fallback);
+          return;
+        } catch {
+          // fall through to 404
+        }
+      }
       res.writeHead(404);
       res.end();
     }
@@ -152,7 +162,7 @@ async function verifyOfflineRender(distDir) {
     });
 
     await page.goto(
-      `http://127.0.0.1:${port}/index.html#/tra-nhanh?q=%E9%A3%9F%E3%81%B9%E3%82%8B`,
+      `http://127.0.0.1:${port}/tra-nhanh?q=%E9%A3%9F%E3%81%B9%E3%82%8B`,
       { waitUntil: "networkidle" },
     );
 
@@ -205,7 +215,7 @@ verifyQuickLookupContract();
 if (!contractOnly && existsSync(join(distDir, "index.html"))) {
   await verifyOfflineRender(distDir);
   console.log(
-    "Quick lookup smoke passed: isolated capability contract and offline #/tra-nhanh?q=食べる render (0 external requests).",
+    "Quick lookup smoke passed: isolated capability contract and offline /tra-nhanh?q=食べる render (0 external requests).",
   );
 } else {
   console.log(

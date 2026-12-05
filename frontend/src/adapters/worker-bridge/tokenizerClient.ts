@@ -11,8 +11,14 @@ import type {
   TokenizerWorkerResponse,
 } from "./tokenizer.worker";
 
+export interface LoadedTokenizerPack {
+  bytes: Uint8Array;
+  expectedSha256: string;
+}
+
 export interface WasmTokenizerClientDeps {
-  loadPackBytes: () => Promise<Uint8Array | null>;
+  loadPack?: () => Promise<LoadedTokenizerPack | null>;
+  loadPackBytes?: () => Promise<Uint8Array | null>;
   expectedSha256?: string;
   workerTimeoutMs?: number;
   createWorker?: () => Worker;
@@ -50,7 +56,7 @@ export function createWasmTokenizerClient(
 
   let worker: Worker | null = null;
   let initialized = false;
-  let cachedPackBytes: Uint8Array | null = null;
+  let cachedPack: LoadedTokenizerPack | null = null;
   let nextRequestId = 1;
   let pending: PendingCall | null = null;
 
@@ -174,10 +180,17 @@ export function createWasmTokenizerClient(
         return { ok: true, value: [] };
       }
 
-      if (!cachedPackBytes) {
-        let loaded: Uint8Array | null;
+      if (!cachedPack) {
+        let loaded: LoadedTokenizerPack | null = null;
         try {
-          loaded = await deps.loadPackBytes();
+          if (deps.loadPack) {
+            loaded = await deps.loadPack();
+          } else if (deps.loadPackBytes) {
+            const bytes = await deps.loadPackBytes();
+            loaded = bytes
+              ? { bytes, expectedSha256: deps.expectedSha256 ?? "" }
+              : null;
+          }
         } catch (error) {
           return fail(
             "wasm-unavailable",
@@ -186,13 +199,13 @@ export function createWasmTokenizerClient(
               : "Failed to load tokenizer-wasm pack",
           );
         }
-        if (!loaded || loaded.byteLength === 0) {
+        if (!loaded || loaded.bytes.byteLength === 0) {
           return fail(
             "pack-missing",
             "Optional tokenizer-wasm pack is not installed",
           );
         }
-        cachedPackBytes = loaded;
+        cachedPack = loaded;
       }
 
       let activeWorker: Worker;
@@ -209,7 +222,7 @@ export function createWasmTokenizerClient(
 
       if (!initialized) {
         const initId = nextRequestId++;
-        const transferCopy = cachedPackBytes.slice();
+        const transferCopy = cachedPack.bytes.slice();
         try {
           const initRes = await sendRequest(
             activeWorker,
@@ -217,7 +230,7 @@ export function createWasmTokenizerClient(
               type: "init",
               requestId: initId,
               bytes: transferCopy,
-              expectedSha256: deps.expectedSha256,
+              expectedSha256: cachedPack.expectedSha256,
             },
             [transferCopy.buffer],
             signal,
@@ -275,7 +288,7 @@ export function createWasmTokenizerClient(
         code: "timeout",
         detail: "Tokenizer client disposed",
       });
-      cachedPackBytes = null;
+      cachedPack = null;
     },
   };
 }

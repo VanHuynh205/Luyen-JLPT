@@ -6,7 +6,7 @@ export type TokenizerWorkerRequest =
       type: "init";
       requestId: number;
       bytes: Uint8Array;
-      expectedSha256?: string;
+      expectedSha256: string;
     }
   | { type: "tokenize"; requestId: number; text: string };
 
@@ -47,6 +47,7 @@ const KANJI_RUN_RE = /^[\u4e00-\u9faf\u3400-\u4dbf々]+/;
 const ASCII_RUN_RE = /^[A-Za-z0-9_]+/;
 const SPACE_RUN_RE = /^\s+/;
 const ALLOWED_JLPT = new Set(["n5", "n4", "n3", "n2", "n1"]);
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
 
 /** Convert Katakana (U+30A1..U+30F6) to Hiragana for <ruby> readings. */
 export function katakanaToHiragana(value: string): string {
@@ -277,11 +278,20 @@ export function createTokenizerWorkerHandler() {
             message: "Empty tokenizer-wasm pack bytes",
           };
         }
-        const actualSha256 = await sha256Hex(msg.bytes);
         if (
-          msg.expectedSha256 &&
-          actualSha256 !== msg.expectedSha256.toLowerCase()
+          typeof msg.expectedSha256 !== "string" ||
+          !SHA256_HEX_RE.test(msg.expectedSha256)
         ) {
+          return {
+            type: "error",
+            requestId: msg.requestId,
+            code: "wasm-unavailable",
+            message:
+              "Missing or invalid expectedSha256 for tokenizer-wasm pack verification",
+          };
+        }
+        const actualSha256 = await sha256Hex(msg.bytes);
+        if (actualSha256 !== msg.expectedSha256.toLowerCase()) {
           return {
             type: "error",
             requestId: msg.requestId,
