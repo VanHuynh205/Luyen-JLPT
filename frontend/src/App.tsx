@@ -1,10 +1,15 @@
 import { completeNativeSignIn } from "@/adapters/auth/client";
 import { listenForNativeAuth } from "@/adapters/auth/nativeAuth";
+import { db } from "@/adapters/local-store/db";
+import { syncLocalStudyReminder } from "@/adapters/native/localNotifications";
 import { Layout } from "@/components/Layout";
 import { NativeUpdates } from "@/components/NativeUpdates";
 import { PwaUpdatePrompt } from "@/components/PwaUpdatePrompt";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
+import { normalizeReminderConfig } from "@/core/notifications/reminder";
+import { useContent } from "@/hooks/useContent";
+import { useDueSrsCount } from "@/hooks/useSrs";
 import { useThemePreference } from "@/hooks/useThemePreference";
 import AboutPage from "@/pages/AboutPage";
 import AccountPage from "@/pages/AccountPage";
@@ -37,6 +42,30 @@ import { isTauri } from "@tauri-apps/api/core";
 import { useEffect } from "react";
 import { toast } from "sonner";
 
+function StudyReminderSync() {
+  const { level } = useContent();
+  const { data: dueCount } = useDueSrsCount("vocab");
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let active = true;
+    void db.settings
+      .get("reminderConfig")
+      .then((row) => {
+        if (!active) return;
+        const config = normalizeReminderConfig(row?.value);
+        if (!config.enabled) return;
+        return syncLocalStudyReminder(config, dueCount, level);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [dueCount, level]);
+
+  return null;
+}
+
 function RootShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { resolved } = useThemePreference();
@@ -45,6 +74,7 @@ function RootShell() {
       <Layout routeKey={pathname} />
       <Toaster theme={resolved} position="top-center" closeButton />
       <NativeUpdates />
+      <StudyReminderSync />
       <PwaUpdatePrompt />
     </>
   );

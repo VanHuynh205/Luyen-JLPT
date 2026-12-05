@@ -11,12 +11,18 @@ import { getAuthRedirectUrl } from "@/adapters/auth/nativeAuth";
 import { useAuth } from "@/adapters/auth/session";
 import { db } from "@/adapters/local-store/db";
 import { progressStore } from "@/adapters/local-store/progress";
+import { syncLocalStudyReminder } from "@/adapters/native/localNotifications";
 import { checkForNativeUpdate } from "@/components/NativeUpdates";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { FuriganaMode } from "@/core/exam/adaptiveRuby";
+import {
+  DEFAULT_REMINDER_CONFIG,
+  type ReminderConfig,
+  normalizeReminderConfig,
+} from "@/core/notifications/reminder";
 import { GUEST_OWNER } from "@/core/progress";
 import {
   DAILY_GOAL_OPTIONS,
@@ -25,6 +31,7 @@ import {
 import { useContent } from "@/hooks/useContent";
 import { useFuriganaPreference } from "@/hooks/useFuriganaPreference";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
+import { useDueSrsCount } from "@/hooks/useSrs";
 import {
   type ThemePreference,
   useThemePreference,
@@ -474,8 +481,141 @@ export default function AccountPage() {
       )}
 
       <StudyGoalSettingsCard owner={session?.user.id ?? GUEST_OWNER} />
+      <StudyReminderSettingsCard />
       <MotionSettingsCard />
       {isTauri() && <AppVersionCard />}
+    </section>
+  );
+}
+
+function StudyReminderSettingsCard() {
+  const { level } = useContent();
+  const { data: dueCount } = useDueSrsCount("vocab");
+  const native = isTauri();
+  const [config, setConfig] = useState<ReminderConfig>(DEFAULT_REMINDER_CONFIG);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void db.settings
+      .get("reminderConfig")
+      .then((row) => {
+        if (!active) return;
+        setConfig(normalizeReminderConfig(row?.value));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const applyConfig = async (next: ReminderConfig) => {
+    setBusy(true);
+    setStatusMessage("");
+    try {
+      const result = await syncLocalStudyReminder(next, dueCount, level);
+      if (!result.ok && result.reason === "permission-denied") {
+        const disabled = { ...next, enabled: false };
+        setConfig(disabled);
+        await db.settings
+          .put({ key: "reminderConfig", value: disabled })
+          .catch(() => undefined);
+        setStatusMessage(
+          "Thiết bị chưa cấp quyền thông báo. Hãy bật lại quyền thông báo cho Luyện JLPT trong Cài đặt hệ thống.",
+        );
+        return;
+      }
+      setConfig(next);
+      await db.settings
+        .put({ key: "reminderConfig", value: next })
+        .catch(() => undefined);
+      if (next.enabled) {
+        const hh = String(next.hour).padStart(2, "0");
+        const mm = String(next.minute).padStart(2, "0");
+        setStatusMessage(`Đã đặt nhắc học cục bộ lúc ${hh}:${mm} mỗi ngày.`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const timeValue = `${String(config.hour).padStart(2, "0")}:${String(config.minute).padStart(2, "0")}`;
+
+  return (
+    <section
+      aria-labelledby="account-reminder-title"
+      data-ocid="account.reminder.card"
+      className="rounded-xl border bg-card p-5 shadow-subtle"
+    >
+      <h2
+        id="account-reminder-title"
+        className="font-display text-xl font-semibold"
+      >
+        Nhắc học hằng ngày
+      </h2>
+      {native ? (
+        <div className="mt-3 space-y-4">
+          <div className="flex min-h-11 items-center justify-between gap-4">
+            <div className="min-w-0 space-y-1">
+              <Label
+                htmlFor="account-reminder-switch"
+                className="cursor-pointer text-sm font-medium text-foreground"
+              >
+                Bật thông báo nhắc ôn FSRS trên thiết bị
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Hoạt động hoàn toàn ngoại tuyến, không hiển thị thông tin cá
+                nhân trên màn hình khóa.
+              </p>
+            </div>
+            <Switch
+              id="account-reminder-switch"
+              data-ocid="account.reminder.switch"
+              checked={config.enabled}
+              disabled={busy}
+              onCheckedChange={(checked) =>
+                void applyConfig({ ...config, enabled: checked })
+              }
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4 border-t pt-3">
+            <Label
+              htmlFor="account-reminder-time"
+              className="text-sm font-medium text-foreground"
+            >
+              Giờ nhắc học
+            </Label>
+            <Input
+              id="account-reminder-time"
+              type="time"
+              data-ocid="account.reminder.time_input"
+              value={timeValue}
+              disabled={busy}
+              className="h-11 w-32 font-mono"
+              onChange={(e) => {
+                const [h, m] = e.target.value.split(":").map(Number);
+                if (Number.isInteger(h) && Number.isInteger(m)) {
+                  void applyConfig({ ...config, hour: h, minute: m });
+                }
+              }}
+            />
+          </div>
+          {statusMessage && (
+            <output
+              data-ocid="account.reminder.status"
+              className="block text-xs text-muted-foreground"
+            >
+              {statusMessage}
+            </output>
+          )}
+        </div>
+      ) : (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Tính năng nhắc học cục bộ trên thiết bị có sẵn trên ứng dụng Desktop
+          Windows và Android.
+        </p>
+      )}
     </section>
   );
 }
