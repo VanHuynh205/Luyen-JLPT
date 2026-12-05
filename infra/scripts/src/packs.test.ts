@@ -118,3 +118,36 @@ it("protects the published version even if the intermediate output is missing", 
     existsSync(join(root, `infra/packs/n4/${n4Version}/manifest.json`)),
   ).toBe(false);
 });
+
+it("auto-publishes and verifies real N3 when infra/content/n3/VERSION exists without EXPERIMENTAL_LEVELS", () => {
+  const n3Dir = join(root, "infra/content/n3");
+  cpSync(join(root, "infra/content/n3-sample"), n3Dir, { recursive: true });
+  writeFileSync(join(n3Dir, "VERSION"), "1.0.0\n");
+
+  buildPacks(root, false);
+  verifyPacks(root);
+
+  for (const dir of ["infra/packs", published]) {
+    expect(
+      JSON.parse(readFileSync(join(root, dir, "index.json"), "utf8")),
+    ).toEqual({
+      levels: [
+        { level: "n4", version: n4Version, path: `n4/${n4Version}` },
+        { level: "n3", version: "1.0.0", path: "n3/1.0.0" },
+      ],
+    });
+    expect(existsSync(join(root, dir, "n3/1.0.0/vocabulary.json"))).toBe(true);
+  }
+
+  // Cross-level ID collision between real N3 and N4 must fail verifyPacks
+  const vocabPath = join(n3Dir, "vocabulary.json");
+  const n4Vocab = JSON.parse(
+    readFileSync(join(root, "infra/content/n4/vocabulary.json"), "utf8"),
+  );
+  const n3Vocab = JSON.parse(readFileSync(vocabPath, "utf8"));
+  n3Vocab[0].id = n4Vocab[0].id;
+  writeFileSync(vocabPath, JSON.stringify(n3Vocab, null, 1));
+  writeFileSync(join(n3Dir, "VERSION"), "1.0.1\n");
+  buildPacks(root, false);
+  expect(() => verifyPacks(root)).toThrow(/collision/i);
+});

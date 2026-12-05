@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "content:n4": "tsx src/content-n4.ts",
+    "content:n3": "tsx src/import-n3.ts",
     "packs:build": "tsx src/packs.ts build",
     "packs:verify": "tsx src/packs.ts verify",
     "audio:build": "tsx src/build-audio-packs.ts",

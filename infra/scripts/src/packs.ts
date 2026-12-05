@@ -24,6 +24,10 @@ import {
   findUnannotatedKanji,
   hasKanji,
 } from "./verify-furigana";
+import {
+  findCrossLevelIdCollisions,
+  verifyN3AgainstDataset,
+} from "./verify-n3";
 import { removedIds, verifyN4AgainstDataset, verifyPack } from "./verify-packs";
 import { tableFilename } from "./write-table";
 
@@ -35,8 +39,13 @@ function hasExamDataset(root: string): boolean {
   return existsSync(join(root, "infra/dataset_n4_exams/exams"));
 }
 
-function contentDir(root: string, level: "n4" | "n3"): string {
-  return join(root, "infra/content", level === "n4" ? "n4" : "n3-sample");
+function contentDir(
+  root: string,
+  level: "n4" | "n3",
+  hasRealN3: boolean,
+): string {
+  if (level === "n4") return join(root, "infra/content/n4");
+  return join(root, "infra/content", hasRealN3 ? "n3" : "n3-sample");
 }
 
 function n4Release(root: string) {
@@ -48,12 +57,24 @@ function n4Release(root: string) {
   return { level: "n4" as const, version, path: `n4/${version}` };
 }
 
+function n3Release(root: string) {
+  const versionFile = join(root, "infra/content/n3/VERSION");
+  if (!existsSync(versionFile)) return null;
+  const version = readFileSync(versionFile, "utf8").trim();
+  if (!isVersion(version)) throw new Error("Invalid infra/content/n3/VERSION");
+  return { level: "n3" as const, version, path: `n3/${version}` };
+}
+
 export function buildPacks(root: string, experimental: boolean): void {
   const output = join(root, "infra/packs");
   const published = join(root, "frontend/public/packs");
-  const releases = [n4Release(root), ...(experimental ? [sample] : [])];
+  const n3 = n3Release(root);
+  const releases = [
+    n4Release(root),
+    ...(n3 ? [n3] : experimental ? [sample] : []),
+  ];
   for (const release of releases) {
-    const content = contentDir(root, release.level);
+    const content = contentDir(root, release.level, n3 !== null);
     const manifest = buildPack(
       release.level,
       content,
@@ -102,7 +123,7 @@ export function buildPacks(root: string, experimental: boolean): void {
   }
   for (const dir of [output, published]) {
     writeIndex(dir, releases);
-    if (!experimental) {
+    if (!n3 && !experimental) {
       for (const file of packFiles)
         rmSync(join(dir, sample.path, file), { force: true });
     }
@@ -114,13 +135,16 @@ export function verifyPacks(root: string, previousN4?: string): void {
   const output = join(root, "infra/packs");
   const published = join(root, "frontend/public/packs");
   const n4 = n4Release(root);
+  const n3 = n3Release(root);
   const readIndex = (dir: string): unknown =>
     JSON.parse(readFileSync(join(dir, "index.json"), "utf8"));
   const index = readIndex(output);
-  const releases = [
-    n4,
-    ...(isDeepStrictEqual(index, { levels: [n4, sample] }) ? [sample] : []),
-  ];
+  const releases = n3
+    ? [n4, n3]
+    : [
+        n4,
+        ...(isDeepStrictEqual(index, { levels: [n4, sample] }) ? [sample] : []),
+      ];
   if (
     !isDeepStrictEqual(index, { levels: releases }) ||
     !isDeepStrictEqual(index, readIndex(published))
@@ -134,7 +158,7 @@ export function verifyPacks(root: string, previousN4?: string): void {
       for (const error of verifyPack(pack, release))
         errors.push(`${pack}: ${error}`);
     }
-    const source = contentDir(root, release.level);
+    const source = contentDir(root, release.level, n3 !== null);
     for (const file of tableFiles) {
       if (
         !readFileSync(join(source, file)).equals(
@@ -230,6 +254,17 @@ export function verifyPacks(root: string, previousN4?: string): void {
       join(root, "infra/dataset_n4_minnanihongo/jsonl"),
     ),
   );
+  if (n3) {
+    const n3Pack = join(output, n3.path);
+    const n3Dataset = join(root, "infra/dataset_n3/jsonl");
+    if (existsSync(n3Dataset)) {
+      errors.push(
+        ...verifyN3AgainstDataset(n3Pack, n3Dataset, { n4PackDir: pack }),
+      );
+    } else {
+      errors.push(...findCrossLevelIdCollisions(n3Pack, pack));
+    }
+  }
   if (previousN4) {
     const previous = JSON.parse(
       readFileSync(join(previousN4, "manifest.json"), "utf8"),
