@@ -2,6 +2,10 @@ import { useAuth } from "@/adapters/auth/session";
 import { LevelSwitcher } from "@/components/LevelSwitcher";
 import { SignInPrompt } from "@/components/SignInPrompt";
 import { SyncIndicator } from "@/components/SyncIndicator";
+import {
+  GlobalSearchDialog,
+  openGlobalSearch,
+} from "@/components/dictionary/GlobalSearchDialog";
 import { PageTransition } from "@/components/motion/PageTransition";
 import { Button } from "@/components/ui/button";
 import {
@@ -293,6 +297,21 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
             </ul>
           </nav>
           <div className="flex min-w-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={openGlobalSearch}
+              aria-label="Tra nhanh (Ctrl+K)"
+              data-ocid="nav.search.button"
+              className="min-h-11 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground"
+            >
+              <Search className="size-4 shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline">Tra nhanh</span>
+              <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground xl:inline">
+                Ctrl+K
+              </kbd>
+            </Button>
             <SyncIndicator />
             <AuthButton className="hidden sm:inline-flex" />
             <Sheet
@@ -552,6 +571,7 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
           </ul>
         </nav>
       </div>
+      <GlobalSearchDialog />
     </div>
   );
 }

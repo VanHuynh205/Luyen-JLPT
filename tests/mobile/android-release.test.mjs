@@ -127,6 +127,7 @@ test("opens only the approved About links on Android and iOS", () => {
     "https://github.com/VanHuynh205/Luyen-JLPT/releases",
     "https://kanjivg.tagaini.net/",
     "https://creativecommons.org/licenses/by-sa/3.0/",
+    "https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project",
   ]);
 });
 

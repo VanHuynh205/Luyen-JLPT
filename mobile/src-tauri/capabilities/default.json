@@ -43,7 +43,10 @@
         { "url": "https://creativecommons.org/licenses/by-sa/4.0/" },
         { "url": "https://github.com/VanHuynh205/Luyen-JLPT/releases" },
         { "url": "https://kanjivg.tagaini.net/" },
-        { "url": "https://creativecommons.org/licenses/by-sa/3.0/" }
+        { "url": "https://creativecommons.org/licenses/by-sa/3.0/" },
+        {
+          "url": "https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project"
+        }
       ]
     }
   ]

@@ -60,9 +60,17 @@ export default function AboutPage() {
             KanjiVG của Ulrich Apel theo giấy phép CC BY-SA 3.0, được phân phối
             dưới dạng gói dữ liệu tùy chọn tách rời khỏi mã nguồn ứng dụng.
           </p>
+          <p>
+            Gói từ điển mở rộng Nhật – Việt (tùy chọn tải rời) sử dụng dữ liệu
+            từ dự án JMdict/EDICT của Electronic Dictionary Research and
+            Development Group (EDRDG) theo giấy phép CC BY-SA 4.0.
+          </p>
           <div className="flex flex-wrap gap-x-6 gap-y-1">
             <ExternalLink href="https://www.edrdg.org/wiki/KANJIDIC_Project.html">
               Nguồn KANJIDIC2
+            </ExternalLink>
+            <ExternalLink href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">
+              Nguồn JMdict/EDICT (EDRDG)
             </ExternalLink>
             <ExternalLink href="https://github.com/mifunetoshiro/kanjium">
               Nguồn Kanjium (Pitch Accent)

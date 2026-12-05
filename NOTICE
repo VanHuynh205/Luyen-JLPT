@@ -15,6 +15,24 @@ Ghi nhận nguồn dữ liệu và tài nguyên bên thứ ba:
    Giấy phép: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
    URL giấy phép: https://creativecommons.org/licenses/by-sa/4.0/
 
-2. Dữ liệu biên soạn N4 trong infra/content/ và infra/dataset_n4_minnanihongo/
+2. Kanjium (dữ liệu trọng âm cao độ Pitch Accent)
+   Nguồn: Kanjium Project
+   URL: https://github.com/mifunetoshiro/kanjium
+   Giấy phép: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+   URL giấy phép: https://creativecommons.org/licenses/by-sa/4.0/
+
+3. KanjiVG (thứ tự nét viết và phân tách bộ thủ Kanji, phân phối dạng gói dữ liệu tùy chọn)
+   Nguồn: Ulrich Apel — KanjiVG
+   URL: https://kanjivg.tagaini.net/
+   Giấy phép: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)
+   URL giấy phép: https://creativecommons.org/licenses/by-sa/3.0/
+
+4. JMdict/EDICT (gói từ điển mở rộng Nhật – Việt tùy chọn dict-javi-core)
+   Nguồn: Electronic Dictionary Research and Development Group (EDRDG)
+   URL: https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project
+   Giấy phép: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+   URL giấy phép: https://creativecommons.org/licenses/by-sa/4.0/
+
+5. Dữ liệu biên soạn N4 trong infra/content/ và infra/dataset_n4_minnanihongo/
    Phục vụ mục đích tự học và tham khảo theo lộ trình Minna no Nihongo bài 26-50.
    Các tên gọi, giáo trình gốc thuộc quyền sở hữu của tác giả và nhà xuất bản tương ứng.
