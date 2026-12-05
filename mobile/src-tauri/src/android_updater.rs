@@ -138,7 +138,7 @@ pub async fn install_android_apk<R: Runtime>(
     {
         let handle = app.state::<AndroidUpdaterHandle<R>>().0.clone();
         let app_for_events = app.clone();
-        let on_progress = Channel::new(move |event: InvokeResponseBody| {
+        let on_progress: Channel<serde_json::Value> = Channel::new(move |event: InvokeResponseBody| {
             if let InvokeResponseBody::Json(raw) = event {
                 if let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) {
                     let _ = app_for_events.emit("android-update-progress", value);

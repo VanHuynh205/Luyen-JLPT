@@ -246,9 +246,38 @@ try {
     throw new Error("WebDriver could not attach to the installed app", { cause: error });
   }
   const startLearning = '[data-ocid="home.hero.primary_button"]';
-  await until("home navigation", () =>
-    evaluate("return !!document.querySelector(arguments[0]);", [startLearning]),
-  );
+  try {
+    await until("main window and home navigation", async () => {
+      const handles = await request(`${sessionPath}/window/handles`, "GET");
+      for (const handle of handles) {
+        await request(`${sessionPath}/window`, "POST", { handle });
+        const matched = await evaluate(
+          "return location.hash !== '#/tra-nhanh' && !!document.querySelector(arguments[0]);",
+          [startLearning],
+        );
+        if (matched) return true;
+      }
+      return false;
+    });
+  } catch (error) {
+    const handles = await request(`${sessionPath}/window/handles`, "GET").catch(() => []);
+    const windows = [];
+    for (const handle of handles) {
+      try {
+        await request(`${sessionPath}/window`, "POST", { handle });
+        const info = await evaluate(
+          "return { hash: location.hash, title: document.title, text: document.body.innerText.slice(0, 300) };",
+        );
+        windows.push({ handle, ...info });
+      } catch (windowError) {
+        windows.push({ handle, error: String(windowError) });
+      }
+    }
+    throw new Error(
+      `Home navigation not found across desktop windows: ${JSON.stringify(windows)}`,
+      { cause: error },
+    );
+  }
   await click(startLearning);
   try {
     await until("first bundled N4 flashcard", () =>
