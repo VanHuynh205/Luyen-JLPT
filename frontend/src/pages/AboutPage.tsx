@@ -55,6 +55,11 @@ export default function AboutPage() {
             Dữ liệu trọng âm cao độ (Pitch Accent) sử dụng từ dự án Kanjium theo
             giấy phép CC BY-SA 4.0.
           </p>
+          <p>
+            Dữ liệu thứ tự nét viết và phân tách bộ thủ Kanji lấy từ dự án
+            KanjiVG của Ulrich Apel theo giấy phép CC BY-SA 3.0, được phân phối
+            dưới dạng gói dữ liệu tùy chọn tách rời khỏi mã nguồn ứng dụng.
+          </p>
           <div className="flex flex-wrap gap-x-6 gap-y-1">
             <ExternalLink href="https://www.edrdg.org/wiki/KANJIDIC_Project.html">
               Nguồn KANJIDIC2
@@ -64,6 +69,12 @@ export default function AboutPage() {
             </ExternalLink>
             <ExternalLink href="https://creativecommons.org/licenses/by-sa/4.0/">
               Giấy phép CC BY-SA 4.0
+            </ExternalLink>
+            <ExternalLink href="https://kanjivg.tagaini.net/">
+              Nguồn KanjiVG (Ulrich Apel)
+            </ExternalLink>
+            <ExternalLink href="https://creativecommons.org/licenses/by-sa/3.0/">
+              Giấy phép CC BY-SA 3.0
             </ExternalLink>
           </div>
         </CardContent>
