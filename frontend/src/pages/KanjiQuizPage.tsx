@@ -1,3 +1,4 @@
+import { KanjiDetailSheet } from "@/components/kanji-library/KanjiDetailSheet";
 import { QuizQuestion } from "@/components/kanji-quiz/QuizQuestion";
 import { QuizResult, type SaveState } from "@/components/kanji-quiz/QuizResult";
 import { QuizStart } from "@/components/kanji-quiz/QuizStart";
@@ -12,6 +13,7 @@ import {
   parseRetryIds,
   quizPoolSize,
 } from "@/components/kanji-quiz/quizEngine";
+import type { KanjiEntry } from "@/core/content/types";
 import { KanjiQuizMode } from "@/core/progress/types";
 import { useContent } from "@/hooks/useContent";
 import { useRecordKanjiQuiz } from "@/hooks/useProgress";
@@ -34,6 +36,7 @@ export default function KanjiQuizPage() {
   const [current, setCurrent] = useState(0);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [noQuestions, setNoQuestions] = useState(false);
+  const [detailEntry, setDetailEntry] = useState<KanjiEntry | null>(null);
   const [counts, setCount] = useQuizCounts();
   const { pack } = useContent();
   const recordQuiz = useRecordKanjiQuiz();
@@ -169,18 +172,20 @@ export default function KanjiQuizPage() {
           >
             Trắc nghiệm
           </Link>
-          <Link
-            to="/kanji/tra-cuu"
-            activeOptions={{ exact: false }}
-            data-ocid="kanji_subnav.library.link"
-            className={`${SUBNAV_BASE} border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-secondary/60 hover:text-foreground`}
-            activeProps={{
-              className: `${SUBNAV_BASE} border-primary bg-primary text-primary-foreground shadow-subtle`,
-              "aria-current": "page",
-            }}
-          >
-            Tra cứu Kanji
-          </Link>
+          {stage !== "quiz" && (
+            <Link
+              to="/kanji/tra-cuu"
+              activeOptions={{ exact: false }}
+              data-ocid="kanji_subnav.library.link"
+              className={`${SUBNAV_BASE} border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-secondary/60 hover:text-foreground`}
+              activeProps={{
+                className: `${SUBNAV_BASE} border-primary bg-primary text-primary-foreground shadow-subtle`,
+                "aria-current": "page",
+              }}
+            >
+              Tra cứu Kanji
+            </Link>
+          )}
         </nav>
       </header>
 
@@ -225,20 +230,38 @@ export default function KanjiQuizPage() {
       )}
 
       {stage === "result" && (
-        <QuizResult
-          questions={questions}
-          answers={answers}
-          saveState={saveState}
-          onRetrySave={() => save(answers)}
-          onRetry={start}
-          onChangeMode={() => {
-            setActiveRetryIds(null);
-            setStage("start");
-            if (searchStr) {
-              void navigate({ to: "/kanji", replace: true });
+        <>
+          <QuizResult
+            questions={questions}
+            answers={answers}
+            saveState={saveState}
+            onRetrySave={() => save(answers)}
+            onRetry={start}
+            onChangeMode={() => {
+              setActiveRetryIds(null);
+              setDetailEntry(null);
+              setStage("start");
+              if (searchStr) {
+                void navigate({ to: "/kanji", replace: true });
+              }
+            }}
+            onInspectKanji={(kanjiId) => {
+              const found = pack.kanji.find((item) => item.id === kanjiId);
+              if (found) setDetailEntry(found);
+            }}
+          />
+          <KanjiDetailSheet
+            entry={detailEntry}
+            compounds={
+              detailEntry
+                ? pack.compounds.filter((c) =>
+                    c.kanjiIds.includes(detailEntry.id),
+                  )
+                : []
             }
-          }}
-        />
+            onClose={() => setDetailEntry(null)}
+          />
+        </>
       )}
     </section>
   );

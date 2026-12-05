@@ -1,11 +1,12 @@
 import type { CompoundEntry, KanjiEntry } from "@/core/content/types";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, PenTool } from "lucide-react";
 import { memo, useState } from "react";
 
 interface KanjiCardProps {
   entry: KanjiEntry;
   index: number;
   compounds: CompoundEntry[];
+  onOpenDetail?: (entry: KanjiEntry) => void;
 }
 
 const COMPOUND_PREVIEW = 4;
@@ -26,7 +27,12 @@ function ReadingRow({ label, values }: { label: string; values: string[] }) {
   );
 }
 
-function KanjiCardBase({ entry, index, compounds }: KanjiCardProps) {
+function KanjiCardBase({
+  entry,
+  index,
+  compounds,
+  onOpenDetail,
+}: KanjiCardProps) {
   const [expanded, setExpanded] = useState(false);
   const visible = expanded ? compounds : compounds.slice(0, COMPOUND_PREVIEW);
   const hidden = compounds.length - visible.length;
@@ -61,6 +67,20 @@ function KanjiCardBase({ entry, index, compounds }: KanjiCardProps) {
               Bài {entry.lessons.join(", ")}
             </p>
           )}
+          {onOpenDetail ? (
+            <button
+              type="button"
+              onClick={() => onOpenDetail(entry)}
+              data-ocid={`kanji_library.kanji.detail.${index}`}
+              className="mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border bg-secondary/40 px-3 text-xs font-medium text-foreground transition-smooth hover:border-primary/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <PenTool
+                className="h-3.5 w-3.5 text-primary"
+                aria-hidden="true"
+              />
+              Nét viết & Bộ thủ
+            </button>
+          ) : null}
         </div>
       </div>
 

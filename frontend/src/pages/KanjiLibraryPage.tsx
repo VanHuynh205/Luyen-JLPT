@@ -1,6 +1,9 @@
 import { CompoundCard } from "@/components/kanji-library/CompoundCard";
 import { EmptyResults } from "@/components/kanji-library/EmptyResults";
+import { GenkoyoshiCanvas } from "@/components/kanji-library/GenkoyoshiCanvas";
 import { KanjiCard } from "@/components/kanji-library/KanjiCard";
+import { KanjiDetailSheet } from "@/components/kanji-library/KanjiDetailSheet";
+import { KanjiWritingSheetDialog } from "@/components/kanji-library/KanjiWritingSheetDialog";
 import {
   filterCompounds,
   filterKanji,
@@ -9,10 +12,17 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { ContentPack } from "@/core/content/types";
+import type { ContentPack, KanjiEntry } from "@/core/content/types";
 import { useContent } from "@/hooks/useContent";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, ChevronDown, Search, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  PenTool,
+  Printer,
+  Search,
+  X,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 
 const ALL_LESSONS = "all";
@@ -64,6 +74,9 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
   const [lesson, setLesson] = useState(ALL_LESSONS);
   const [kanjiShown, setKanjiShown] = useState(KANJI_PAGE);
   const [compoundShown, setCompoundShown] = useState(COMPOUND_PAGE);
+  const [showDrawPad, setShowDrawPad] = useState(false);
+  const [detailEntry, setDetailEntry] = useState<KanjiEntry | null>(null);
+  const [showPrintSheet, setShowPrintSheet] = useState(false);
 
   const resetPaging = () => {
     setKanjiShown(KANJI_PAGE);
@@ -141,12 +154,25 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
             kèm âm Hán Việt, cách đọc On – Kun và nghĩa tiếng Việt.
           </p>
         </div>
-        <Button asChild className="min-h-11 self-start rounded-lg md:self-auto">
-          <Link to="/kanji" data-ocid="kanji_library.start_quiz_link">
-            Làm trắc nghiệm Kanji
-            <ArrowUpRight className="ml-1 h-4 w-4" aria-hidden="true" />
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowPrintSheet(true)}
+            disabled={kanjiResults.length === 0}
+            className="min-h-11 gap-1.5 rounded-lg"
+            data-ocid="kanji_library.print_sheet_button"
+          >
+            <Printer className="h-4 w-4" aria-hidden="true" />
+            In phiếu tập viết
+          </Button>
+          <Button asChild className="min-h-11 rounded-lg">
+            <Link to="/kanji" data-ocid="kanji_library.start_quiz_link">
+              Làm trắc nghiệm Kanji
+              <ArrowUpRight className="ml-1 h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
       </header>
 
       <nav
@@ -180,42 +206,71 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
         </Link>
       </nav>
 
-      <div className="relative mt-6 md:mt-8">
-        <label htmlFor="kanji-search" className="sr-only">
-          Tìm kiếm kanji
-        </label>
-        <Search
-          className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          id="kanji-search"
-          type="search"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            resetPaging();
-          }}
-          placeholder="Tìm theo kanji, cách đọc, Hán Việt, nghĩa hoặc từ ghép… (vd: 学, がく, học)"
-          className="h-12 rounded-lg bg-card pl-11 pr-12 text-base"
-          data-ocid="kanji_library.search_input"
-          autoComplete="off"
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => {
-              setQuery("");
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center md:mt-8">
+        <div className="relative flex-1">
+          <label htmlFor="kanji-search" className="sr-only">
+            Tìm kiếm kanji
+          </label>
+          <Search
+            className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            id="kanji-search"
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
               resetPaging();
             }}
-            aria-label="Xóa tìm kiếm"
-            className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-smooth hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            data-ocid="kanji_library.search_clear_button"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )}
+            placeholder="Tìm theo kanji, cách đọc, Hán Việt, nghĩa hoặc từ ghép… (vd: 学, がく, học)"
+            className="h-12 rounded-lg bg-card pl-11 pr-12 text-base"
+            data-ocid="kanji_library.search_input"
+            autoComplete="off"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                resetPaging();
+              }}
+              aria-label="Xóa tìm kiếm"
+              className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-smooth hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              data-ocid="kanji_library.search_clear_button"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant={showDrawPad ? "default" : "outline"}
+          onClick={() => setShowDrawPad((prev) => !prev)}
+          aria-expanded={showDrawPad}
+          className="min-h-12 shrink-0 gap-2 rounded-lg"
+          data-ocid="kanji_library.draw_toggle_button"
+        >
+          <PenTool className="h-4 w-4" aria-hidden="true" />
+          Vẽ tay
+        </Button>
       </div>
+
+      {showDrawPad ? (
+        <div
+          className="mt-4 rounded-xl border border-border bg-card p-4 shadow-subtle"
+          data-ocid="kanji_library.draw_panel"
+        >
+          <GenkoyoshiCanvas
+            mode="freehand"
+            onSelectCandidate={(kanji) => {
+              setQuery(kanji);
+              setTab("kanji");
+              resetPaging();
+            }}
+          />
+        </div>
+      ) : null}
 
       <fieldset
         className="mt-4 min-w-0 border-0 p-0"
@@ -290,6 +345,7 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
                     entry={entry}
                     index={i + 1}
                     compounds={compoundsByKanjiId.get(entry.id) ?? []}
+                    onOpenDetail={setDetailEntry}
                   />
                 ))}
               </div>
@@ -329,6 +385,25 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
           )}
         </TabsContent>
       </Tabs>
+
+      <KanjiDetailSheet
+        entry={detailEntry}
+        compounds={
+          detailEntry ? (compoundsByKanjiId.get(detailEntry.id) ?? []) : []
+        }
+        onClose={() => setDetailEntry(null)}
+      />
+
+      <KanjiWritingSheetDialog
+        open={showPrintSheet}
+        onOpenChange={setShowPrintSheet}
+        entries={kanjiResults}
+        lessonLabel={
+          lesson === ALL_LESSONS
+            ? `JLPT ${pack.manifest.level.toUpperCase()}`
+            : `Bài ${lesson}`
+        }
+      />
     </section>
   );
 }

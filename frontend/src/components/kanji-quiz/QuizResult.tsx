@@ -1,6 +1,6 @@
 import { HankoStamp } from "@/components/motion/HankoStamp";
 import { Button } from "@/components/ui/button";
-import { RotateCcw, Settings2 } from "lucide-react";
+import { PenTool, RotateCcw, Settings2 } from "lucide-react";
 import { Explanation } from "./Explanation";
 import { QuizHistory } from "./QuizHistory";
 import type { QuizQuestion } from "./quizEngine";
@@ -14,6 +14,7 @@ export function QuizResult({
   onRetrySave,
   onRetry,
   onChangeMode,
+  onInspectKanji,
 }: {
   questions: QuizQuestion[];
   answers: number[];
@@ -21,6 +22,7 @@ export function QuizResult({
   onRetrySave: () => void;
   onRetry: () => void;
   onChangeMode: () => void;
+  onInspectKanji?: (kanjiId: string) => void;
 }) {
   const wrong = questions.filter((q, i) => answers[i] !== q.correctIndex);
   const total = questions.length;
@@ -154,6 +156,19 @@ export function QuizResult({
                     </span>
                   </p>
                   <Explanation item={q.item} />
+                  {onInspectKanji && q.item.kind === "kanji" ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onInspectKanji(q.item.id)}
+                      className="mt-3 min-h-11 gap-1.5"
+                      data-ocid={`kanji_quiz.wrong.detail.${i + 1}`}
+                    >
+                      <PenTool className="h-4 w-4" aria-hidden="true" />
+                      Xem nét viết & mẹo nhớ
+                    </Button>
+                  ) : null}
                 </li>
               );
             })}
