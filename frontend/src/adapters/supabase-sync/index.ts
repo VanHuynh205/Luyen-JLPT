@@ -655,64 +655,66 @@ export function createSupabaseProgressRemote(
       const pushChunkWithBisect = async (
         kind: ProgressKind,
         meta: KindSyncMeta,
-        chunk: BatchItem[],
+        initialChunk: BatchItem[],
       ): Promise<void> => {
-        throwIfAborted(signal);
-        const { error } = await client
-          .from(kind)
-          .upsert(
-            chunk.map((item) => toWire(item.row)),
-            {
-              onConflict: meta.onConflict,
-              ignoreDuplicates: meta.ignoreDuplicates,
-            },
-          )
-          .abortSignal(signal);
-        if (!error) {
-          recordAccepted(chunk);
-          return;
-        }
-
-        if (kind === "exam_attempts" && isExamConflictError(error)) {
-          if (chunk.length === 1 && isExamAttemptRow(chunk[0].row)) {
-            try {
-              await resolveExamAttemptConflict(
-                client,
-                owner,
-                chunk[0].row,
-                error,
-                signal,
-              );
-              recordAccepted(chunk);
-            } catch (resolveError) {
-              const rejection = deterministicRejectionError(resolveError);
-              if (rejection) {
-                recordRejected(chunk[0], rejection);
-              } else {
-                throw resolveError;
-              }
-            }
-            return;
+        const queue: BatchItem[][] = [initialChunk];
+        while (queue.length > 0) {
+          const chunk = queue.shift()!;
+          throwIfAborted(signal);
+          const { error } = await client
+            .from(kind)
+            .upsert(
+              chunk.map((item) => toWire(item.row)),
+              {
+                onConflict: meta.onConflict,
+                ignoreDuplicates: meta.ignoreDuplicates,
+              },
+            )
+            .abortSignal(signal);
+          if (!error) {
+            recordAccepted(chunk);
+            continue;
           }
+
+          if (kind === "exam_attempts" && isExamConflictError(error)) {
+            if (chunk.length === 1 && isExamAttemptRow(chunk[0].row)) {
+              try {
+                await resolveExamAttemptConflict(
+                  client,
+                  owner,
+                  chunk[0].row,
+                  error,
+                  signal,
+                );
+                recordAccepted(chunk);
+              } catch (resolveError) {
+                const rejection = deterministicRejectionError(resolveError);
+                if (rejection) {
+                  recordRejected(chunk[0], rejection);
+                } else {
+                  throw resolveError;
+                }
+              }
+              continue;
+            }
+            const mid = Math.ceil(chunk.length / 2);
+            queue.push(chunk.slice(0, mid), chunk.slice(mid));
+            continue;
+          }
+
+          const rejection = deterministicRejectionError(error);
+          if (!rejection) {
+            throw error;
+          }
+
+          if (chunk.length === 1) {
+            recordRejected(chunk[0], rejection);
+            continue;
+          }
+
           const mid = Math.ceil(chunk.length / 2);
-          await pushChunkWithBisect(kind, meta, chunk.slice(0, mid));
-          await pushChunkWithBisect(kind, meta, chunk.slice(mid));
-          return;
+          queue.push(chunk.slice(0, mid), chunk.slice(mid));
         }
-
-        const rejection = deterministicRejectionError(error);
-        if (!rejection) {
-          throw error;
-        }
-
-        if (chunk.length === 1) {
-          recordRejected(chunk[0], rejection);
-          return;
-        }
-
-        const mid = Math.ceil(chunk.length / 2);
-        await pushChunkWithBisect(kind, meta, chunk.slice(0, mid));
-        await pushChunkWithBisect(kind, meta, chunk.slice(mid));
       };
 
       try {

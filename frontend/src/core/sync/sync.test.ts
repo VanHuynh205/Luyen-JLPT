@@ -8,6 +8,7 @@ import {
   progressStore,
 } from "../../adapters/local-store/progress";
 import { createSupabaseProgressRemote } from "../../adapters/supabase-sync";
+import { PROGRESS_KINDS } from "../progress";
 
 const scope = { owner: "signed-in", level: "n4" } as const;
 const newer = "2026-11-22T01:00:00.123457Z";
@@ -618,5 +619,89 @@ it("keeps PGRST204 ops pending for retry while quarantining 23502 ops with code 
   expect(quarantined[0]).toMatchObject({
     itemId: "card-pgrst",
     reason: "23502",
+  });
+});
+
+it("drains a 100-row batch with a head-of-batch 23514 row under slow 1450ms/POST latency without stalling pull()", async () => {
+  const ownerId = "10a99891-7c81-46e4-abcd-2b9095c49de1";
+  const ownerScope = { owner: ownerId, level: "n4" } as const;
+  for (let index = 0; index < 100; index += 1) {
+    await progressStore.setCardStatus(
+      ownerScope,
+      `card-${String(index).padStart(3, "0")}`,
+      true,
+    );
+  }
+
+  let postsThisTurn = 0;
+  let totalGets = 0;
+  const acceptedIds = new Set<string>();
+  const client = createClient("https://sync.test", "test-key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input, init) => {
+        const req = new Request(input, init);
+        if (req.method === "GET") {
+          totalGets += 1;
+          return Response.json([]);
+        }
+        postsThisTurn += 1;
+        // At 1,450ms/POST against the 10s batch deadline, the 7th POST hits timeout.
+        if (postsThisTurn >= 7) {
+          throw new DOMException("The operation timed out.", "TimeoutError");
+        }
+        const body = (await req.json()) as Array<{ item_id: string }>;
+        if (body.some((row) => row.item_id === "card-000")) {
+          return Response.json(
+            {
+              code: "23514",
+              message: "head row check violation",
+              details: null,
+              hint: null,
+            },
+            { status: 400 },
+          );
+        }
+        for (const row of body) acceptedIds.add(row.item_id);
+        return Response.json(null);
+      },
+    },
+  });
+
+  const onComplete = vi.fn();
+  const sync = createProgressSync({
+    owner: ownerId,
+    store: progressStore,
+    remote: createSupabaseProgressRemote(client),
+    onComplete,
+  });
+
+  // Turn 1: BFS accepts healthy right halves ([50..100) + [25..50) = 75 rows) before timeout and still runs pull().
+  postsThisTurn = 0;
+  await sync.syncNow();
+  expect(totalGets).toBe(PROGRESS_KINDS.length);
+  expect(onComplete).not.toHaveBeenCalled();
+  const pendingAfterTurn1 = await progressStore.listPending(ownerId, 100);
+  expect(pendingAfterTurn1.length).toBeLessThan(100);
+  expect(pendingAfterTurn1.length).toBe(25);
+
+  // Subsequent turns shrink the remaining subset until 99 valid rows are accepted and card-000 is quarantined.
+  for (let turn = 2; turn <= 5; turn += 1) {
+    if ((await progressStore.listPending(ownerId, 100)).length === 0) break;
+    postsThisTurn = 0;
+    await sync.syncNow();
+  }
+
+  expect(await progressStore.listPending(ownerId, 100)).toEqual([]);
+  expect(acceptedIds.size).toBe(99);
+  expect(acceptedIds.has("card-000")).toBe(false);
+  expect(onComplete).toHaveBeenCalledTimes(1);
+
+  const quarantined = (await db.settings.get(outboxRejectedKey(ownerId)))
+    ?.value as Array<{ itemId: string; reason: string }>;
+  expect(quarantined).toHaveLength(1);
+  expect(quarantined[0]).toMatchObject({
+    itemId: "card-000",
+    reason: "23514",
   });
 });
