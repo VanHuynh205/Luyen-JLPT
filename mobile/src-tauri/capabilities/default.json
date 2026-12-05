@@ -10,6 +10,22 @@
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "deep-link:allow-get-current",
+    {
+      "identifier": "fs:allow-read-file",
+      "allow": [{ "path": "$APPDATA/extensions/**" }]
+    },
+    {
+      "identifier": "fs:allow-write-file",
+      "allow": [{ "path": "$APPDATA/extensions/**" }]
+    },
+    {
+      "identifier": "fs:allow-mkdir",
+      "allow": [{ "path": "$APPDATA/extensions/**" }]
+    },
+    {
+      "identifier": "fs:allow-remove",
+      "allow": [{ "path": "$APPDATA/extensions/**" }]
+    },
     "notification:allow-is-permission-granted",
     "notification:allow-request-permission",
     "notification:allow-notify",
@@ -23,6 +39,7 @@
           "url": "https://[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9].supabase.co/auth/v1/authorize[?]*"
         },
         { "url": "https://www.edrdg.org/wiki/KANJIDIC_Project.html" },
+        { "url": "https://github.com/mifunetoshiro/kanjium" },
         { "url": "https://creativecommons.org/licenses/by-sa/4.0/" },
         { "url": "https://github.com/VanHuynh205/Luyen-JLPT/releases" }
       ]

@@ -10,6 +10,22 @@
     "core:event:allow-unlisten",
     "core:resources:allow-close",
     "deep-link:allow-get-current",
+    {
+      "identifier": "fs:allow-read-file",
+      "allow": [{ "path": "$APPDATA/extensions/**" }]
+    },
+    {
+      "identifier": "fs:allow-write-file",
+      "allow": [{ "path": "$APPDATA/extensions/**" }]
+    },
+    {
+      "identifier": "fs:allow-mkdir",
+      "allow": [{ "path": "$APPDATA/extensions/**" }]
+    },
+    {
+      "identifier": "fs:allow-remove",
+      "allow": [{ "path": "$APPDATA/extensions/**" }]
+    },
     "notification:allow-is-permission-granted",
     "notification:allow-request-permission",
     "notification:allow-notify",
@@ -24,6 +40,9 @@
         },
         {
           "url": "https://www.edrdg.org/wiki/KANJIDIC_Project.html"
+        },
+        {
+          "url": "https://github.com/mifunetoshiro/kanjium"
         },
         {
           "url": "https://creativecommons.org/licenses/by-sa/4.0/"

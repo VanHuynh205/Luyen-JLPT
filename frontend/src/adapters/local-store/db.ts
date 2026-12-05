@@ -6,6 +6,10 @@ import type {
   ExamSectionAttemptSummary,
   ExamSectionKey,
 } from "../../core/exam/types";
+import type {
+  ExtensionPackId,
+  InstalledExtensionMeta,
+} from "../../core/extensions/types";
 import type { ProgressKind, ProgressRow } from "../../core/progress";
 import type {
   SrsCardRecord,
@@ -41,12 +45,19 @@ type ExamPackRow = {
   sha256: string;
 };
 
-// Reserved AD-14 v4 store row shapes (fully modeled in Epic 9-11)
-type ExtensionPackPlaceholder = {
-  packId: string;
-  entryKey: string;
-  [key: string]: unknown;
-};
+export type ExtensionPackRow =
+  | {
+      packId: ExtensionPackId;
+      entryKey: "__meta__";
+      meta: InstalledExtensionMeta;
+    }
+  | {
+      packId: ExtensionPackId;
+      entryKey: string;
+      blob: Blob;
+    };
+
+// Reserved AD-14 v4 store row shapes (fully modeled in Epic 10-11)
 type UserMnemonicPlaceholder = {
   owner: string;
   level: Level;
@@ -109,7 +120,7 @@ export const db = new Dexie("luyen-jlpt") as Dexie & {
   activeExamDrafts: Table<ActiveExamDraft, [string, Level, string]>;
   srsCards: Table<SrsCardRecord, [string, Level, SrsCardType, string]>;
   srsReviews: Table<SrsReviewRecord, string>;
-  extensionPacks: Table<ExtensionPackPlaceholder, [string, string]>;
+  extensionPacks: Table<ExtensionPackRow, [string, string]>;
   userMnemonics: Table<UserMnemonicPlaceholder, [string, Level, string]>;
   notebooks: Table<NotebookPlaceholder, string>;
   notebookItems: Table<NotebookItemPlaceholder, string>;
