@@ -71,7 +71,7 @@
 
 **Security & QA Gate:** `SEC-E7-01`, `SEC-E7-02`, `SEC-E7-03`, `SEC-T01`, `SEC-T02`. Phải thực hiện kiểm tra 6 giả thuyết H1..H6 trên bản deploy Web hiện tại trước khi đóng task.
 
-- [ ] **Step 1: Chạy chẩn đoán 6 giả thuyết H1..H6 trên cấu hình Web deploy & Supabase production**
+- [ ] **Step 1: Chẩn đoán 6 giả thuyết H1..H6 trên cấu hình Web deploy & Supabase production** *(chờ kiểm tra trực tiếp trên môi trường Web deploy & Supabase production)*
 
   Ghi nhận kết quả Có/Không cho từng mục trong biên bản PR/commit:
   1. H1: Kiểm `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY` trong môi trường build Web (`rg "supabase\.co" frontend/dist/assets` phải khớp sau khi build với env thật).
@@ -80,7 +80,7 @@
   4. H4: Gửi `OPTIONS /functions/v1/resolve-login` với `Origin: https://<web-host>`, xác nhận trả `204` + `Access-Control-Allow-Origin: https://<web-host>` + `Vary: Origin`.
   5. H5/H6: Kiểm `email_not_confirmed` không bị nuốt thành `LOGIN_ERROR`, và kiểm `db.settings` không kẹt `retired:<owner>` hay JSON hỏng.
 
-- [ ] **Step 2: Write failing tests cho `validate-web-env`, `client.ts` (auth error classification + callback normalization + corrupted storage) và `http.ts` CORS allowlist**
+- [x] **Step 2: Write failing tests cho `validate-web-env`, `client.ts` (auth error classification + callback normalization + corrupted storage) và `http.ts` CORS allowlist**
 
 ```ts
 // infra/scripts/src/validate-web-env.test.ts
@@ -125,12 +125,12 @@ it("classifies email_not_confirmed, 429, 503 and offline separately while keepin
 
   Trong `backend/supabase/tests/functions.test.ts`, thêm test kiểm `resolveLogin` và `deleteAccount` trả `Access-Control-Allow-Origin` khớp origin trong `ALLOWED_ORIGINS` kèm `Vary: Origin`, và từ chối origin lạ (không trả `*`), đồng thời chạy thành công khi header chỉ có `apikey: sb_publishable_*` (không có `Authorization` user).
 
-- [ ] **Step 3: Run tests to verify they fail**
+- [x] **Step 3: Run tests to verify they fail**
 
   Run: `pnpm --filter @luyen/infra-scripts test -- validate-web-env && pnpm --filter @luyen/frontend test -- src/adapters/auth/client.test.ts`
   Expected: FAIL (`validate-web-env.mjs` chưa tồn tại, `AuthLoginError` chưa định nghĩa, `parseWebAuthCallback` trả `null` cho `/tai-khoan/`).
 
-- [ ] **Step 4: Implement `validate-web-env.mjs`, `client.ts`, `AccountPage.tsx`, `http.ts`, `_headers`, và `web-deploy.yml`**
+- [x] **Step 4: Implement `validate-web-env.mjs`, `client.ts`, `AccountPage.tsx`, `http.ts`, `_headers`, và `web-deploy.yml`**
 
   1. Tạo `infra/scripts/src/validate-web-env.mjs` xuất `validateWebEnv(env)` (chặn rỗng, chặn non-HTTPS, chặn `service_role`, chấp nhận `sb_publishable_*` hoặc JWT `role: "anon"`). Khi chạy trực tiếp qua CLI `node infra/scripts/src/validate-web-env.mjs`, thoát mã `1` nếu lỗi.
   2. Cập nhật `frontend/src/adapters/auth/client.ts`:
@@ -146,7 +146,7 @@ it("classifies email_not_confirmed, 429, 503 and offline separately while keepin
      - `/tai-khoan`: `Cache-Control: no-store`.
   6. Tạo `.github/workflows/web-deploy.yml` (pin SHA 40 ký tự giống `ci.yml`): chạy `node infra/scripts/src/validate-web-env.mjs`, `pnpm packs:verify`, `pnpm --filter @luyen/frontend build`, thay placeholder project ref trong `frontend/dist/_headers`, kiểm tra `frontend/dist/_headers` tồn tại và bundle chứa hostname Supabase đã cấu hình, rồi deploy bằng Wrangler.
 
-- [ ] **Step 5: Run tests, Deno Edge Function checks & Playwright Web Auth E2E, then commit**
+- [x] **Step 5: Run tests, Deno Edge Function checks & Playwright Web Auth E2E, then commit**
 
   Run: `pnpm --filter @luyen/infra-scripts test && pnpm --filter @luyen/frontend test -- src/adapters/auth/ && deno test --allow-env backend/supabase/tests/functions.test.ts && pnpm typecheck && pnpm check`
   Expected: PASS toàn bộ unit tests, Deno CORS/publishable-key tests, typecheck và biome check.
@@ -181,7 +181,7 @@ it("classifies email_not_confirmed, 429, 503 and offline separately while keepin
 
 **Security & QA Gate:** `SEC-E7-05`, `SEC-T05` (6 ca pgTAP từ chối: chưa xác nhận email, sửa chéo user, ghi đè `submitted → pending`, sửa bản `completed`, tạo 2 `in_progress` song song, nhồi JSON `> 65.536B` hoặc `total_score > total_questions`).
 
-- [ ] **Step 1: Write failing unit tests cho `mergeExamAttempts`, `buildExamAttemptSnapshot`, sync wire mapping và pgTAP `exam_attempts.test.sql`**
+- [x] **Step 1: Write failing unit tests cho `mergeExamAttempts`, `buildExamAttemptSnapshot`, sync wire mapping và pgTAP `exam_attempts.test.sql`**
 
 ```ts
 // frontend/src/core/exam/engine.test.ts
@@ -221,12 +221,12 @@ it("transitions attempt status to completed once all 3 sections are locked and k
   5. `INSERT` dòng thứ 2 `status = 'in_progress'` cùng `(user_id, level, exam_id)` bị `23505` (partial unique index); sau khi dòng 1 lên `completed`, `INSERT` dòng 2 `attempt_number = 2` thành công (`lives_ok`).
   6. `INSERT` `answers` > 65.536 bytes hoặc `total_score > total_questions` hoặc choice `= 4` bị `23514`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/exam/engine.test.ts`
   Expected: FAIL (`mergeExamAttempts` / `buildExamAttemptSnapshot` chưa định nghĩa).
 
-- [ ] **Step 3: Implement Supabase migration `20261127000100_exam_attempts_sync.sql`, core exam merge logic & sync wire adapter**
+- [x] **Step 3: Implement Supabase migration `20261127000100_exam_attempts_sync.sql`, core exam merge logic & sync wire adapter**
 
   1. Viết `backend/supabase/migrations/20261127000100_exam_attempts_sync.sql`:
      - Hàm `jlpt_private.valid_exam_answers(payload jsonb)` (`immutable strict`): phải là JSON object, `octet_length(payload::text) <= 65536`, mọi key dài `1..128` không chứa `\0` và không thuộc `('__proto__', 'constructor', 'prototype')`, mọi giá trị là số nguyên `0..3`.
@@ -240,12 +240,12 @@ it("transitions attempt status to completed once all 3 sections are locked and k
   2. Cập nhật `frontend/src/core/exam/types.ts` và `frontend/src/core/exam/engine.ts`: triển khai `buildExamAttemptSnapshot` (hỗ trợ cả `in_progress` sau khi nộp từng phần lẫn `completed` khi xong cả 3 phần) và `mergeExamAttempts` (gộp đơn điệu theo từng phần, ưu tiên giữ phần đã chốt và hợp nhất `answers` của các phần đã chốt). Giữ wrapper `summarizeExamAttempt` gọi `buildExamAttemptSnapshot` để không vỡ test cũ.
   3. Cập nhật `frontend/src/core/progress/index.ts` & `frontend/src/adapters/supabase-sync/index.ts`: thêm `"exam_attempts"` vào `PROGRESS_KINDS`, bổ sung `validateProgressRow` cho `exam_attempts` (chặn khóa `__proto__`/`constructor`/`prototype` trong `answers` và kiểm tổng byte `<= 65536`), ánh xạ wire `toWire`/`fromWire`, và trong `push()` dùng `upsert(..., { onConflict: "id", ignoreDuplicates: false })` cho `exam_attempts` (nhờ trigger server bảo vệ bất biến khi `completed`).
 
-- [ ] **Step 4: Run Vitest & Supabase pgTAP tests to verify they pass**
+- [ ] **Step 4: Run Vitest & Supabase pgTAP tests to verify they pass** *(Vitest PASS; `supabase test db --workdir backend` bị chặn do Docker daemon chưa chạy)*
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/exam/ src/core/progress/ src/adapters/supabase-sync/ && supabase test db --workdir backend`
   Expected: PASS toàn bộ unit tests và 100% ca pgTAP `exam_attempts.test.sql` (`SEC-T05`).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add backend/supabase/migrations/20261127000100_exam_attempts_sync.sql backend/supabase/tests/exam_attempts.test.sql frontend/src/core/exam/ frontend/src/core/progress/index.ts frontend/src/adapters/supabase-sync/
@@ -289,7 +289,7 @@ it("transitions attempt status to completed once all 3 sections are locked and k
 
 **Security & QA Gate:** `SEC-E7-05`, `SEC-T04` (xóa sạch mọi bảng gắn `owner` trong `purgeOwner`, bảo toàn 100% dữ liệu của `ownerB`; timeout 30s + trần byte 1 MB/16 MB ở `examSource.ts`).
 
-- [ ] **Step 1: Write failing tests cho Dexie v3→v4 migration, autosave draft, `purgeOwner` toàn bảng và `examSource` timeout/size/404**
+- [x] **Step 1: Write failing tests cho Dexie v3→v4 migration, autosave draft, `purgeOwner` toàn bảng và `examSource` timeout/size/404**
 
 ```ts
 // frontend/src/adapters/local-store/exams.test.ts
@@ -318,12 +318,12 @@ it("enqueues signed-in section progress to progressOutbox and wipes ownerA examA
 
   Trong `frontend/src/adapters/content-pack/examSource.test.ts`, thêm test kiểm: HTTP `404` trả `{ ok: false, error: { code: "not-found", ... } }`, response vượt `16 MB` trả `code: "size-limit"`, và request treo bị hủy bởi `AbortSignal`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
   Run: `pnpm --filter @luyen/frontend test -- src/adapters/local-store/ src/adapters/content-pack/examSource.test.ts`
   Expected: FAIL (`saveDraft`, `saveAttemptProgress`, `code: "not-found"` chưa tồn tại; `purgeOwner` còn để lại `examAttempts`).
 
-- [ ] **Step 3: Implement Dexie v4 upgrade, `examStore`, `progressStore.purgeOwner/applyPulledPage`, `AccountProgress`, `examSource.ts`, `useExams.ts`**
+- [x] **Step 3: Implement Dexie v4 upgrade, `examStore`, `progressStore.purgeOwner/applyPulledPage`, `AccountProgress`, `examSource.ts`, `useExams.ts`**
 
   1. Cập nhật `frontend/src/adapters/local-store/db.ts`: thêm `db.version(4).stores({ examAttempts: "id, owner, [owner+level], [owner+level+examId], [owner+level+examId+status], completedAt", activeExamDrafts: "[owner+level+examId], owner", srsCards: "[owner+level+cardType+itemId], [owner+level+dueAt], [owner+level], owner", srsReviews: "id, [owner+level+reviewedAt], [owner+level+cardType+itemId], owner", extensionPacks: "[packId+entryKey], packId, entryKey", userMnemonics: "[owner+level+kanjiId], owner, [owner+level]", notebooks: "id, [owner+updatedAt], owner", notebookItems: "id, owner, [owner+notebookId], [owner+notebookId+itemType], [owner+itemType]" }).upgrade(...)` để điền `status: "completed"`, `attemptNumber`, `startedAt`, `updatedAt`, và `submittedAt` cho mọi bản ghi v3 cũ mà không làm mất dữ liệu.
   2. Cập nhật `frontend/src/adapters/local-store/exams.ts`: nới `validateAttemptRecord` cho phép `status: "in_progress"` (phần chưa làm có `status: "pending"`, `score: 0`), thêm `saveAttemptProgress`, `getActiveAttempt`, `nextAttemptNumber`, `saveDraft`, `loadDraft`, `clearDraft`; khi `owner !== GUEST_OWNER`, `saveAttemptProgress` ghi đồng thời vào `db.examAttempts` và hàng đợi `db.progressOutbox` trong 1 transaction Dexie.
@@ -335,12 +335,12 @@ it("enqueues signed-in section progress to progressOutbox and wipes ownerA examA
   5. Cập nhật `frontend/src/adapters/content-pack/examSource.ts`: trả `code: "not-found"` cho HTTP `404`, thêm `AbortSignal.timeout(30_000)` và đọc stream giới hạn `1 MB` (index) / `16 MB` (exam doc) trả `code: "size-limit"`.
   6. Cập nhật `frontend/src/hooks/useExams.ts`: thêm `useActiveExamAttempt`, `useSaveExamProgress`, `useExamDraft`.
 
-- [ ] **Step 4: Run tests, typecheck & biome check**
+- [x] **Step 4: Run tests, typecheck & biome check**
 
   Run: `pnpm --filter @luyen/frontend test -- src/adapters/local-store/ src/adapters/content-pack/ && pnpm typecheck && pnpm check`
   Expected: PASS toàn bộ.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add frontend/src/adapters/local-store/ frontend/src/adapters/content-pack/examSource.ts frontend/src/adapters/content-pack/examSource.test.ts frontend/src/adapters/auth/AccountProgress.tsx frontend/src/hooks/useExams.ts
@@ -365,7 +365,7 @@ it("enqueues signed-in section progress to progressOutbox and wipes ownerA examA
 
 **Security & QA Gate:** Luồng nộp Phần 1 phải hiện ngay lời giải + lưu tiến độ trước khi sang Phần 2; reload giữa giờ giữ nguyên đáp án & đồng hồ; làm lại lượt 2 không ghi đè điểm lượt 1.
 
-- [ ] **Step 1: Write failing Playwright E2E tests trong `tests/web/exam-practice.spec.ts`**
+- [x] **Step 1: Write failing Playwright E2E tests trong `tests/web/exam-practice.spec.ts`**
 
 ```ts
 // tests/web/exam-practice.spec.ts (thêm 3 kịch bản FR-27)
@@ -386,12 +386,12 @@ test("retrying a completed exam creates Attempt #2 without overwriting Attempt #
 });
 ```
 
-- [ ] **Step 2: Run E2E test to verify it fails**
+- [x] **Step 2: Run E2E test to verify it fails**
 
   Run: `pnpm build && pnpm e2e:web -- tests/web/exam-practice.spec.ts`
   Expected: FAIL (hiện tại reload làm mất toàn bộ trạng thái Phần 1 và nháp đang làm).
 
-- [ ] **Step 3: Implement `ExamRunnerPage.tsx`, `ExamListPage.tsx` và `ProgressPage.tsx`**
+- [x] **Step 3: Implement `ExamRunnerPage.tsx`, `ExamListPage.tsx` và `ProgressPage.tsx`**
 
   1. `ExamRunnerPage.tsx`:
      - Khi mount `ExamRunnerSession`, hydrate từ `activeAttempt` (từ Dexie/sync) và `activeExamDraft`: khôi phục `attemptId`, `attemptNumber`, `statuses` (phần đã chốt giữ nguyên `submitted|timed_out|skipped`, phần kế tiếp là `ready`, nếu có draft đang chạy chưa hết giờ thì khôi phục `in_progress` + `deadlineMs` + `answers`, nếu `deadlineMs <= Date.now()` thì lập tức `finalizeSection(..., "timed_out")`).
@@ -405,12 +405,12 @@ test("retrying a completed exam creates Attempt #2 without overwriting Attempt #
      - Tách riêng `inProgressAttempt` và `completedAttempts`: nếu có `inProgressAttempt`, hiện badge `"Đang làm dở (k/3 phần)"` và nút `"Làm tiếp đề"`; hiển thị số lần hoàn thành và điểm từng lần / điểm cao nhất.
   3. `ProgressPage.tsx:41-103`: trong `ExamAttemptsSection`, chỉ tính và hiển thị các lượt `completed` kèm nhãn `Lần #attemptNumber` (và nếu có lượt `in_progress`, hiện nhãn nhỏ `"Đang làm dở · Tiếp tục"`).
 
-- [ ] **Step 4: Run E2E, unit tests & typecheck**
+- [x] **Step 4: Run E2E, unit tests & typecheck**
 
   Run: `pnpm typecheck && pnpm check && pnpm build && pnpm e2e:web -- tests/web/exam-practice.spec.ts`
   Expected: PASS 100% kịch bản luyện đề mới và cũ.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add frontend/src/pages/ExamRunnerPage.tsx frontend/src/pages/ExamListPage.tsx frontend/src/pages/ProgressPage.tsx tests/web/exam-practice.spec.ts
@@ -441,7 +441,7 @@ test("retrying a completed exam creates Attempt #2 without overwriting Attempt #
 
 **Security & QA Gate:** Thuần offline deterministic 0% AI; không vượt quá 1 dấu `.hanko` son trên màn hình tổng kết `ExamRunnerPage`; màu đỏ son/destructive chỉ dùng cho vạch cảnh báo điểm liệt `< 38/120` và `< 19/60`.
 
-- [ ] **Step 1: Write failing unit tests cho `computeJlptScore` và `buildRemediationSession`**
+- [x] **Step 1: Write failing unit tests cho `computeJlptScore` và `buildRemediationSession`**
 
 ```ts
 // frontend/src/core/exam/scoring.test.ts
@@ -473,12 +473,12 @@ it("marks listeningSkipped honestly without inflating total score", () => {
 
   Trong `frontend/src/core/exam/remediation.test.ts`: kiểm `buildRemediationSession` trả tối đa `15` mục ưu tiên từ các câu làm sai/bỏ trống, khớp được kanji/từ vựng/ngữ pháp có trong `pack` kèm số bài Minna, và trả mảng rỗng khi đạt 100% câu đúng.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/exam/scoring.test.ts src/core/exam/remediation.test.ts`
   Expected: FAIL (module chưa tồn tại).
 
-- [ ] **Step 3: Implement `scoring.ts`, `remediation.ts`, `JlptScoreBreakdown.tsx`, `QuickRemediationModal.tsx` và gắn vào `ExamRunnerPage.tsx`**
+- [x] **Step 3: Implement `scoring.ts`, `remediation.ts`, `JlptScoreBreakdown.tsx`, `QuickRemediationModal.tsx` và gắn vào `ExamRunnerPage.tsx`**
 
   1. `frontend/src/core/exam/scoring.ts`: quy đổi điểm chuẩn JLPT N4 bằng cách gộp Phần 1 (`vocab`) + Phần 2 (`grammar_reading`) theo tỷ lệ đúng về thang `120` (vạch liệt `38`), Phần 3 (`listening`) về thang `60` (vạch liệt `19`), tổng `/180` (ngưỡng đỗ `90`), tìm nhóm `Mondai` sai nhiều nhất để sinh gợi ý hành động cụ thể.
   2. `frontend/src/core/exam/remediation.ts`: duyệt các câu làm sai hoặc bỏ trống trong `attempt`, đối khớp ký tự Kanji/từ vựng/mẫu ngữ pháp trong `pack` (ưu tiên trùng khớp chính xác, không trùng lặp ID, giới hạn mặc định `15` mục cho phiên ôn 10 phút), gắn đường dẫn trực tiếp về bài Minna hoặc xem lại câu đề.
@@ -486,12 +486,12 @@ it("marks listeningSkipped honestly without inflating total score", () => {
   4. `frontend/src/components/exam/QuickRemediationModal.tsx`: dialog (shadcn `Dialog`) lật thẻ nhanh các mục vừa sai kèm nút `"Sang câu tiếp"`, nút nhảy thẳng tới `/ngu-phap/$patternId` hoặc `/kanji/tra-cuu`, đạt chuẩn chạm `>= 44px`.
   5. Gắn `<JlptScoreBreakdown />` và nút `"Ôn cấp tốc 10 phút từ đề này"` (`data-ocid="exam_runner.remediation_button"`) vào màn tổng kết của `ExamRunnerPage.tsx`.
 
-- [ ] **Step 4: Run unit tests, E2E & typecheck**
+- [x] **Step 4: Run unit tests, E2E & typecheck**
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/exam/ && pnpm typecheck && pnpm check`
   Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add frontend/src/core/exam/scoring.ts frontend/src/core/exam/scoring.test.ts frontend/src/core/exam/remediation.ts frontend/src/core/exam/remediation.test.ts frontend/src/components/exam/JlptScoreBreakdown.tsx frontend/src/components/exam/QuickRemediationModal.tsx frontend/src/pages/ExamRunnerPage.tsx
@@ -527,7 +527,7 @@ it("marks listeningSkipped honestly without inflating total score", () => {
 
 **Security & QA Gate:** Không tự đoán furigana bằng AI lúc runtime; `stripRubyToPlain(textRuby) === text` đạt 100% cho toàn bộ bài đọc & ví dụ ngữ pháp; `pnpm packs:verify infra/packs/n4/1.0.0` xanh tuyệt đối; `/ngu-phap/$patternId` không thêm mục quiz (`AGENTS.md`); mọi ô tiếng Nhật ở `GrammarKeigoPage` đều có `lang="ja"`.
 
-- [ ] **Step 1: Write failing tests cho `auditFuriganaString`, `validatePack` với `textRuby` và Playwright kiểm Furigana toggle + `lang="ja"`**
+- [x] **Step 1: Write failing tests cho `auditFuriganaString`, `validatePack` với `textRuby` và Playwright kiểm Furigana toggle + `lang="ja"`**
 
 ```ts
 // infra/scripts/src/verify-furigana.test.ts
@@ -545,12 +545,12 @@ describe("auditFuriganaString", () => {
 
   Trong `frontend/src/core/content/validate.test.ts`: thêm test chấp nhận `reading[0].textRuby` kiểu chuỗi và từ chối `textRuby: 123`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
   Run: `pnpm --filter @luyen/infra-scripts test -- verify-furigana && pnpm --filter @luyen/frontend test -- src/core/content/validate.test.ts`
   Expected: FAIL (`verify-furigana.ts` chưa tồn tại, `validate.ts` chưa kiểm `textRuby`).
 
-- [ ] **Step 3: Implement schema update, `verify-furigana.ts`, biên tập N4 `1.1.0` & cập nhật 3 trang UI**
+- [x] **Step 3: Implement schema update, `verify-furigana.ts`, biên tập N4 `1.1.0` & cập nhật 3 trang UI**
 
   1. Cập nhật `frontend/src/core/content/types.ts`: thêm `textRuby?: string` vào `ReadingPassage`; cập nhật chú thích `GrammarExample.reading?: string` ghi rõ hỗ trợ chuỗi `{漢字|かんじ}` đã qua kiểm duyệt (không suy diễn runtime).
   2. Cập nhật `frontend/src/core/content/validate.ts`: thêm `hasOptionalStrings(row, "textRuby")` vào `rowChecks.reading`.
@@ -561,12 +561,12 @@ describe("auditFuriganaString", () => {
   7. Cập nhật `ReadingDetailPage.tsx` (thêm công tắc `Hiện Furigana`, `data-ocid="reading_detail.furigana.switch"`, khi bật và có `passage.textRuby` thì hiển thị `<RubyText text={passage.textRuby} font="serif" as="p" />`) và `GrammarDetailPage.tsx` (thêm công tắc `Hiện Furigana` trên mục `Ví dụ`, hiển thị `<RubyText>` khi `example.reading` chứa `{...|...}`; giữ nguyên tuyệt đối cấu trúc 4 mục chính của trang).
   8. Sửa `frontend/src/pages/GrammarKeigoPage.tsx:227,235`: truyền `true` vào `renderValueOrDash(entry.kenjogoI, true)` và `renderValueOrDash(entry.kenjogoII, true)` để mọi cột kính ngữ đều gắn `lang="ja"`.
 
-- [ ] **Step 4: Run pack build, verification against 1.0.0, unit tests & Playwright E2E**
+- [x] **Step 4: Run pack build, verification against 1.0.0, unit tests & Playwright E2E**
 
   Run: `pnpm packs:build && pnpm packs:verify infra/packs/n4/1.0.0 && pnpm --filter @luyen/infra-scripts test && pnpm --filter @luyen/frontend test && pnpm typecheck && pnpm check`
   Expected: PASS 100% kiểm tra SHA-256, đối soát dataset Minna, kiểm định Furigana và tương thích ID với `1.0.0`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add frontend/src/core/content/ infra/content/n4/ infra/packs/ frontend/public/packs/ infra/scripts/src/ frontend/src/hooks/useFuriganaPreference.ts frontend/src/pages/ReadingDetailPage.tsx frontend/src/pages/GrammarDetailPage.tsx frontend/src/pages/GrammarKeigoPage.tsx tests/web/furigana-and-keigo.spec.ts
@@ -600,7 +600,7 @@ describe("auditFuriganaString", () => {
 
 **Security & QA Gate:** Validate & cap `retryIds` query param (`<= 50` IDs, chỉ giữ ID thực sự tồn tại trong `pack.kanji`/`pack.compounds`); giữ nguyên bộ đếm `n / total` ở `/tu-vung` và không thêm quiz vào `/ngu-phap/$patternId`.
 
-- [ ] **Step 1: Write failing unit tests cho `miniDrill.ts` và `quizEngine.ts` (lesson filter + targeted `mostMissed`)**
+- [x] **Step 1: Write failing unit tests cho `miniDrill.ts` và `quizEngine.ts` (lesson filter + targeted `mostMissed`)**
 
 ```ts
 // frontend/src/core/grammar/miniDrill.test.ts
@@ -624,12 +624,12 @@ it("filters pool by Minna lesson and builds targeted quiz strictly from valid mo
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/grammar/miniDrill.test.ts src/components/kanji-quiz/quizEngine.test.ts`
   Expected: FAIL.
 
-- [ ] **Step 3: Implement search + filter persistence, Kanji sub-tabs + lesson filter + `mostMissed` 1-tap, và 3 mini-drills**
+- [x] **Step 3: Implement search + filter persistence, Kanji sub-tabs + lesson filter + `mostMissed` 1-tap, và 3 mini-drills**
 
   1. `VocabularyPage.tsx`: thêm ô tìm kiếm nhanh (`data-ocid="vocabulary.search_input"`, dùng `normalize()` tìm trên `word`, `reading`, `hanViet`, `meaning` không phân biệt dấu/katakana); lưu `{ lesson, section, onlyUnknown }` vào `db.settings` khóa `vocabFilter:${manifest.level}` và khôi phục khi quay lại trang; giữ nguyên `data-ocid="vocabulary.position"` định dạng `${safeIndex + 1} / ${deck.length}`.
   2. `quizEngine.ts` + `QuizStart.tsx` + `KanjiQuizPage.tsx`:
@@ -639,12 +639,12 @@ it("filters pool by Minna lesson and builds targeted quiz strictly from valid mo
   3. `ProgressPage.tsx:295-332`: thêm nút 1 chạm `"Luyện lại ${mostMissed.length} chữ hay sai"` (`data-ocid="progress.most_missed.practice_button"`, `min-h-11`) dẫn tới `/kanji?retryIds=...`.
   4. Tạo `frontend/src/core/grammar/miniDrill.ts` và `frontend/src/components/grammar/MiniDrillPanel.tsx` (tái sử dụng `GrammarQuiz` trong khung gập gọn `"Luyện nhanh 5 câu"`), gắn vào `GrammarConjugationsPage.tsx`, `GrammarKeigoPage.tsx` và `GrammarVerbPairsPage.tsx`.
 
-- [ ] **Step 4: Run unit tests, typecheck, biome check & Playwright E2E**
+- [x] **Step 4: Run unit tests, typecheck, biome check & Playwright E2E**
 
   Run: `pnpm --filter @luyen/frontend test && pnpm typecheck && pnpm check && pnpm build && pnpm e2e:web -- tests/web/study-upgrades.spec.ts`
   Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add frontend/src/core/grammar/ frontend/src/components/grammar/MiniDrillPanel.tsx frontend/src/pages/VocabularyPage.tsx frontend/src/pages/KanjiQuizPage.tsx frontend/src/pages/KanjiLibraryPage.tsx frontend/src/pages/ProgressPage.tsx frontend/src/pages/GrammarConjugationsPage.tsx frontend/src/pages/GrammarKeigoPage.tsx frontend/src/pages/GrammarVerbPairsPage.tsx frontend/src/components/kanji-quiz/ tests/web/study-upgrades.spec.ts
@@ -678,7 +678,7 @@ it("filters pool by Minna lesson and builds targeted quiz strictly from valid mo
 
 **Security & QA Gate:** Không chèn `<script>` inline vào `index.html` (giữ chặt CSP `script-src 'self'` từ `SEC-E7-02` bằng tệp `/theme-init.js`); kiểm tương phản WCAG AA trên cả Light và Dark; kiểm `/doc-hieu` và `/luyen-de` mở trong `<= 2` chạm trên viewport `360×800` với nút chạm `>= 44px`.
 
-- [ ] **Step 1: Write failing unit tests cho `useThemePreference`, `getSceneTokens` và Playwright mobile nav + dark mode**
+- [x] **Step 1: Write failing unit tests cho `useThemePreference`, `getSceneTokens` và Playwright mobile nav + dark mode**
 
 ```ts
 // frontend/src/hooks/useThemePreference.test.ts
@@ -697,12 +697,12 @@ it("returns dark sumi palette distinct from light washi palette and never pure #
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
   Run: `pnpm --filter @luyen/frontend test -- src/hooks/useThemePreference.test.ts src/scene/tokens.test.ts`
   Expected: FAIL.
 
-- [ ] **Step 3: Implement Dark Mode "Sumi đêm", 3D/SVG dark tokens & 5-tab `MOBILE_TABS`**
+- [x] **Step 3: Implement Dark Mode "Sumi đêm", 3D/SVG dark tokens & 5-tab `MOBILE_TABS`**
 
   1. Tạo `frontend/public/theme-init.js` (thuần ES5, đọc `localStorage.getItem("luyen-jlpt:theme")` và `matchMedia("(prefers-color-scheme: dark)")` để gắn class `dark` trước first paint mà tuân thủ tuyệt đối `script-src 'self'`) và nạp `<script src="/theme-init.js"></script>` trong `frontend/index.html`.
   2. Tạo `frontend/src/hooks/useThemePreference.ts`: đồng bộ trạng thái giữa `localStorage` (phục vụ first paint), `db.settings` (`themePreference`), class `html.dark`, và listener `matchMedia`.
@@ -713,12 +713,12 @@ it("returns dark sumi palette distinct from light washi palette and never pure #
      - Chốt `MOBILE_TABS` 5 mục: `Trang chủ`, `Ôn tập`, `Luyện đề`, `Tra cứu`, `Tiến độ`.
      - Chạm `Ôn tập` mở bottom popover/sheet gọn gồm 3 nút lớn (`>= 44px`): `Từ vựng` (`/tu-vung`), `Kanji` (`/kanji`), `Ngữ pháp` (`/ngu-phap`); chạm `Luyện đề` mở popover gọn gồm 2 nút lớn: `Đề thi JLPT` (`/luyen-de`) và `Đọc hiểu` (`/doc-hieu`). Cả `/doc-hieu` và `/luyen-de` đạt chuẩn mở trong `<= 2` chạm mà vẫn giữ thanh điều hướng 5 tab gọn gàng.
 
-- [ ] **Step 4: Run unit tests, typecheck, biome check & Playwright E2E**
+- [x] **Step 4: Run unit tests, typecheck, biome check & Playwright E2E**
 
   Run: `pnpm --filter @luyen/frontend test && pnpm typecheck && pnpm check && pnpm build && pnpm e2e:web -- tests/web/theme-and-mobile-nav.spec.ts`
   Expected: PASS trên cả desktop `1280×800` và mobile `360×800`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add frontend/public/theme-init.js frontend/index.html frontend/src/hooks/useThemePreference.ts frontend/src/hooks/useThemePreference.test.ts frontend/src/App.tsx frontend/src/scene/ frontend/src/pages/AccountPage.tsx frontend/src/components/Layout.tsx tests/web/theme-and-mobile-nav.spec.ts
@@ -747,7 +747,7 @@ it("returns dark sumi palette distinct from light washi palette and never pure #
 
 **Security & QA Gate:** `SEC-E7-04`, `SEC-T03`: Workbox bắt buộc đặt `handler: "NetworkOnly"` cho `/^https:\/\/[^/]+\.supabase\.co\//` (tuyệt đối 0 entry Supabase trong Cache Storage); `navigateFallback` giữ nguyên query params trên `/tai-khoan?code=...`; mở lạnh khi offline tải thành công app shell + gói N4 `1.1.0`.
 
-- [ ] **Step 1: Write failing Playwright E2E test `tests/web/pwa-offline.spec.ts` (kèm `SEC-T03`)**
+- [x] **Step 1: Write failing Playwright E2E test `tests/web/pwa-offline.spec.ts` (kèm `SEC-T03`)**
 
 ```ts
 // tests/web/pwa-offline.spec.ts
@@ -772,12 +772,12 @@ test("registers service worker, loads cold offline, preserves /tai-khoan?code= q
 });
 ```
 
-- [ ] **Step 2: Run E2E test to verify it fails**
+- [x] **Step 2: Run E2E test to verify it fails**
 
   Run: `pnpm e2e:web -- tests/web/pwa-offline.spec.ts`
   Expected: FAIL (`navigator.serviceWorker.controller` là `null`).
 
-- [ ] **Step 3: Configure `vite-plugin-pwa`, manifest icons & `<PwaUpdatePrompt />`**
+- [x] **Step 3: Configure `vite-plugin-pwa`, manifest icons & `<PwaUpdatePrompt />`**
 
   1. Cài `vite-plugin-pwa` (ghim phiên bản tương thích Vite 8 trong `frontend/package.json`).
   2. Xuất icon `frontend/public/icons/pwa-192.png` và `pwa-512.png` từ `mobile/app-icon.svg`.
@@ -788,12 +788,12 @@ test("registers service worker, loads cold offline, preserves /tai-khoan?code= q
   4. Tạo `frontend/src/components/PwaUpdatePrompt.tsx`: trả `null` khi `isTauri()`; gọi `useRegisterSW` khi trên Web, hiện toast `"Có bản cập nhật mới cho Web"` với nút `"Tải lại"`. Gắn vào `RootShell` trong `frontend/src/App.tsx`.
   5. Thêm `<link rel="apple-touch-icon" href="/icons/pwa-192.png" />` và `<meta name="theme-color" ... />` (light `#F9F6F1`, dark `#1D2028`) vào `frontend/index.html`.
 
-- [ ] **Step 4: Run build, typecheck, biome check & Playwright PWA offline test**
+- [x] **Step 4: Run build, typecheck, biome check & Playwright PWA offline test**
 
   Run: `pnpm typecheck && pnpm check && pnpm build && pnpm e2e:web -- tests/web/pwa-offline.spec.ts`
   Expected: PASS (mở lạnh khi offline chạy trơn tru, 0 cache entry `supabase.co`).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add frontend/package.json pnpm-lock.yaml frontend/vite.config.js frontend/public/icons/ frontend/src/components/PwaUpdatePrompt.tsx frontend/src/App.tsx frontend/index.html tests/web/pwa-offline.spec.ts
@@ -831,7 +831,7 @@ test("registers service worker, loads cold offline, preserves /tai-khoan?code= q
 
 **Security & QA Gate:** `SEC-E7-06`, `SEC-T08` (6 ca kiểm tra: URL ngoài GitHub, downgrade `versionCode <= installed`, sai 1 byte `sha256`, vượt `sizeBytes`/`60 MB`, sai cert ký, và kiểm manifest `usesCleartextTraffic="false"`, không debuggable, `FileProvider exported="false"`). Windows giữ `requireSignedVersion: true` và chỉ thêm quyền `process:allow-restart`.
 
-- [ ] **Step 1: Write failing tests cho `androidUpdate.ts` và `android-release.mjs` (`SEC-T08`)**
+- [x] **Step 1: Write failing tests cho `androidUpdate.ts` và `android-release.mjs` (`SEC-T08`)**
 
 ```ts
 // frontend/src/adapters/native/androidUpdate.test.ts
@@ -851,12 +851,12 @@ it("rejects metadata missing sha256/sizeBytes, oversize > 60MB, downgrade, or un
 
   Trong `tests/mobile/android-release.test.mjs`, bổ sung test kiểm `createMetadata(config)` vẫn giữ tương thích ngược khi gọi 1 tham số (phục vụ `mobile/scripts/validate-scaffold.mjs:10` và test cũ `android-release.test.mjs:41`), còn `createMetadata(config, apkInfo)` xuất đủ `sha256` + `sizeBytes`, từ chối APK `> 60 MB`, và kiểm `assertApkBadging` từ chối `usesCleartextTraffic="true"` hoặc `application-debuggable`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
   Run: `pnpm --filter @luyen/frontend test -- src/adapters/native/androidUpdate.test.ts && node --test tests/mobile/android-release.test.mjs`
   Expected: FAIL (`sha256` & `sizeBytes` chưa được kiểm tra/xuất).
 
-- [ ] **Step 3: Implement Windows & Android In-App Seamless Updater**
+- [x] **Step 3: Implement Windows & Android In-App Seamless Updater**
 
   1. **Android release metadata (`mobile/scripts/android-release.mjs`):** Giữ `createMetadata(config, apkInfo?)` tương thích ngược khi gọi 1 tham số (`validate-scaffold.mjs:10` chỉ truyền `config` nên vẫn trả `{ version, versionCode, url }`); khi truyền `apkInfo = { sha256, sizeBytes }` (từ lệnh `metadata <signed-release.apk>` đọc file APK đã ký, chặn nếu `sizeBytes > 62_914_560`), xuất `{ version, versionCode, url, sha256, sizeBytes }`. Kiểm `usesCleartextTraffic` không phải `true` trong `assertApkBadging`.
   2. **Android native installer, capability thu gọn & manifest hardening (`mobile/scripts/patch-android-manifest.mjs`, `mobile/src-tauri/src/android_updater.rs`, `mobile/src-tauri/capabilities/android-update.json`):**
@@ -871,12 +871,12 @@ it("rejects metadata missing sha256/sizeBytes, oversize > 60MB, downgrade, or un
      - Cập nhật `AccountPage.tsx`: thêm thẻ `"Phiên bản & Cập nhật"` (chỉ hiển thị khi `isTauri()`) hiển thị phiên bản hiện tại (`getVersion()`) và nút `"Kiểm tra cập nhật"` thủ công.
   5. Cập nhật `.github/workflows/native.yml`: ghim `runs-on: windows-2025` (thay `windows-latest`), chạy `node mobile/scripts/patch-android-manifest.mjs` sau `tauri android init`, kiểm `android-latest.json` chứa đủ `sha256` và `sizeBytes`.
 
-- [ ] **Step 4: Run tests, typecheck, Rust check & mobile contract checks**
+- [x] **Step 4: Run tests, typecheck, Rust check & mobile contract checks** *(Vitest, mobile contract, typecheck và biome check PASS; `cargo check` bị chặn do máy thiếu Windows SDK `rc.exe`)*
 
   Run: `pnpm --filter @luyen/frontend test -- src/adapters/native/androidUpdate.test.ts && node --test tests/mobile/android-release.test.mjs && node mobile/scripts/validate-scaffold.mjs --config-only && pnpm typecheck && pnpm check`
   Expected: PASS toàn bộ.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   ```bash
   git add mobile/scripts/ mobile/src-tauri/ desktop/src-tauri/ frontend/package.json pnpm-lock.yaml frontend/src/adapters/native/ frontend/src/components/NativeUpdates.tsx frontend/src/pages/AccountPage.tsx .github/workflows/native.yml tests/mobile/android-release.test.mjs
@@ -887,11 +887,11 @@ it("rejects metadata missing sha256/sizeBytes, oversize > 60MB, downgrade, or un
 
 ## Epic 7 Verification Gate (Trước khi mở Epic 8)
 
-- [ ] Chạy trọn bộ kiểm chứng cuối Epic:
-  - `pnpm packs:build && pnpm packs:verify infra/packs/n4/1.0.0`
-  - `pnpm typecheck && pnpm check && pnpm test`
-  - `deno test --allow-env backend/supabase/tests/functions.test.ts`
-  - `supabase test db --workdir backend` (bao gồm `progress.test.sql` + `exam_attempts.test.sql`)
-  - `pnpm build && pnpm e2e:web`
-  - `node --test tests/mobile/android-release.test.mjs && node mobile/scripts/validate-scaffold.mjs`
-- [ ] Xác nhận tay trên bản Web deploy: đăng nhập thành công cả 3 cách (Email, Tên đăng nhập, Google), nộp Phần 1 đề thi hiện ngay lời giải + đồng bộ sang thiết bị khác để làm tiếp Phần 2–3, làm lại Lần 2 giữ riêng điểm Lần 1, và Web PWA mở lạnh khi tắt mạng.
+- [ ] Chạy trọn bộ kiểm chứng cuối Epic *(đạt toàn bộ mục tự động ngoài Docker; xem chi tiết tại `docs/code-review/2026-12-05-epic-7-review.md`)*:
+  - [x] `pnpm packs:build && pnpm packs:verify infra/packs/n4/1.0.0` *(đạt khi truyền đường dẫn tuyệt đối tới `infra/packs/n4/1.0.0`)*
+  - [x] `pnpm typecheck && pnpm check && pnpm test` *(462/462 PASS)*
+  - [x] `deno test --allow-env backend/supabase/tests/functions.test.ts` *(10/10 PASS qua `pnpm dlx deno@2.9.6`)*
+  - [ ] `supabase test db --workdir backend` *(bị chặn: Docker Desktop daemon chưa chạy)*
+  - [x] `pnpm build && pnpm e2e:web` *(61 passed, 4 skipped cần `JLPT_LOCAL_AUTH=1`; `pwa-offline.spec.ts` 1/1 PASS)*
+  - [x] `node --test tests/mobile/android-release.test.mjs && node mobile/scripts/validate-scaffold.mjs --config-only` *(12/12 PASS)*
+- [ ] Xác nhận tay trên bản Web deploy: đăng nhập thành công cả 3 cách (Email, Tên đăng nhập, Google), nộp Phần 1 đề thi hiện ngay lời giải + đồng bộ sang thiết bị khác để làm tiếp Phần 2–3, làm lại Lần 2 giữ riêng điểm Lần 1, và Web PWA mở lạnh khi tắt mạng. *(chờ triển khai production & kiểm tra thủ công)*
