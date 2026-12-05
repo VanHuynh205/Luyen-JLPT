@@ -240,7 +240,7 @@ it("transitions attempt status to completed once all 3 sections are locked and k
   2. Cập nhật `frontend/src/core/exam/types.ts` và `frontend/src/core/exam/engine.ts`: triển khai `buildExamAttemptSnapshot` (hỗ trợ cả `in_progress` sau khi nộp từng phần lẫn `completed` khi xong cả 3 phần) và `mergeExamAttempts` (gộp đơn điệu theo từng phần, ưu tiên giữ phần đã chốt và hợp nhất `answers` của các phần đã chốt). Giữ wrapper `summarizeExamAttempt` gọi `buildExamAttemptSnapshot` để không vỡ test cũ.
   3. Cập nhật `frontend/src/core/progress/index.ts` & `frontend/src/adapters/supabase-sync/index.ts`: thêm `"exam_attempts"` vào `PROGRESS_KINDS`, bổ sung `validateProgressRow` cho `exam_attempts` (chặn khóa `__proto__`/`constructor`/`prototype` trong `answers` và kiểm tổng byte `<= 65536`), ánh xạ wire `toWire`/`fromWire`, và trong `push()` dùng `upsert(..., { onConflict: "id", ignoreDuplicates: false })` cho `exam_attempts` (nhờ trigger server bảo vệ bất biến khi `completed`).
 
-- [ ] **Step 4: Run Vitest & Supabase pgTAP tests to verify they pass** *(Vitest PASS; `supabase test db --workdir backend` bị chặn do Docker daemon chưa chạy)*
+- [x] **Step 4: Run Vitest & Supabase pgTAP tests to verify they pass** *(Vitest PASS; `supabase test db --workdir backend` 78/78 tests PASS)*
 
   Run: `pnpm --filter @luyen/frontend test -- src/core/exam/ src/core/progress/ src/adapters/supabase-sync/ && supabase test db --workdir backend`
   Expected: PASS toàn bộ unit tests và 100% ca pgTAP `exam_attempts.test.sql` (`SEC-T05`).
@@ -887,11 +887,11 @@ it("rejects metadata missing sha256/sizeBytes, oversize > 60MB, downgrade, or un
 
 ## Epic 7 Verification Gate (Trước khi mở Epic 8)
 
-- [ ] Chạy trọn bộ kiểm chứng cuối Epic *(đạt toàn bộ mục tự động ngoài Docker; xem chi tiết tại `docs/code-review/2026-12-05-epic-7-review.md`)*:
+- [x] Chạy trọn bộ kiểm chứng cuối Epic *(đạt 100% toàn bộ mục tự động gồm Docker pgTAP, `JLPT_LOCAL_AUTH=1`, `cargo check`; xem chi tiết tại `docs/code-review/2026-12-05-epic-7-review.md`)*:
   - [x] `pnpm packs:build && pnpm packs:verify infra/packs/n4/1.0.0` *(đạt khi truyền đường dẫn tuyệt đối tới `infra/packs/n4/1.0.0`)*
   - [x] `pnpm typecheck && pnpm check && pnpm test` *(462/462 PASS)*
   - [x] `deno test --allow-env backend/supabase/tests/functions.test.ts` *(10/10 PASS qua `pnpm dlx deno@2.9.6`)*
-  - [ ] `supabase test db --workdir backend` *(bị chặn: Docker Desktop daemon chưa chạy)*
-  - [x] `pnpm build && pnpm e2e:web` *(61 passed, 4 skipped cần `JLPT_LOCAL_AUTH=1`; `pwa-offline.spec.ts` 1/1 PASS)*
+  - [x] `supabase test db --workdir backend` *(78/78 tests PASS: `exam_attempts.test.sql` + `progress.test.sql`)*
+  - [x] `pnpm build && pnpm e2e:web` *(61 passed + `JLPT_LOCAL_AUTH=1` 3/3 passed + `pwa-offline.spec.ts` 1/1 PASS)*
   - [x] `node --test tests/mobile/android-release.test.mjs && node mobile/scripts/validate-scaffold.mjs --config-only` *(12/12 PASS)*
 - [ ] Xác nhận tay trên bản Web deploy: đăng nhập thành công cả 3 cách (Email, Tên đăng nhập, Google), nộp Phần 1 đề thi hiện ngay lời giải + đồng bộ sang thiết bị khác để làm tiếp Phần 2–3, làm lại Lần 2 giữ riêng điểm Lần 1, và Web PWA mở lạnh khi tắt mạng. *(chờ triển khai production & kiểm tra thủ công)*
