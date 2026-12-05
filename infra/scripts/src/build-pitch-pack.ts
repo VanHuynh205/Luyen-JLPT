@@ -54,7 +54,9 @@ export function buildPitchPack(
     word: string;
     reading: string;
   }>;
-  const allowedWords = new Set(vocab.map((row) => `${row.word}|${row.reading}`));
+  const allowedWords = new Set(
+    vocab.map((row) => `${row.word}|${row.reading}`),
+  );
   const pitchMap = parseKanjiumTsv(
     readFileSync(kanjiumTsvPath, "utf8"),
     allowedWords,

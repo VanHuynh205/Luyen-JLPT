@@ -1,4 +1,7 @@
-import type { AudioPlaybackState, MediaTrackInfo } from "../../core/audio/types";
+import type {
+  AudioPlaybackState,
+  MediaTrackInfo,
+} from "../../core/audio/types";
 
 const MAX_METADATA_LENGTH = 80;
 const URL_RE = /\bhttps?:\/\/\S+/gi;

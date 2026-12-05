@@ -1,7 +1,7 @@
 import {
+  MAX_EXTENSION_BYTES,
   isAllowedExtensionUrl,
   isSafeEntryPath,
-  MAX_EXTENSION_BYTES,
 } from "../../core/extensions/validate";
 
 export const EXTENSION_META_KEY = "__meta__";
@@ -169,7 +169,11 @@ export async function gunzipWithLimit(
 
 const decoder = new TextDecoder();
 
-function readTarString(bytes: Uint8Array, start: number, length: number): string {
+function readTarString(
+  bytes: Uint8Array,
+  start: number,
+  length: number,
+): string {
   let end = start;
   const max = start + length;
   while (end < max && bytes[end] !== 0) end++;

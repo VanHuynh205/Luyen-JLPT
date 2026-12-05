@@ -135,7 +135,10 @@ export function validateExtensionsIndex(
   const allowLocalhost = options?.allowLocalhost === true;
   if (!isRecord(raw)) return fail("schema", "index");
   if (!isVersion(raw.version)) return fail("schema", "version");
-  if (!isNonEmptyString(raw.updatedAt) || Number.isNaN(Date.parse(raw.updatedAt))) {
+  if (
+    !isNonEmptyString(raw.updatedAt) ||
+    Number.isNaN(Date.parse(raw.updatedAt))
+  ) {
     return fail("schema", "updatedAt");
   }
   if (!Array.isArray(raw.packs)) return fail("schema", "packs");

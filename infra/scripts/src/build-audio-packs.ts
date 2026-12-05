@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
+  readdirSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -24,11 +24,7 @@ export function buildFfmpegOpusArgs(
   outputPath: string,
   bitrateKbps = 28,
 ): string[] {
-  if (
-    !Number.isInteger(bitrateKbps) ||
-    bitrateKbps < 24 ||
-    bitrateKbps > 32
-  ) {
+  if (!Number.isInteger(bitrateKbps) || bitrateKbps < 24 || bitrateKbps > 32) {
     throw new Error(
       `Opus bitrate must be an integer between 24 and 32 kbps (received ${bitrateKbps})`,
     );

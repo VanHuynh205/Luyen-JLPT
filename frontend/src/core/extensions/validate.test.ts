@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_EXTENSION_BYTES,
   isAllowedExtensionUrl,
   isSafeEntryPath,
-  MAX_EXTENSION_BYTES,
   safeJsonParse,
   validateExtensionsIndex,
 } from "./validate";

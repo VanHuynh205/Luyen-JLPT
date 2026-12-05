@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  type AudioPackManifest,
   buildFfmpegOpusArgs,
   createTarArchive,
-  type AudioPackManifest,
 } from "./build-audio-packs";
 
 describe("buildFfmpegOpusArgs", () => {
@@ -39,7 +39,10 @@ describe("buildFfmpegOpusArgs", () => {
         name: "manifest.json",
         data: Buffer.from(JSON.stringify(manifest), "utf8"),
       },
-      { name: "n4-2024-07/full.opus", data: Buffer.from([0x4f, 0x67, 0x67, 0x53]) },
+      {
+        name: "n4-2024-07/full.opus",
+        data: Buffer.from([0x4f, 0x67, 0x67, 0x53]),
+      },
     ]);
     expect(tar.byteLength % 512).toBe(0);
     expect(tar.toString("utf8", 0, 13)).toBe("manifest.json");

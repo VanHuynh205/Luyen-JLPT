@@ -33,9 +33,7 @@ export function verifyExtensionsIndex(root: string): string[] {
     const raw = safeJsonParse(readFileSync(indexPath, "utf8"));
     const checked = validateExtensionsIndex(raw);
     if (!checked.ok) {
-      return [
-        `${indexPath}: ${checked.error.code} (${checked.error.detail})`,
-      ];
+      return [`${indexPath}: ${checked.error.code} (${checked.error.detail})`];
     }
     return [];
   } catch (error) {
