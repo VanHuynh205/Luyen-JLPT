@@ -1,4 +1,8 @@
 import { loadStrokeIndex } from "@/adapters/extensions/kanjivgSource";
+import {
+  getPackMutationVersion,
+  subscribePackMutations,
+} from "@/adapters/extensions/packEvents";
 import type {
   KanjiMatchCandidate,
   StrokeIndexEntry,
@@ -51,6 +55,9 @@ export function createStrokeMatcherClient(
   let cachedIndex: StrokeIndexEntry[] | null = null;
   let nextRequestId = 1;
   let pending: PendingRequest | null = null;
+  let lastPackVersion = getPackMutationVersion();
+  let generation = 0;
+  let terminated = false;
 
   function clearPending(error?: Error) {
     if (!pending) return;
@@ -70,6 +77,16 @@ export function createStrokeMatcherClient(
     }
     initialized = false;
   }
+
+  const unsubscribePackMutations = subscribePackMutations((mutatedPackId) => {
+    const latestVersion = getPackMutationVersion();
+    if (latestVersion === lastPackVersion) return;
+    lastPackVersion = latestVersion;
+    if (mutatedPackId && !mutatedPackId.startsWith("kanjivg-")) return;
+    generation += 1;
+    cachedIndex = null;
+    destroyWorker(new Error("KanjiVG pack changed"));
+  });
 
   function ensureWorker(): Worker {
     if (worker) return worker;
@@ -101,9 +118,13 @@ export function createStrokeMatcherClient(
       strokes: DrawnStroke[],
       topK = 10,
     ): Promise<KanjiMatchCandidate[]> {
-      if (strokes.length === 0) return [];
+      if (terminated || strokes.length === 0) return [];
       if (!cachedIndex) {
+        const startGen = generation;
         const loaded = await fetchIndex();
+        if (terminated || generation !== startGen) {
+          return [];
+        }
         if (!loaded || loaded.length === 0) {
           return [];
         }
@@ -147,6 +168,10 @@ export function createStrokeMatcherClient(
     },
 
     terminate() {
+      terminated = true;
+      generation += 1;
+      unsubscribePackMutations();
+      cachedIndex = null;
       destroyWorker(new Error("Stroke matcher client terminated"));
     },
   };

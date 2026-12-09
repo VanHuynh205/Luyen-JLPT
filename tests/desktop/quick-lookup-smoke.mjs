@@ -81,6 +81,33 @@ function verifyQuickLookupContract() {
       );
     }
   }
+
+  const mainRs = readFileSync(resolve(TAURI_DIR, "src", "main.rs"), "utf8");
+  assert.match(
+    mainRs,
+    /WindowEvent::CloseRequested/,
+    "main.rs must handle WindowEvent::CloseRequested",
+  );
+  assert.match(
+    mainRs,
+    /"main"\s*=>\s*WindowCloseAction::ExitApp/,
+    'main.rs must map "main" close to ExitApp',
+  );
+  assert.match(
+    mainRs,
+    /WindowCloseAction::ExitApp\s*=>[\s\S]*?exit\(0\)/,
+    'main.rs must call exit(0) when "main" closes',
+  );
+  assert.match(
+    mainRs,
+    /"quick-lookup"\s*=>\s*WindowCloseAction::HideWindow/,
+    'main.rs must map "quick-lookup" close to HideWindow',
+  );
+  assert.match(
+    mainRs,
+    /WindowCloseAction::HideWindow\s*=>[\s\S]*?prevent_close\(\)[\s\S]*?hide\(\)/,
+    'main.rs must call prevent_close() and hide() when "quick-lookup" closes',
+  );
 }
 
 async function startStaticServer(distDir) {

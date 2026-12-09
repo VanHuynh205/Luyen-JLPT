@@ -1,4 +1,5 @@
 import { createDexieExtensionStore } from "@/adapters/extensions/dexieExtensionStore";
+import { useExtensionPackVersion } from "@/adapters/extensions/packEvents";
 import { db } from "@/adapters/local-store/db";
 import { sanitizeLookupQuery } from "@/adapters/native/deepLinkDispatcher";
 import { isQuickLookupOverlayWindow } from "@/adapters/native/windowContext";
@@ -24,7 +25,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { BookMarked, Search, TableProperties, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export const QUICK_LOOKUP_CLIPBOARD_SETTING_KEY = "quickLookupReadClipboard";
 const QUICK_LOOKUP_OPEN_EVENT = "quick-lookup:open";
@@ -76,6 +77,7 @@ export function QuickLookupPage({
   initialExtEntries,
 }: { initialExtEntries?: readonly DictEntry[] } = {}) {
   const { pack } = useContent();
+  const packVersion = useExtensionPackVersion();
   const isOverlayWindow = isQuickLookupOverlayWindow();
   const routeSearchStr = useRouterState({
     select: (s) => s.location.searchStr,
@@ -102,11 +104,10 @@ export function QuickLookupPage({
   }, [routeQuery]);
 
   // Strictly read optional dict-javi-core from Dexie (quick-lookup capability grants no fs access).
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    let cancelled = false;
-    const dexieStore = createDexieExtensionStore();
-    void (async () => {
+  const loadExtDictEntries = useCallback(
+    async (isCancelled?: () => boolean) => {
+      if (typeof window === "undefined") return;
+      const dexieStore = createDexieExtensionStore();
       try {
         const raw =
           (await dexieStore.getEntryJson<DictPack>(
@@ -117,19 +118,29 @@ export function QuickLookupPage({
             "dict-javi-core",
             "dict.json",
           ));
-        if (cancelled || !raw) return;
-        const checked = validateDictPack(raw);
-        if (checked.ok) {
-          setExtEntries(checked.value.entries);
+        if (isCancelled?.()) return;
+        if (!raw) {
+          setExtEntries(initialExtEntries);
+          return;
         }
+        const checked = validateDictPack(raw);
+        setExtEntries(checked.ok ? checked.value.entries : initialExtEntries);
       } catch {
         // Optional dict-javi-core is absent or unreadable.
+        if (!isCancelled?.()) setExtEntries(initialExtEntries);
       }
-    })();
+    },
+    [initialExtEntries],
+  );
+
+  useEffect(() => {
+    void packVersion;
+    let cancelled = false;
+    void loadExtDictEntries(() => cancelled);
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadExtDictEntries, packVersion]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -161,6 +172,7 @@ export function QuickLookupPage({
       setConjugationTarget(null);
       inputRef.current?.focus();
       inputRef.current?.select();
+      void loadExtDictEntries(() => disposed);
 
       try {
         const setting = await db.settings.get(
@@ -189,7 +201,7 @@ export function QuickLookupPage({
       disposed = true;
       unlisten?.();
     };
-  }, []);
+  }, [loadExtDictEntries]);
 
   const index = useMemo(
     () => (pack ? buildUnifiedSearchIndex(pack, extEntries) : null),

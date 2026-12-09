@@ -1,4 +1,8 @@
-import { filterKanjiByComponents } from "@/adapters/extensions/radicalsSource";
+import { useExtensionPackVersion } from "@/adapters/extensions/packEvents";
+import {
+  filterKanjiByComponents,
+  isRadicalsPackInstalled,
+} from "@/adapters/extensions/radicalsSource";
 import { CompoundCard } from "@/components/kanji-library/CompoundCard";
 import { EmptyResults } from "@/components/kanji-library/EmptyResults";
 import { GenkoyoshiCanvas } from "@/components/kanji-library/GenkoyoshiCanvas";
@@ -30,7 +34,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 const ALL_LESSONS = "all";
 const KANJI_PAGE = 24;
@@ -76,6 +80,7 @@ export default function KanjiLibraryPage() {
 }
 function KanjiLibrary({ pack }: { pack: ContentPack }) {
   const { kanji: kanjiList, compounds: compoundList } = pack;
+  const packVersion = useExtensionPackVersion();
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState("kanji");
   const [lesson, setLesson] = useState(ALL_LESSONS);
@@ -87,6 +92,30 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
   const [radicalsPack, setRadicalsPack] = useState<RadicalsEdrdgPack | null>(
     null,
   );
+  const handleRadicalsPackLoaded = useCallback(
+    (loaded: RadicalsEdrdgPack | null) => {
+      setRadicalsPack(loaded);
+      if (!loaded) setSelectedComponents([]);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    void packVersion;
+    if (showRadicals) return;
+    if (radicalsPack === null && selectedComponents.length === 0) return;
+    let cancelled = false;
+    void isRadicalsPackInstalled()
+      .then((installed) => {
+        if (cancelled || installed) return;
+        setRadicalsPack(null);
+        setSelectedComponents([]);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [packVersion, showRadicals, radicalsPack, selectedComponents.length]);
   const [detailEntry, setDetailEntry] = useState<KanjiEntry | null>(null);
   const [showPrintSheet, setShowPrintSheet] = useState(false);
 
@@ -315,8 +344,7 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
               setSelectedComponents([]);
               resetPaging();
             }}
-            onPackLoaded={setRadicalsPack}
-            initialPack={radicalsPack ?? undefined}
+            onPackLoaded={handleRadicalsPackLoaded}
           />
         </div>
       ) : null}

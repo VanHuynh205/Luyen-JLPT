@@ -1,5 +1,6 @@
 import { useAuth } from "@/adapters/auth/session";
 import { extensionPackStore } from "@/adapters/extensions/index";
+import { useExtensionPackVersion } from "@/adapters/extensions/packEvents";
 import type { ActiveExamDraft } from "@/adapters/local-store/db";
 import { examStore } from "@/adapters/local-store/exams";
 import { ChoukaiPlayer } from "@/components/exam/ChoukaiPlayer";
@@ -468,6 +469,7 @@ function ExamRunnerSession({
   attempts: readonly ExamAttemptRecord[];
 }) {
   const { mode } = useMotionPreference();
+  const packVersion = useExtensionPackVersion();
   const saveProgress = useSaveExamProgress();
 
   const [initialState] = useState<HydratedSessionState>(() =>
@@ -481,6 +483,7 @@ function ExamRunnerSession({
   );
 
   useEffect(() => {
+    void packVersion;
     let active = true;
     void extensionPackStore
       .getMeta("audio-n4-exams")
@@ -493,7 +496,7 @@ function ExamRunnerSession({
     return () => {
       active = false;
     };
-  }, []);
+  }, [packVersion]);
   const [attemptNumber, setAttemptNumber] = useState<number>(
     initialState.attemptNumber,
   );

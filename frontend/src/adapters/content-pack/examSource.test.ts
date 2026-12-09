@@ -1,6 +1,14 @@
 import "fake-indexeddb/auto";
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const tauriMock = vi.hoisted(() => ({
+  isTauri: vi.fn(() => false),
+}));
+
+vi.mock("@tauri-apps/api/core", () => ({
+  isTauri: tauriMock.isTauri,
+}));
 import { miniPack } from "../../core/content/__fixtures__/mini-pack";
 import { type ContentPack, PACK_TABLES } from "../../core/content/types";
 import type { ExamDocument, ExamIndex } from "../../core/exam/types";
@@ -9,6 +17,7 @@ import type { SrsCardRecord, SrsReviewRecord } from "../../core/srs/types";
 import { db } from "../local-store/db";
 import { examStore } from "../local-store/exams";
 import { loadExamDocument, loadExamIndex } from "./examSource";
+import { DEFAULT_NATIVE_CONTENT_ORIGIN } from "./nativeOrigin";
 import { loadPack } from "./packSource";
 
 function sampleExam(id = "n4-2024-12", title = "Đề N4 12/2024"): ExamDocument {
@@ -117,7 +126,11 @@ function mockFetch(responses: Map<string, string>) {
   return fn;
 }
 
-beforeEach(() => db.open());
+beforeEach(() => {
+  tauriMock.isTauri.mockReturnValue(false);
+  vi.stubGlobal("navigator", { onLine: true });
+  return db.open();
+});
 afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -551,5 +564,122 @@ describe("examSource", () => {
     expect(await db.progress.toArray()).toEqual([progressRow]);
     expect(await db.srsCards.toArray()).toEqual([srsCard]);
     expect(await db.srsReviews.toArray()).toEqual([srsReview]);
+  });
+
+  it("defaults native Tauri builds to remote worker exam index and documents", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    const exam = sampleExam();
+    const { body, index } = makeFixture(exam);
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+    const fetchMock = mockFetch(
+      new Map([
+        [`${remoteBase}/n4/exams/index.json`, JSON.stringify(index)],
+        [`${remoteBase}/n4/exams/${exam.id}.json`, body],
+      ]),
+    );
+
+    expect(await loadExamIndex("n4")).toEqual({ ok: true, value: index });
+    expect(await loadExamDocument("n4", index.exams[0])).toEqual({
+      ok: true,
+      value: exam,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("short-circuits remote exam fetches when navigator.onLine is false under Tauri", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    const exam = sampleExam();
+    const { body, index } = makeFixture(exam);
+
+    // 1. Offline with no cache: skips remote worker URL and falls back to bundled /packs
+    vi.stubGlobal("navigator", { onLine: false });
+    const fetchMock = mockFetch(
+      new Map([
+        ["/packs/n4/exams/index.json", JSON.stringify(index)],
+        [`/packs/n4/exams/${exam.id}.json`, body],
+      ]),
+    );
+
+    expect(await loadExamIndex("n4")).toEqual({ ok: true, value: index });
+    expect(await loadExamDocument("n4", index.exams[0])).toEqual({
+      ok: true,
+      value: exam,
+    });
+    const calledUrls = fetchMock.mock.calls.map(([input]) => String(input));
+    expect(
+      calledUrls.some((url) => url.startsWith(DEFAULT_NATIVE_CONTENT_ORIGIN)),
+    ).toBe(false);
+
+    // 2. Offline with cached exam index: returns cache with 0 fetch calls
+    const zeroFetch = vi.fn();
+    vi.stubGlobal("fetch", zeroFetch);
+    expect(await loadExamIndex("n4")).toEqual({ ok: true, value: index });
+    expect(zeroFetch).not.toHaveBeenCalled();
+  });
+
+  it("loads remote exams on native Tauri when VITE_PACK_PROFILE=public-open while blocking Web", async () => {
+    vi.stubEnv("VITE_PACK_PROFILE", "public-open");
+    const exam = sampleExam();
+    const { body, index } = makeFixture(exam);
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+
+    // (a) Web (isTauri() === false): returns empty exams without fetching
+    tauriMock.isTauri.mockReturnValue(false);
+    const webFetch = vi.fn();
+    vi.stubGlobal("fetch", webFetch);
+    expect(await loadExamIndex("n4", remoteBase)).toEqual({
+      ok: true,
+      value: { level: "n4", version: "1.0.0", exams: [] },
+    });
+    expect(webFetch).not.toHaveBeenCalled();
+
+    // (b) Native (isTauri() === true): after upgrading stored profile to personal-study, loads remote exams
+    tauriMock.isTauri.mockReturnValue(true);
+    await db.settings.put({
+      key: "contentPackProfile",
+      value: "personal-study",
+    });
+    const nativeFetch = mockFetch(
+      new Map([
+        [`${remoteBase}/n4/exams/index.json`, JSON.stringify(index)],
+        [`${remoteBase}/n4/exams/${exam.id}.json`, body],
+      ]),
+    );
+    expect(await loadExamIndex("n4")).toEqual({ ok: true, value: index });
+    expect(await loadExamDocument("n4", index.exams[0])).toEqual({
+      ok: true,
+      value: exam,
+    });
+    expect(nativeFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("treats /packs/index.json?rev=1 as bundled under Tauri with VITE_PACK_PROFILE=public-open and blocks personal exams", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    vi.stubEnv("VITE_PACK_PROFILE", "public-open");
+    const exam = sampleExam();
+    const { sha256, index } = makeFixture(exam);
+    await examStore.cacheIndex(index);
+    await examStore.cacheExam(exam, sha256);
+    await db.settings.put({
+      key: "contentPackProfile",
+      value: "personal-study",
+    });
+
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    expect(await loadExamIndex("n4", "/packs/index.json?rev=1")).toEqual({
+      ok: true,
+      value: { level: "n4", version: "1.0.0", exams: [] },
+    });
+    expect(
+      await loadExamDocument("n4", index.exams[0], "/packs/index.json?rev=1"),
+    ).toEqual({
+      ok: false,
+      error: {
+        code: "not-found",
+        detail: "Public open build does not bundle copyrighted exams.",
+      },
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

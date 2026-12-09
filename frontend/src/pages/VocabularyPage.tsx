@@ -1,5 +1,6 @@
 import { useAuth } from "@/adapters/auth/session";
 import { extensionPackStore } from "@/adapters/extensions";
+import { useExtensionPackVersion } from "@/adapters/extensions/packEvents";
 import { db } from "@/adapters/local-store/db";
 import { normalize } from "@/components/kanji-library/search";
 import { Button } from "@/components/ui/button";
@@ -71,6 +72,7 @@ function shuffled<T>(items: T[]): T[] {
 
 export default function VocabularyPage() {
   const { vocabulary, manifest } = useReadyPack();
+  const packVersion = useExtensionPackVersion();
   const { session } = useAuth();
   const owner = session?.user.id ?? GUEST_OWNER;
   const searchStr = useRouterState({ select: (s) => s.location.searchStr });
@@ -115,6 +117,7 @@ export default function VocabularyPage() {
   }, [searchStr]);
 
   useEffect(() => {
+    void packVersion;
     if (typeof window === "undefined") return;
     let cancelled = false;
     const packId = `pitch-${manifest.level}` as ExtensionPackId;
@@ -156,9 +159,10 @@ export default function VocabularyPage() {
     return () => {
       cancelled = true;
     };
-  }, [manifest.level]);
+  }, [manifest.level, packVersion]);
 
   useEffect(() => {
+    void packVersion;
     if (typeof window === "undefined") return;
     let cancelled = false;
     void (async () => {
@@ -172,17 +176,22 @@ export default function VocabularyPage() {
             "dict-javi-core",
             "dict.json",
           ));
-        if (cancelled || !raw) return;
+        if (cancelled) return;
+        if (!raw) {
+          setDictEntries([]);
+          return;
+        }
         const checked = validateDictPack(raw);
-        if (checked.ok) setDictEntries(checked.value.entries);
+        setDictEntries(checked.ok ? checked.value.entries : []);
       } catch {
         // Optional dict-javi-core pack is absent or unreadable.
+        if (!cancelled) setDictEntries([]);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [packVersion]);
 
   const pitchLookup = useMemo(() => {
     const byWordReading = new Map<string, PitchEntry>(pitchPackEntries);

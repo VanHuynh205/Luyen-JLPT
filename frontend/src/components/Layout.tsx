@@ -441,10 +441,8 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
           </PageTransition>
         ) : (
           pack && (
-            <PageTransition
-              routeKey={`${routeKey}:${pack.manifest.level}/${pack.manifest.version}`}
-            >
-              <Outlet key={`${pack.manifest.level}/${pack.manifest.version}`} />
+            <PageTransition routeKey={`${routeKey}:${pack.manifest.level}`}>
+              <Outlet key={pack.manifest.level} />
             </PageTransition>
           )
         )}

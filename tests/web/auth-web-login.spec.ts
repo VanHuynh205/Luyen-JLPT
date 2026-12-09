@@ -37,6 +37,18 @@ test("ships Cloudflare Web security headers including strict CSP and /tai-khoan 
     }
   }
 
+  expect(blocks.get("/packs/index.json")).toContain(
+    "Access-Control-Allow-Origin: *",
+  );
+  expect(blocks.get("/packs/index.json")).toContain("Cache-Control: no-cache");
+  expect(blocks.get("/packs/n4/*")).toContain("Access-Control-Allow-Origin: *");
+  expect(blocks.get("/packs/n4/*")).toContain(
+    "Cache-Control: public, max-age=3600",
+  );
+  expect(blocks.get("/packs/n3/*")).toContain("Access-Control-Allow-Origin: *");
+  expect(blocks.get("/packs/n3/*")).toContain(
+    "Cache-Control: public, max-age=3600",
+  );
   expect(blocks.get("/packs/extensions-index.json")).toContain(
     "Access-Control-Allow-Origin: *",
   );
@@ -62,6 +74,9 @@ test("ships Cloudflare Web security headers including strict CSP and /tai-khoan 
     )
     .map(([route]) => route);
   expect(corsRoutes).toEqual([
+    "/packs/index.json",
+    "/packs/n4/*",
+    "/packs/n3/*",
     "/packs/extensions-index.json",
     "/packs/extensions/*",
   ]);

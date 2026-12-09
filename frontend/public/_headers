@@ -12,6 +12,18 @@
 /tai-khoan/*
   Cache-Control: no-store
 
+/packs/index.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+
+/packs/n4/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600
+
+/packs/n3/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600
+
 /packs/extensions-index.json
   Access-Control-Allow-Origin: *
   Cache-Control: no-cache

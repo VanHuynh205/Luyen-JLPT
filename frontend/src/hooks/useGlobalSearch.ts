@@ -1,4 +1,5 @@
 import { extensionPackStore } from "@/adapters/extensions";
+import { useExtensionPackVersion } from "@/adapters/extensions/packEvents";
 import {
   type UnifiedSearchHit,
   buildUnifiedSearchIndex,
@@ -18,11 +19,13 @@ export function useGlobalSearch(
   ready: boolean;
 } {
   const { pack } = useContent();
+  const packVersion = useExtensionPackVersion();
   const [extEntries, setExtEntries] = useState<
     readonly DictEntry[] | undefined
   >(undefined);
 
   useEffect(() => {
+    void packVersion;
     if (typeof window === "undefined") return;
     let cancelled = false;
     void (async () => {
@@ -36,19 +39,22 @@ export function useGlobalSearch(
             "dict-javi-core",
             "dict.json",
           ));
-        if (cancelled || !raw) return;
-        const checked = validateDictPack(raw);
-        if (checked.ok) {
-          setExtEntries(checked.value.entries);
+        if (cancelled) return;
+        if (!raw) {
+          setExtEntries(undefined);
+          return;
         }
+        const checked = validateDictPack(raw);
+        setExtEntries(checked.ok ? checked.value.entries : undefined);
       } catch {
         // Optional dict-javi-core is absent or unreadable; Minna-only offline search stays active.
+        if (!cancelled) setExtEntries(undefined);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [packVersion]);
 
   const index = useMemo(
     () => (pack ? buildUnifiedSearchIndex(pack, extEntries) : null),

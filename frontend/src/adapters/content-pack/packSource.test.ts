@@ -1,6 +1,14 @@
 import "fake-indexeddb/auto";
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const tauriMock = vi.hoisted(() => ({
+  isTauri: vi.fn(() => false),
+}));
+
+vi.mock("@tauri-apps/api/core", () => ({
+  isTauri: tauriMock.isTauri,
+}));
 import { miniPack } from "../../core/content/__fixtures__/mini-pack";
 import {
   type ContentPack,
@@ -12,6 +20,13 @@ import type { ProgressRow } from "../../core/progress";
 import type { SrsCardRecord, SrsReviewRecord } from "../../core/srs/types";
 import { db } from "../local-store/db";
 import {
+  DEFAULT_NATIVE_CONTENT_ORIGIN,
+  isBundledPackSource,
+  normalizeOriginBaseUrl,
+  resolveNativeContentPackBaseUrl,
+} from "./nativeOrigin";
+import {
+  effectiveExpectedProfile,
   expectedBuildProfile,
   listAvailableLevels,
   loadPack,
@@ -109,6 +124,8 @@ async function cache(
 }
 
 beforeEach(async () => {
+  tauriMock.isTauri.mockReturnValue(false);
+  vi.stubGlobal("navigator", { onLine: true });
   await db.packs.clear();
   await db.examPacks.clear();
   await db.examAttempts.clear();
@@ -712,5 +729,526 @@ describe("content pack source", () => {
       value: publicN4,
     });
     expect(await listAvailableLevels("/packs")).toEqual(["n4"]);
+  });
+
+  it("normalizes and resolves native content pack base URLs strictly", () => {
+    expect(
+      normalizeOriginBaseUrl(
+        "https://luyen-jlpt.vanhuynh20050808.workers.dev/",
+      ),
+    ).toBe(DEFAULT_NATIVE_CONTENT_ORIGIN);
+    expect(normalizeOriginBaseUrl("http://localhost:8787")).toBeNull();
+    expect(normalizeOriginBaseUrl("http://localhost:8787/", true)).toBe(
+      "http://localhost:8787",
+    );
+    expect(normalizeOriginBaseUrl("http://127.0.0.1:4173", true)).toBe(
+      "http://127.0.0.1:4173",
+    );
+    expect(normalizeOriginBaseUrl("https://example.test/packs")).toBeNull();
+    expect(normalizeOriginBaseUrl("https://example.test?a=1")).toBeNull();
+    expect(normalizeOriginBaseUrl("https://example.test#frag")).toBeNull();
+    expect(normalizeOriginBaseUrl("https://user:pass@example.test")).toBeNull();
+    expect(normalizeOriginBaseUrl("https://example.test\n")).toBeNull();
+
+    expect(resolveNativeContentPackBaseUrl({ isNative: false })).toBe("/packs");
+    expect(resolveNativeContentPackBaseUrl({ isNative: true })).toBe(
+      `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`,
+    );
+    expect(
+      resolveNativeContentPackBaseUrl({
+        isNative: true,
+        envContentUrl: " https://custom.test/releases/index.json ",
+        envExtensionsBaseUrl: "https://ignored.test",
+      }),
+    ).toBe("https://custom.test/releases/index.json");
+    expect(
+      resolveNativeContentPackBaseUrl({
+        isNative: true,
+        envExtensionsBaseUrl: "https://mirror.example.test/",
+      }),
+    ).toBe("https://mirror.example.test/packs");
+    expect(
+      resolveNativeContentPackBaseUrl({
+        isNative: true,
+        envExtensionsBaseUrl: "http://evil.example.test",
+        allowLocalhost: false,
+      }),
+    ).toBe("/packs");
+  });
+
+  it("defaults native Tauri builds to remote worker packs and upgrades from bundled public-open to personal-study", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+
+    const bundledN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "public-open",
+      vocabId: "open-n4-01",
+      vocabMeaning: "mẫu công khai",
+    });
+    const bundledN3 = fixture("1.0.0", {
+      level: "n3",
+      profile: "public-open",
+      vocabId: "open-n3-01",
+    });
+    const remoteN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+      vocabMeaning: "Minna đầy đủ",
+    });
+
+    const bundledResponses = servePack("/packs", bundledN4);
+    bundledResponses.set(
+      "/packs/index.json",
+      JSON.stringify({
+        profile: "public-open",
+        levels: [
+          {
+            level: "n4",
+            version: "1.0.0",
+            path: "n4/1.0.0",
+            profile: "public-open",
+          },
+          {
+            level: "n3",
+            version: "1.0.0",
+            path: "n3/1.0.0",
+            profile: "public-open",
+          },
+        ],
+      }),
+    );
+    for (const [k, v] of servePack("/packs", bundledN3)) {
+      if (k !== "/packs/index.json") bundledResponses.set(k, v);
+    }
+
+    // 1. Fresh offline launch under Tauri: short-circuits remote fetch, lists both bundled levels, loads bundled public-open
+    vi.stubGlobal("navigator", { onLine: false });
+    mockFetch(bundledResponses);
+    const offlineFetch = vi.mocked(fetch);
+
+    expect(await listAvailableLevels()).toEqual(["n4", "n3"]);
+    expect(await loadPack("n4")).toEqual({ ok: true, value: bundledN4 });
+    const offlineUrls = offlineFetch.mock.calls.map(([input]) => String(input));
+    expect(
+      offlineUrls.some((url) => url.startsWith(DEFAULT_NATIVE_CONTENT_ORIGIN)),
+    ).toBe(false);
+
+    // 2. Connectivity returns: fetches remote personal-study and upgrades cached public-open pack
+    vi.stubGlobal("navigator", { onLine: true });
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+    const remoteResponses = servePack(remoteBase, remoteN4);
+    mockFetch(remoteResponses);
+
+    expect(await listAvailableLevels()).toEqual(["n4"]);
+    expect(await loadPack("n4")).toEqual({ ok: true, value: remoteN4 });
+    expect((await db.packs.get(["n4", "1.0.0"]))?.pack.manifest.profile).toBe(
+      "personal-study",
+    );
+
+    // 3. Subsequent offline launch with cached personal-study pack: returns cache with 0 fetch calls
+    vi.stubGlobal("navigator", { onLine: false });
+    const zeroFetch = vi.fn();
+    vi.stubGlobal("fetch", zeroFetch);
+    expect(await loadPack("n4")).toEqual({ ok: true, value: remoteN4 });
+    expect(zeroFetch).not.toHaveBeenCalled();
+  });
+
+  it("falls back to bundled levels when native remote index fails with network error and cache is empty", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    const bundledN4 = fixture("1.0.0", { level: "n4", profile: "public-open" });
+    const responses = servePack("/packs", bundledN4);
+    responses.set(
+      "/packs/index.json",
+      JSON.stringify({
+        profile: "public-open",
+        levels: [
+          {
+            level: "n4",
+            version: "1.0.0",
+            path: "n4/1.0.0",
+            profile: "public-open",
+          },
+          {
+            level: "n3",
+            version: "1.0.0",
+            path: "n3/1.0.0",
+            profile: "public-open",
+          },
+        ],
+      }),
+    );
+    mockFetch(responses);
+
+    expect(await listAvailableLevels()).toEqual(["n4", "n3"]);
+  });
+
+  it("allows native remote upgrade when VITE_PACK_PROFILE=public-open while preserving Web public-open isolation", async () => {
+    vi.stubEnv("VITE_PACK_PROFILE", "public-open");
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+    const personalN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+      vocabMeaning: "Minna đầy đủ",
+    });
+    const personalN3 = fixture("1.0.1", {
+      level: "n3",
+      profile: "personal-study",
+      vocabId: "n3-001",
+    });
+
+    const remoteResponses = servePack(remoteBase, personalN4);
+    remoteResponses.set(
+      `${remoteBase}/index.json`,
+      JSON.stringify({
+        profile: "personal-study",
+        levels: [
+          {
+            level: "n4",
+            version: "1.0.0",
+            path: "n4/1.0.0",
+            profile: "personal-study",
+          },
+          {
+            level: "n3",
+            version: "1.0.1",
+            path: "n3/1.0.1",
+            profile: "personal-study",
+          },
+        ],
+      }),
+    );
+    for (const [k, v] of servePack(remoteBase, personalN3)) {
+      if (k !== `${remoteBase}/index.json`) remoteResponses.set(k, v);
+    }
+
+    // (a) Web (isTauri() === false): rejects remote personal-study pack
+    tauriMock.isTauri.mockReturnValue(false);
+    expect(effectiveExpectedProfile(remoteBase)).toBe("public-open");
+    expect(effectiveExpectedProfile("/packs")).toBe("public-open");
+    mockFetch(remoteResponses);
+    expect((await loadPack("n4", remoteBase)).ok).toBe(false);
+    expect(await db.packs.count()).toBe(0);
+
+    // (b) Native (isTauri() === true): upgrades N4 + N3 to remote personal-study
+    tauriMock.isTauri.mockReturnValue(true);
+    expect(effectiveExpectedProfile(remoteBase)).toBeUndefined();
+    expect(effectiveExpectedProfile("/packs")).toBe("public-open");
+    mockFetch(remoteResponses);
+    expect(await listAvailableLevels()).toEqual(["n4", "n3"]);
+    expect(await loadPack("n4")).toEqual({ ok: true, value: personalN4 });
+    expect(await loadPack("n3")).toEqual({ ok: true, value: personalN3 });
+    expect((await db.packs.get(["n4", "1.0.0"]))?.pack.manifest.profile).toBe(
+      "personal-study",
+    );
+    expect((await db.packs.get(["n3", "1.0.1"]))?.pack.manifest.profile).toBe(
+      "personal-study",
+    );
+  });
+
+  it("keeps bundled N3 listed on 2nd offline launch after only N4 was loaded", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    vi.stubGlobal("navigator", { onLine: false });
+
+    const bundledN4 = fixture("1.0.0", { level: "n4", profile: "public-open" });
+    const responses = servePack("/packs", bundledN4);
+    responses.set(
+      "/packs/index.json",
+      JSON.stringify({
+        profile: "public-open",
+        levels: [
+          {
+            level: "n4",
+            version: "1.0.0",
+            path: "n4/1.0.0",
+            profile: "public-open",
+          },
+          {
+            level: "n3",
+            version: "1.0.0",
+            path: "n3/1.0.0",
+            profile: "public-open",
+          },
+        ],
+      }),
+    );
+    mockFetch(responses);
+
+    // Offline launch 1: lists both bundled levels, load only N4
+    expect(await listAvailableLevels()).toEqual(["n4", "n3"]);
+    expect(await loadPack("n4")).toEqual({ ok: true, value: bundledN4 });
+
+    // Offline launch 2: N4 is cached, N3 is still only bundled -> both must remain listed
+    expect(await listAvailableLevels()).toEqual(["n4", "n3"]);
+  });
+
+  it("preserves cached personal-study N4 and exam index when loading uncached bundled N3 offline", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+    const personalN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+      vocabMeaning: "Minna cá nhân",
+    });
+
+    // 1. Online: load personal-study N4 and cache examIndex:n4
+    mockFetch(servePack(remoteBase, personalN4));
+    expect(await loadPack("n4")).toEqual({ ok: true, value: personalN4 });
+    const cachedExamIndex = { level: "n4", version: "1.0.0", exams: [] };
+    await db.settings.put({ key: "examIndex:n4", value: cachedExamIndex });
+
+    // 2. Go offline and load uncached N3 from bundled public-open fallback
+    vi.stubGlobal("navigator", { onLine: false });
+    const bundledN3 = fixture("1.0.0", {
+      level: "n3",
+      profile: "public-open",
+      vocabId: "open-n3-01",
+    });
+    const bundledResponses = servePack("/packs", bundledN3);
+    bundledResponses.set(
+      "/packs/index.json",
+      JSON.stringify({
+        profile: "public-open",
+        levels: [
+          {
+            level: "n4",
+            version: "1.0.0",
+            path: "n4/1.0.0",
+            profile: "public-open",
+          },
+          {
+            level: "n3",
+            version: "1.0.0",
+            path: "n3/1.0.0",
+            profile: "public-open",
+          },
+        ],
+      }),
+    );
+    mockFetch(bundledResponses);
+
+    expect(await listAvailableLevels()).toEqual(["n4", "n3"]);
+    expect(await loadPack("n3")).toEqual({ ok: true, value: bundledN3 });
+
+    // Personal N4 pack, stored profile, and cached exam index must all remain intact
+    expect((await db.packs.get(["n4", "1.0.0"]))?.pack).toEqual(personalN4);
+    expect(await db.packs.get(["n3", "1.0.0"])).toBeUndefined();
+    expect((await db.settings.get("contentPackProfile"))?.value).toBe(
+      "personal-study",
+    );
+    expect((await db.settings.get("examIndex:n4"))?.value).toEqual(
+      cachedExamIndex,
+    );
+  });
+
+  it("classifies /packs/index.json?rev=1 as bundled and enforces public-open under Tauri when VITE_PACK_PROFILE=public-open", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    vi.stubEnv("VITE_PACK_PROFILE", "public-open");
+
+    expect(isBundledPackSource("/packs")).toBe(true);
+    expect(isBundledPackSource("/packs/")).toBe(true);
+    expect(isBundledPackSource("/packs/index.json")).toBe(true);
+    expect(isBundledPackSource("/packs/index.json?rev=1")).toBe(true);
+    expect(isBundledPackSource("/packs/index.json#hash")).toBe(true);
+    expect(isBundledPackSource("https://example.test/packs/index.json")).toBe(
+      false,
+    );
+
+    const personalN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+    });
+    await cache(personalN4);
+    await db.settings.put({
+      key: "contentPackProfile",
+      value: "personal-study",
+    });
+
+    expect(effectiveExpectedProfile("/packs/index.json?rev=1")).toBe(
+      "public-open",
+    );
+    mockFetch(new Map());
+    expect((await loadPack("n4", "/packs/index.json?rev=1")).ok).toBe(false);
+    expect(await db.packs.get(["n4", "1.0.0"])).toBeUndefined();
+  });
+
+  it("does not overwrite newer personal-study profile/cache when an earlier bundled fallback completes later", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+    const personalN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+      vocabMeaning: "Minna đầy đủ",
+    });
+    const bundledN3 = fixture("1.0.0", {
+      level: "n3",
+      profile: "public-open",
+      vocabId: "open-n3-01",
+    });
+
+    const remoteResponses = servePack(remoteBase, personalN4);
+    const bundledResponses = servePack("/packs", bundledN3);
+    const allResponses = new Map<string, string>([
+      ...remoteResponses,
+      ...bundledResponses,
+    ]);
+
+    let releaseBundledManifest: (() => void) | undefined;
+    const bundledManifestStarted = new Promise<void>((resolve) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: string | URL | Request) => {
+          const url =
+            typeof input === "string"
+              ? input
+              : input instanceof URL
+                ? input.href
+                : input.url;
+          if (url === "/packs/n3/1.0.0/manifest.json") {
+            resolve();
+            await new Promise<void>((r) => {
+              releaseBundledManifest = r;
+            });
+          }
+          const body = allResponses.get(url);
+          if (body === undefined) throw new TypeError(`Offline: ${url}`);
+          return new Response(body, {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }),
+      );
+    });
+
+    // 1. Start bundled N3 fallback while storedProfile is empty (offline for remote)
+    vi.stubGlobal("navigator", { onLine: false });
+    const pendingN3 = loadPack("n3");
+    await bundledManifestStarted;
+
+    // 2. While N3 bundled fallback is in flight, come online and complete personal-study N4 + cache examIndex:n4
+    vi.stubGlobal("navigator", { onLine: true });
+    expect(await loadPack("n4")).toEqual({ ok: true, value: personalN4 });
+    const cachedExamIndex = { level: "n4", version: "1.0.0", exams: [] };
+    await db.settings.put({ key: "examIndex:n4", value: cachedExamIndex });
+
+    // 3. Resume delayed bundled N3 fallback -> must return bundledN3 WITHOUT clobbering personal-study N4 or exams
+    releaseBundledManifest?.();
+    expect(await pendingN3).toEqual({ ok: true, value: bundledN3 });
+    expect((await db.settings.get("contentPackProfile"))?.value).toBe(
+      "personal-study",
+    );
+    expect((await db.packs.get(["n4", "1.0.0"]))?.pack).toEqual(personalN4);
+    expect(await db.packs.get(["n3", "1.0.0"])).toBeUndefined();
+    expect((await db.settings.get("examIndex:n4"))?.value).toEqual(
+      cachedExamIndex,
+    );
+  });
+
+  it("does not clobber personal-study cache when a delayed bundled fallback index fetch resumes after personal-study commits", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+    const personalN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+      vocabMeaning: "Minna đầy đủ",
+    });
+    const bundledN3 = fixture("1.0.0", {
+      level: "n3",
+      profile: "public-open",
+      vocabId: "open-n3-01",
+    });
+
+    const allResponses = new Map<string, string>([
+      ...servePack(remoteBase, personalN4),
+      ...servePack("/packs", bundledN3),
+    ]);
+
+    let releaseBundledIndex: (() => void) | undefined;
+    const bundledIndexStarted = new Promise<void>((resolve) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: string | URL | Request) => {
+          const url =
+            typeof input === "string"
+              ? input
+              : input instanceof URL
+                ? input.href
+                : input.url;
+          if (url === "/packs/index.json") {
+            resolve();
+            await new Promise<void>((r) => {
+              releaseBundledIndex = r;
+            });
+          }
+          const body = allResponses.get(url);
+          if (body === undefined) throw new TypeError(`Offline: ${url}`);
+          return new Response(body, {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }),
+      );
+    });
+
+    // 1. Start bundled N3 fallback while storedProfile is empty (offline for remote), paused at /packs/index.json
+    vi.stubGlobal("navigator", { onLine: false });
+    const pendingN3 = loadPack("n3");
+    await bundledIndexStarted;
+
+    // 2. While N3 bundled index fetch is paused, come online and commit personal-study N4 + examIndex:n4
+    vi.stubGlobal("navigator", { onLine: true });
+    expect(await loadPack("n4")).toEqual({ ok: true, value: personalN4 });
+    const cachedExamIndex = { level: "n4", version: "1.0.0", exams: [] };
+    await db.settings.put({ key: "examIndex:n4", value: cachedExamIndex });
+
+    // 3. Resume bundled N3 index -> returns bundledN3 while preserving personal-study N4, profile, and examIndex:n4
+    releaseBundledIndex?.();
+    expect(await pendingN3).toEqual({ ok: true, value: bundledN3 });
+    expect((await db.settings.get("contentPackProfile"))?.value).toBe(
+      "personal-study",
+    );
+    expect((await db.packs.get(["n4", "1.0.0"]))?.pack).toEqual(personalN4);
+    expect(await db.packs.get(["n3", "1.0.0"])).toBeUndefined();
+    expect((await db.settings.get("examIndex:n4"))?.value).toEqual(
+      cachedExamIndex,
+    );
+  });
+
+  it("loads bundled packs cleanly for /packs?rev=1 and /packs/#local while enforcing VITE_PACK_PROFILE=public-open", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    vi.stubEnv("VITE_PACK_PROFILE", "public-open");
+
+    const publicN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "public-open",
+      vocabId: "open-n4-01",
+    });
+    mockFetch(servePack("/packs", publicN4));
+
+    expect(await loadPack("n4", "/packs?rev=1")).toEqual({
+      ok: true,
+      value: publicN4,
+    });
+    await db.packs.clear();
+    expect(await loadPack("n4", "/packs/#local")).toEqual({
+      ok: true,
+      value: publicN4,
+    });
+
+    // Must still enforce public-open and reject personal-study on /packs?rev=1 and /packs/#local
+    await db.packs.clear();
+    const personalN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+    });
+    mockFetch(servePack("/packs", personalN4));
+    expect((await loadPack("n4", "/packs?rev=1")).ok).toBe(false);
+    expect((await loadPack("n4", "/packs/#local")).ok).toBe(false);
   });
 });

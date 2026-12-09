@@ -1,4 +1,5 @@
 import { extensionPackStore } from "@/adapters/extensions";
+import { useExtensionPackVersion } from "@/adapters/extensions/packEvents";
 import {
   type LoadedTokenizerPack,
   createWasmTokenizerClient,
@@ -387,6 +388,7 @@ export function LocalReaderPage({
   tokenizerFactory = defaultTokenizerFactory,
 }: LocalReaderPageProps = {}) {
   const { pack, level } = useContent();
+  const packVersion = useExtensionPackVersion();
   const { furiganaMode, setFuriganaMode } = useFuriganaPreference(level);
   const mastered = useMasteredKanji();
 
@@ -411,6 +413,7 @@ export function LocalReaderPage({
   const tokenizerRef = useRef<TokenizerPort | null>(null);
 
   useEffect(() => {
+    void packVersion;
     if (typeof window === "undefined") return;
     let cancelled = false;
     void (async () => {
@@ -424,24 +427,32 @@ export function LocalReaderPage({
             "dict-javi-core",
             "dict.json",
           ));
-        if (cancelled || !raw) return;
+        if (cancelled) return;
+        if (!raw) {
+          setExtEntries(undefined);
+          return;
+        }
         const checked = validateDictPack(raw);
-        if (checked.ok) setExtEntries(checked.value.entries);
+        setExtEntries(checked.ok ? checked.value.entries : undefined);
       } catch {
         // Optional dict-javi-core is absent or unreadable.
+        if (!cancelled) setExtEntries(undefined);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [packVersion]);
 
   useEffect(() => {
+    void packVersion;
+    tokenizerRef.current?.dispose();
+    tokenizerRef.current = null;
     return () => {
       tokenizerRef.current?.dispose();
       tokenizerRef.current = null;
     };
-  }, []);
+  }, [packVersion]);
 
   const searchIndex = useMemo(
     () => (pack ? buildUnifiedSearchIndex(pack, extEntries) : null),
@@ -499,6 +510,7 @@ export function LocalReaderPage({
   );
 
   useEffect(() => {
+    void packVersion;
     if (typeof window === "undefined") return;
     if (!text.trim()) {
       setAnnotatedTokens(null);
@@ -516,7 +528,7 @@ export function LocalReaderPage({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [text, runTokenize]);
+  }, [text, runTokenize, packVersion]);
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -543,6 +555,7 @@ export function LocalReaderPage({
   return (
     <section
       data-ocid="local_reader.page"
+      data-pack-version={pack?.manifest.version ?? ""}
       className="mx-auto max-w-4xl px-4 py-6 md:px-6 md:py-10"
     >
       <header className="mb-6 space-y-2">

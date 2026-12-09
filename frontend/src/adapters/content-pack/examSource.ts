@@ -9,8 +9,13 @@ import {
   validateExamIndex,
 } from "../../core/exam/validate";
 import type { Result } from "../../core/result";
+import { isLocalhostRuntime } from "../extensions/dexieExtensionStore";
 import { examStore } from "../local-store/exams";
-import { expectedBuildProfile, readStoredPackProfile } from "./packSource";
+import {
+  isBundledPackSource,
+  resolveNativeContentPackBaseUrl,
+} from "./nativeOrigin";
+import { effectiveExpectedProfile, readStoredPackProfile } from "./packSource";
 
 const BUNDLED = "/packs";
 const FETCH_TIMEOUT_MS = 30_000;
@@ -40,19 +45,33 @@ export class ExamSourceHttpError extends Error {
   }
 }
 
+function isNavigatorOffline(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
 function configuredSource(): string {
-  return import.meta.env.VITE_CONTENT_INDEX_URL?.trim() || BUNDLED;
+  return resolveNativeContentPackBaseUrl({
+    envContentUrl: import.meta.env.VITE_CONTENT_INDEX_URL,
+    envExtensionsBaseUrl:
+      typeof import.meta.env.VITE_EXTENSIONS_BASE_URL === "string"
+        ? import.meta.env.VITE_EXTENSIONS_BASE_URL
+        : undefined,
+    allowLocalhost: isLocalhostRuntime(),
+  });
 }
 
 function basePath(baseUrl: string): string {
-  return baseUrl.replace(/\/index\.json(?:[?#].*)?$/, "").replace(/\/+$/, "");
+  return baseUrl
+    .trim()
+    .replace(/[?#].*$/, "")
+    .replace(/\/index\.json$/, "")
+    .replace(/\/+$/, "");
 }
 
 function candidateSources(baseUrl: string, hasCache: boolean): string[] {
-  const isBundled = [BUNDLED, `${BUNDLED}/`, `${BUNDLED}/index.json`].includes(
-    baseUrl,
-  );
-  return isBundled || hasCache ? [baseUrl] : [baseUrl, BUNDLED];
+  return isBundledPackSource(baseUrl) || hasCache
+    ? [baseUrl]
+    : [baseUrl, BUNDLED];
 }
 
 function createRequestSignal(externalSignal?: AbortSignal): {
@@ -179,8 +198,10 @@ async function sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   ).join("");
 }
 
-async function resolveActivePackProfile(): Promise<PackProfile | undefined> {
-  return expectedBuildProfile() ?? (await readStoredPackProfile());
+async function resolveActivePackProfile(
+  baseUrl: string,
+): Promise<PackProfile | undefined> {
+  return effectiveExpectedProfile(baseUrl) ?? (await readStoredPackProfile());
 }
 
 function isHtmlResponse(response: Response): boolean {
@@ -204,7 +225,7 @@ export async function loadExamIndex(
   baseUrl = configuredSource(),
   signal?: AbortSignal,
 ): Promise<Result<ExamIndex, ExamSourceError>> {
-  if ((await resolveActivePackProfile()) === "public-open") {
+  if ((await resolveActivePackProfile(baseUrl)) === "public-open") {
     return {
       ok: true,
       value: { level, version: "1.0.0", exams: [] },
@@ -214,6 +235,13 @@ export async function loadExamIndex(
   let lastError: ExamSourceError | undefined;
 
   for (const source of candidateSources(baseUrl, cached !== null)) {
+    if (!isBundledPackSource(source) && isNavigatorOffline()) {
+      lastError = mergeSourceError(lastError, {
+        code: "network",
+        detail: "Offline",
+      });
+      continue;
+    }
     const url = `${basePath(source)}/${level}/exams/index.json`;
     const req = createRequestSignal(signal);
     try {
@@ -287,7 +315,7 @@ export async function loadExamDocument(
   baseUrl = configuredSource(),
   signal?: AbortSignal,
 ): Promise<Result<ExamDocument, ExamSourceError>> {
-  if ((await resolveActivePackProfile()) === "public-open") {
+  if ((await resolveActivePackProfile(baseUrl)) === "public-open") {
     return {
       ok: false,
       error: {
@@ -304,6 +332,13 @@ export async function loadExamDocument(
   let lastError: ExamSourceError | undefined;
 
   for (const source of candidateSources(baseUrl, false)) {
+    if (!isBundledPackSource(source) && isNavigatorOffline()) {
+      lastError = mergeSourceError(lastError, {
+        code: "network",
+        detail: "Offline",
+      });
+      continue;
+    }
     const url = `${basePath(source)}/${level}/exams/${entry.id}.json`;
     const req = createRequestSignal(signal);
     try {

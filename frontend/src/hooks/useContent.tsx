@@ -8,6 +8,7 @@ import { withAbortDeadline } from "@/core/abort";
 import type { ContentPack, Level } from "@/core/content/types";
 import { resolveLevel } from "@/core/level";
 import { GUEST_OWNER } from "@/core/progress";
+import { QueryClientContext } from "@tanstack/react-query";
 import { liveQuery } from "dexie";
 import {
   type ReactNode,
@@ -36,6 +37,25 @@ type ContentState = Selection & {
 
 const ContentContext = createContext<ContentState | null>(null);
 
+function sameLevels(left: Level[] | null, right: Level[]): boolean {
+  return (
+    left !== null &&
+    left.length === right.length &&
+    left.every((item, idx) => item === right[idx])
+  );
+}
+
+function isSamePack(left: ContentPack | null, right: ContentPack): boolean {
+  if (!left) return false;
+  return (
+    left.manifest.level === right.manifest.level &&
+    left.manifest.version === right.manifest.version &&
+    left.manifest.profile === right.manifest.profile &&
+    JSON.stringify(left.manifest.sha256) ===
+      JSON.stringify(right.manifest.sha256)
+  );
+}
+
 export function ContentProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const owner = session?.user.id;
@@ -56,6 +76,7 @@ function OwnerContentProvider({
   confirmed,
 }: { children: ReactNode; owner?: string; confirmed: boolean }) {
   const [attempt, setAttempt] = useState(0);
+  const [refreshTick, setRefreshTick] = useState(0);
   const [available, setAvailable] = useState<Level[] | null>(null);
   const [preference, setPreference] = useState<Awaited<
     ReturnType<typeof readLevelPreference>
@@ -79,17 +100,20 @@ function OwnerContentProvider({
   }, [owner]);
 
   useEffect(() => {
-    if (available) return;
+    void attempt;
+    void refreshTick;
     let active = true;
     void listAvailableLevels()
       .catch((): Level[] => ["n4"])
       .then((levels) => {
-        if (active) setAvailable(levels.length ? levels : ["n4"]);
+        if (!active) return;
+        const next: Level[] = levels.length ? levels : ["n4"];
+        setAvailable((prev) => (sameLevels(prev, next) ? prev : next));
       });
     return () => {
       active = false;
     };
-  }, [available]);
+  }, [attempt, refreshTick]);
 
   useEffect(() => {
     setProfileSynced(false);
@@ -137,25 +161,66 @@ function OwnerContentProvider({
 
   useEffect(() => {
     if (!canLoad) return;
+    void refreshTick;
     let active = true;
     void loadPack(level)
       .then((result) => {
-        if (active)
-          setLoaded({ attempt, level, pack: result.ok ? result.value : null });
+        if (!active) return;
+        const nextPack = result.ok ? result.value : null;
+        setLoaded((prev) => {
+          if (nextPack === null) {
+            if (prev?.level === level && prev.pack !== null) return prev;
+            return { attempt, level, pack: null };
+          }
+          if (
+            prev?.level === level &&
+            prev.attempt === attempt &&
+            isSamePack(prev.pack, nextPack)
+          ) {
+            return prev;
+          }
+          return { attempt, level, pack: nextPack };
+        });
       })
       .catch(() => {
-        if (active) setLoaded({ attempt, level, pack: null });
+        if (!active) return;
+        setLoaded((prev) => {
+          if (prev?.level === level && prev.pack !== null) return prev;
+          return { attempt, level, pack: null };
+        });
       });
     return () => {
       active = false;
     };
-  }, [attempt, canLoad, level]);
+  }, [attempt, refreshTick, canLoad, level]);
 
   const current =
-    canLoad && loaded?.attempt === attempt && loaded.level === level
+    canLoad &&
+    loaded?.level === level &&
+    (loaded.attempt === attempt || loaded.pack !== null)
       ? loaded
       : null;
   const pack = current?.pack ?? null;
+  const packProfile = pack?.manifest.profile;
+  const packVersion = pack?.manifest.version;
+  const queryClient = useContext(QueryClientContext);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      setRefreshTick((tick) => tick + 1);
+    };
+    window.addEventListener("online", handleOnline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!queryClient || (!packProfile && !packVersion)) return;
+    void queryClient.invalidateQueries({ queryKey: ["exams"] });
+    void queryClient.invalidateQueries({ queryKey: ["exam-index"] });
+    void queryClient.invalidateQueries({ queryKey: ["exam-document"] });
+  }, [queryClient, packProfile, packVersion]);
   const value: ContentState = {
     level,
     available: available ?? [],

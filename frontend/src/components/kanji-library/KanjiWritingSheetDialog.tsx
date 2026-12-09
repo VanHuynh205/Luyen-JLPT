@@ -1,4 +1,5 @@
 import { loadKanjiVgPackMap } from "@/adapters/extensions/kanjivgSource";
+import { useExtensionPackVersion } from "@/adapters/extensions/packEvents";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -91,10 +92,11 @@ export function KanjiWritingSheetDialog({
   entries,
   lessonLabel,
 }: KanjiWritingSheetDialogProps) {
+  const packVersion = useExtensionPackVersion();
   const [printFallbackNote, setPrintFallbackNote] = useState(false);
 
   const vgQuery = useQuery<Map<string, KanjiVgEntry>>({
-    queryKey: ["kanjivg", "pack-map"],
+    queryKey: ["kanjivg", "pack-map", packVersion],
     enabled: open,
     networkMode: "always",
     staleTime: Number.POSITIVE_INFINITY,

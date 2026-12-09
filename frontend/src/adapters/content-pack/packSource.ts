@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import {
   type ContentPack,
   LEVELS,
@@ -8,7 +9,12 @@ import {
 } from "../../core/content/types";
 import { isVersion, validatePack } from "../../core/content/validate";
 import type { Result } from "../../core/result";
+import { isLocalhostRuntime } from "../extensions/dexieExtensionStore";
 import { db } from "../local-store/db";
+import {
+  isBundledPackSource,
+  resolveNativeContentPackBaseUrl,
+} from "./nativeOrigin";
 import {
   type PackIndexEntry,
   compareVersions,
@@ -29,8 +35,19 @@ async function checksum(pack: ContentPack): Promise<string> {
   ).join("");
 }
 
+function isNavigatorOffline(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
 function configuredSource(): string {
-  return import.meta.env.VITE_CONTENT_INDEX_URL?.trim() || bundled;
+  return resolveNativeContentPackBaseUrl({
+    envContentUrl: import.meta.env.VITE_CONTENT_INDEX_URL,
+    envExtensionsBaseUrl:
+      typeof import.meta.env.VITE_EXTENSIONS_BASE_URL === "string"
+        ? import.meta.env.VITE_EXTENSIONS_BASE_URL
+        : undefined,
+    allowLocalhost: isLocalhostRuntime(),
+  });
 }
 
 function parseProfile(value: unknown): PackProfile | undefined {
@@ -43,6 +60,16 @@ export function expectedBuildProfile(): PackProfile | undefined {
   const profile = parseProfile(raw);
   if (!profile) throw new Error(`Invalid VITE_PACK_PROFILE: ${raw}`);
   return profile;
+}
+
+export function effectiveExpectedProfile(
+  baseUrl: string,
+  isNative = isTauri(),
+): PackProfile | undefined {
+  const pinned = expectedBuildProfile();
+  if (!pinned) return undefined;
+  if (isNative && !isBundledPackSource(baseUrl)) return undefined;
+  return pinned;
 }
 
 function readEntryProfile(entry: PackIndexEntry): PackProfile | undefined {
@@ -145,70 +172,121 @@ async function latestCached(
   }
 }
 
-async function cachedLevelsForProfile(profile?: PackProfile): Promise<Level[]> {
+async function validCachedLevels(profile?: PackProfile): Promise<Level[]> {
   const packs = await Promise.all(
     LEVELS.map((level) => latestCached(level, profile)),
   );
-  const levels = packs.flatMap((pack) => (pack ? [pack.manifest.level] : []));
+  return packs.flatMap((pack) => (pack ? [pack.manifest.level] : []));
+}
+
+async function cachedLevelsForProfile(profile?: PackProfile): Promise<Level[]> {
+  const levels = await validCachedLevels(profile);
   return levels.length ? levels : ["n4"];
+}
+
+async function resolveLevelsFromEntries(
+  entries: readonly PackIndexEntry[],
+  expectedProfile: PackProfile | undefined,
+): Promise<Level[] | null> {
+  try {
+    const remoteProfile = resolveIndexProfile(entries);
+    if (expectedProfile) {
+      if (remoteProfile !== expectedProfile) {
+        return null;
+      }
+    } else if (remoteProfile) {
+      await syncCachedProfile(remoteProfile);
+    }
+    return [...new Set(entries.map((entry) => entry.level))];
+  } catch {
+    if (expectedProfile) {
+      return null;
+    }
+    return [...new Set(entries.map((entry) => entry.level))];
+  }
 }
 
 export async function listAvailableLevels(
   baseUrl = configuredSource(),
 ): Promise<Level[]> {
-  const expectedProfile = expectedBuildProfile();
+  const expectedProfile = effectiveExpectedProfile(baseUrl);
   if (expectedProfile) {
     await syncCachedProfile(expectedProfile);
   }
-  const entries = await readIndex(baseUrl).catch(() => []);
+  const isBundled = isBundledPackSource(baseUrl);
+  const entries =
+    !isBundled && isNavigatorOffline()
+      ? []
+      : await readIndex(baseUrl).catch(() => []);
   if (entries.length) {
-    try {
-      const remoteProfile = resolveIndexProfile(entries);
-      if (expectedProfile) {
-        if (remoteProfile !== expectedProfile) {
-          return cachedLevelsForProfile(expectedProfile);
-        }
-      } else if (remoteProfile) {
-        await syncCachedProfile(remoteProfile);
-      }
-      return [...new Set(entries.map((entry) => entry.level))];
-    } catch {
-      if (expectedProfile) {
-        return cachedLevelsForProfile(expectedProfile);
-      }
-      return [...new Set(entries.map((entry) => entry.level))];
-    }
+    const resolved = await resolveLevelsFromEntries(entries, expectedProfile);
+    return resolved ?? cachedLevelsForProfile(expectedProfile);
   }
   const activeProfile = expectedProfile ?? (await readStoredPackProfile());
-  return cachedLevelsForProfile(activeProfile);
+  const cachedLevels = await validCachedLevels(activeProfile);
+  if (!isBundled) {
+    const bundledEntries = await readIndex(bundled).catch(() => []);
+    if (bundledEntries.length) {
+      let bundledLevels: Level[] = [];
+      try {
+        const bundledProfile = resolveIndexProfile(bundledEntries);
+        if (
+          expectedProfile === undefined ||
+          bundledProfile === expectedProfile
+        ) {
+          bundledLevels = bundledEntries.map((entry) => entry.level);
+        }
+      } catch {
+        if (expectedProfile === undefined) {
+          bundledLevels = bundledEntries.map((entry) => entry.level);
+        }
+      }
+      const merged = [...new Set([...cachedLevels, ...bundledLevels])];
+      if (merged.length) return merged;
+    }
+  }
+  return cachedLevels.length ? cachedLevels : ["n4"];
 }
 
 export async function loadPack(
   level: Level,
   baseUrl = configuredSource(),
 ): Promise<Result<ContentPack, PackError>> {
-  const expectedProfile = expectedBuildProfile();
+  const expectedProfile = effectiveExpectedProfile(baseUrl);
   if (expectedProfile) {
     await syncCachedProfile(expectedProfile);
   }
-  const activeProfile = expectedProfile ?? (await readStoredPackProfile());
+  const storedProfile = await readStoredPackProfile();
+  const activeProfile = expectedProfile ?? storedProfile;
   let cached = await latestCached(level, activeProfile);
-  const isBundled = [bundled, `${bundled}/`, `${bundled}/index.json`].includes(
-    baseUrl,
-  );
+  const isBundled = isBundledPackSource(baseUrl);
   const sources = isBundled || cached ? [baseUrl] : [baseUrl, bundled];
   let detail = `No pack for ${level}`;
   for (const source of sources) {
+    if (!isBundledPackSource(source) && isNavigatorOffline()) {
+      detail = "Offline";
+      continue;
+    }
+    const isFallbackBundled = !isBundled && isBundledPackSource(source);
     try {
       const allEntries = await readIndex(source);
       const indexProfile = resolveIndexProfile(allEntries);
+      const preserveStoredProfile =
+        isFallbackBundled &&
+        storedProfile !== undefined &&
+        indexProfile !== undefined &&
+        storedProfile !== indexProfile;
       if (expectedProfile) {
         if (indexProfile !== expectedProfile) {
           throw new Error(
             `Pack index profile mismatch: expected ${expectedProfile}, got ${indexProfile ?? "none"}`,
           );
         }
-      } else if (indexProfile && cached?.manifest.profile !== indexProfile) {
+      } else if (
+        !isFallbackBundled &&
+        indexProfile &&
+        cached?.manifest.profile !== indexProfile
+      ) {
         cached = undefined;
         await syncCachedProfile(indexProfile);
       }
@@ -238,6 +316,9 @@ export async function loadPack(
       ) {
         throw new Error("Pack profile mismatch");
       }
+      if (preserveStoredProfile) {
+        return { ok: true, value: pack };
+      }
       await checksum(pack)
         .then((digest) =>
           db.transaction(
@@ -245,6 +326,17 @@ export async function loadPack(
             [db.packs, db.examPacks, db.settings],
             async () => {
               const packProfile = pack.manifest.profile;
+              const currentStored = parseProfile(
+                (await db.settings.get(PACK_PROFILE_KEY))?.value,
+              );
+              if (
+                isFallbackBundled &&
+                currentStored !== undefined &&
+                packProfile !== undefined &&
+                currentStored !== packProfile
+              ) {
+                return;
+              }
               if (packProfile) {
                 await applyCachedProfile(packProfile);
               }

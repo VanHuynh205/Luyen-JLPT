@@ -40,7 +40,11 @@ function isEntry(value: unknown): value is PackIndexEntry {
 }
 
 function basePath(baseUrl: string): string {
-  return baseUrl.replace(/\/index\.json(?:[?#].*)?$/, "").replace(/\/+$/, "");
+  return baseUrl
+    .trim()
+    .replace(/[?#].*$/, "")
+    .replace(/\/index\.json$/, "")
+    .replace(/\/+$/, "");
 }
 
 async function withDeadline<T>(
@@ -111,9 +115,10 @@ function parseJson(bytes: Uint8Array): unknown {
 }
 
 export async function readIndex(baseUrl: string): Promise<PackIndexEntry[]> {
-  const url = /\/index\.json(?:[?#].*)?$/.test(baseUrl)
-    ? baseUrl
-    : `${basePath(baseUrl)}/index.json`;
+  const trimmed = baseUrl.trim();
+  const url = /\/index\.json(?:[?#].*)?$/.test(trimmed)
+    ? trimmed
+    : `${basePath(trimmed)}/index.json`;
   const index = parseJson(
     await withDeadline((signal) => getBytes(url, signal, METADATA_LIMIT)),
   );

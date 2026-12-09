@@ -1,3 +1,4 @@
+import { useExtensionPackVersion } from "@/adapters/extensions/packEvents";
 import { loadRadicalsPack } from "@/adapters/extensions/radicalsSource";
 import { Button } from "@/components/ui/button";
 import type {
@@ -52,12 +53,14 @@ export function RadicalLookupPanel({
   onPackLoaded,
   initialPack,
 }: RadicalLookupPanelProps) {
+  const packVersion = useExtensionPackVersion();
   const [pack, setPack] = useState<RadicalsEdrdgPack | null>(
     initialPack ?? null,
   );
   const [loading, setLoading] = useState<boolean>(initialPack === undefined);
 
   useEffect(() => {
+    void packVersion;
     if (initialPack !== undefined) {
       setPack(initialPack);
       setLoading(false);
@@ -84,7 +87,7 @@ export function RadicalLookupPanel({
     return () => {
       cancelled = true;
     };
-  }, [initialPack, onPackLoaded]);
+  }, [initialPack, onPackLoaded, packVersion]);
 
   const selectedSet = useMemo(
     () => new Set(selectedSymbols),

@@ -364,7 +364,16 @@ jobs:
           fi
           assets=(Luyen-JLPT-windows-x64-setup.exe Luyen-JLPT-windows-x64-setup.exe.sig latest.json Luyen-JLPT-android.apk android-latest.json)
           sha256sum -- "${assets[@]}" > SHA256SUMS.txt
-          gh release create "$tag" "${assets[@]}" SHA256SUMS.txt --repo "$DISTRIBUTION_REPO" --verify-tag --title "Luyện JLPT $VERSION" --notes "Bộ cài Windows và Android. Đối chiếu SHA256SUMS.txt trước khi cài." --latest
+          release_notes=$(cat <<'EOF'
+          Bộ cài Windows và Android cho phiên bản v0.5.2:
+
+          - Tự động đồng bộ kho bài học đầy đủ N4 Minna (1.182 từ vựng, 118 Kanji, 388 từ ghép, 148 ngữ pháp, 10 bài đọc, 9 đề thi thử) và N3 (880 từ vựng, 330 Kanji) theo cấp độ đang học trên ứng dụng Windows và Android khi có mạng, lưu đệm ngoại tuyến các cấp độ và đề thi đã mở, đồng thời dự phòng bản rút gọn khi ngoại tuyến.
+          - Kích hoạt ngay các gói mở rộng vừa tải (từ điển mở 40.000 mục, nét viết KanjiVG, bộ thủ EDRDG, cao độ pitch, bộ tách từ tự đọc) trên mọi trang học và cửa sổ Tra nhanh mà không cần khởi động lại.
+          - Sửa lỗi ứng dụng Windows không thoát hẳn khi bấm nút X hoặc "Close window" trên thanh tác vụ, giúp mở lại ứng dụng bình thường không cần Task Manager.
+          - Đối chiếu `SHA256SUMS.txt` trước khi cài đặt.
+          EOF
+          )
+          gh release create "$tag" "${assets[@]}" SHA256SUMS.txt --repo "$DISTRIBUTION_REPO" --verify-tag --title "Luyện JLPT $VERSION" --notes "$release_notes" --latest
 
   ios:
     needs: prepare

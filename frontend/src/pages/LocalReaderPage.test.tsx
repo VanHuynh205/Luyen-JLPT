@@ -1,11 +1,147 @@
+import { enqueuePackMutation } from "@/adapters/extensions/packEvents";
 import type { AnnotatedToken } from "@/core/reader/localReader";
+import type { TokenizerPort } from "@/core/reader/tokenizerPort";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   LocalReaderPage,
   LocalReaderReadingView,
   loadTokenizerPackFromStore,
 } from "./LocalReaderPage";
+
+const hookHarness = vi.hoisted(() => ({
+  active: false,
+  cursor: 0,
+  states: [] as unknown[],
+  refs: [] as Array<{ current: unknown }>,
+  memos: [] as Array<{ deps?: readonly unknown[]; value: unknown }>,
+  callbacks: [] as Array<{ deps?: readonly unknown[]; fn: unknown }>,
+  effects: [] as Array<{
+    deps?: readonly unknown[];
+    cleanup?: () => void;
+    pending?: () => unknown;
+  }>,
+  storeUnsubs: new Map<number, () => void>(),
+  depsChanged(prev?: readonly unknown[], next?: readonly unknown[]): boolean {
+    if (!prev || !next) return true;
+    if (prev.length !== next.length) return true;
+    return prev.some((v, i) => !Object.is(v, next[i]));
+  },
+  runEffects() {
+    for (const slot of this.effects) {
+      if (!slot?.pending) continue;
+      slot.cleanup?.();
+      const fn = slot.pending;
+      slot.pending = undefined;
+      const cleanup = fn();
+      slot.cleanup =
+        typeof cleanup === "function" ? (cleanup as () => void) : undefined;
+    }
+  },
+  reset() {
+    for (const slot of this.effects) slot?.cleanup?.();
+    for (const unsub of this.storeUnsubs.values()) unsub();
+    this.active = false;
+    this.cursor = 0;
+    this.states = [];
+    this.refs = [];
+    this.memos = [];
+    this.callbacks = [];
+    this.effects = [];
+    this.storeUnsubs.clear();
+  },
+}));
+
+vi.mock("react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react")>();
+  const realState = actual.useState;
+  const realRef = actual.useRef;
+  const realMemo = actual.useMemo;
+  const realCallback = actual.useCallback;
+  const realEffect = actual.useEffect;
+  const realSyncExternalStore = actual.useSyncExternalStore;
+  return {
+    ...actual,
+    useState: <T,>(initial: T | (() => T)) => {
+      if (!hookHarness.active) return realState(initial);
+      const idx = hookHarness.cursor++;
+      if (!(idx in hookHarness.states)) {
+        hookHarness.states[idx] =
+          typeof initial === "function" ? (initial as () => T)() : initial;
+      }
+      const setState = (next: T | ((prev: T) => T)) => {
+        hookHarness.states[idx] =
+          typeof next === "function"
+            ? (next as (prev: T) => T)(hookHarness.states[idx] as T)
+            : next;
+      };
+      return [hookHarness.states[idx] as T, setState] as const;
+    },
+    useRef: <T,>(initial: T) => {
+      if (!hookHarness.active) return realRef(initial);
+      const idx = hookHarness.cursor++;
+      if (!hookHarness.refs[idx]) {
+        hookHarness.refs[idx] = { current: initial };
+      }
+      return hookHarness.refs[idx] as { current: T };
+    },
+    useMemo: <T,>(factory: () => T, deps: readonly unknown[]) => {
+      if (!hookHarness.active) return realMemo(factory, deps);
+      const idx = hookHarness.cursor++;
+      const slot = hookHarness.memos[idx];
+      if (!slot || hookHarness.depsChanged(slot.deps, deps)) {
+        const value = factory();
+        hookHarness.memos[idx] = { deps, value };
+        return value;
+      }
+      return slot.value as T;
+    },
+    useCallback: <T extends (...args: never[]) => unknown>(
+      fn: T,
+      deps: readonly unknown[],
+    ) => {
+      if (!hookHarness.active) return realCallback(fn, deps);
+      const idx = hookHarness.cursor++;
+      const slot = hookHarness.callbacks[idx];
+      if (!slot || hookHarness.depsChanged(slot.deps, deps)) {
+        hookHarness.callbacks[idx] = { deps, fn };
+        return fn;
+      }
+      return slot.fn as T;
+    },
+    useEffect: (
+      effect: Parameters<typeof actual.useEffect>[0],
+      deps?: readonly unknown[],
+    ) => {
+      if (!hookHarness.active) return realEffect(effect, deps);
+      const idx = hookHarness.cursor++;
+      const slot = hookHarness.effects[idx];
+      if (!slot) {
+        hookHarness.effects[idx] = { deps, pending: effect };
+      } else if (hookHarness.depsChanged(slot.deps, deps)) {
+        slot.deps = deps;
+        slot.pending = effect;
+      }
+    },
+    useSyncExternalStore: <T,>(
+      subscribe: (onStoreChange: () => void) => () => void,
+      getSnapshot: () => T,
+      getServerSnapshot?: () => T,
+    ) => {
+      if (!hookHarness.active) {
+        return realSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+      }
+      const idx = hookHarness.cursor++;
+      if (!hookHarness.storeUnsubs.has(idx)) {
+        hookHarness.storeUnsubs.set(
+          idx,
+          subscribe(() => {}),
+        );
+      }
+      return getSnapshot();
+    },
+  };
+});
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
@@ -23,47 +159,37 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
+const mockContentPack = vi.hoisted(() => ({
+  manifest: { level: "n4" as const, version: "1.0.0" },
+  vocabulary: [
+    {
+      id: "v-1",
+      word: "図書館",
+      reading: "としょかん",
+      meaning: "thư viện",
+      lesson: 26,
+      section: "từ chính" as const,
+    },
+  ],
+  kanji: [],
+  compounds: [],
+  grammar: [],
+  reading: [],
+  exams: [],
+  comparisons: [],
+  conjugations: [],
+  keigo: [],
+  verbPairs: [],
+}));
+
 vi.mock("@/hooks/useContent", () => ({
   useContent: () => ({
     level: "n4",
-    pack: {
-      manifest: { level: "n4", version: "1.0.0" },
-      vocabulary: [
-        {
-          id: "v-1",
-          word: "図書館",
-          reading: "としょかん",
-          meaning: "thư viện",
-          lesson: 26,
-          section: "từ chính",
-        },
-      ],
-      kanji: [],
-      compounds: [],
-      grammar: [],
-      reading: [],
-      exams: [],
-      comparisons: [],
-      conjugations: [],
-      keigo: [],
-      verbPairs: [],
-    },
+    pack: mockContentPack,
     status: "ready",
     retry: () => {},
   }),
-  useReadyPack: () => ({
-    manifest: { level: "n4", version: "1.0.0" },
-    vocabulary: [],
-    kanji: [],
-    compounds: [],
-    grammar: [],
-    reading: [],
-    exams: [],
-    comparisons: [],
-    conjugations: [],
-    keigo: [],
-    verbPairs: [],
-  }),
+  useReadyPack: () => mockContentPack,
 }));
 
 vi.mock("@/hooks/useFuriganaPreference", () => ({
@@ -359,5 +485,82 @@ describe("LocalReaderPage (FR-41 / SEC-E12-01 / Review Focus #2)", () => {
             : null,
       }),
     ).rejects.toThrow(/lindera\.wasm/i);
+  });
+});
+
+describe("LocalReaderPage live extension pack reactivity", () => {
+  afterEach(() => {
+    hookHarness.reset();
+    vi.unstubAllGlobals();
+  });
+
+  it("re-tokenizes existing pasted text automatically after tokenizer-wasm install without editing text", async () => {
+    vi.stubGlobal("window", {
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    });
+
+    let packInstalled = false;
+    const disposeCalls = vi.fn();
+    const tokenizeCalls = vi.fn();
+    const tokenizerFactory = vi.fn(
+      (): TokenizerPort => ({
+        async tokenize(input) {
+          tokenizeCalls(input, packInstalled);
+          if (!packInstalled) {
+            return {
+              ok: false,
+              error: { code: "pack-missing", detail: "missing" },
+            };
+          }
+          return {
+            ok: true,
+            value: [
+              {
+                surface: input,
+                readingHiragana: "としょかん",
+                baseForm: input,
+                pos: "名詞",
+                hasKanji: true,
+              },
+            ],
+          };
+        },
+        dispose: disposeCalls,
+      }),
+    );
+
+    const renderPage = () => {
+      hookHarness.active = true;
+      hookHarness.cursor = 0;
+      const el = LocalReaderPage({
+        initialText: "図書館",
+        tokenizerFactory,
+      });
+      hookHarness.active = false;
+      hookHarness.runEffects();
+      return el;
+    };
+
+    const waitDebounce = () =>
+      new Promise((resolve) => setTimeout(resolve, 160));
+
+    renderPage();
+    await waitDebounce();
+    expect(tokenizeCalls).toHaveBeenCalledTimes(1);
+    const beforeHtml = renderToStaticMarkup(renderPage());
+    expect(beforeHtml).toContain("local_reader.fallback_notice");
+
+    await enqueuePackMutation("tokenizer-wasm", "download", async () => {
+      packInstalled = true;
+    });
+
+    renderPage();
+    await waitDebounce();
+    expect(disposeCalls).toHaveBeenCalled();
+    expect(tokenizeCalls).toHaveBeenCalledTimes(2);
+    const afterHtml = renderToStaticMarkup(renderPage());
+    expect(afterHtml).not.toContain("local_reader.fallback_notice");
+    expect(afterHtml).toContain("としょかん");
   });
 });

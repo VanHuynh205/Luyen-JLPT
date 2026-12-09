@@ -64,6 +64,7 @@ vi.mock("react", async (importOriginal) => {
   const realRef = actual.useRef;
   const realCallback = actual.useCallback;
   const realEffect = actual.useEffect;
+  const realContext = actual.useContext;
   return {
     ...actual,
     useState: <T,>(initial: T | (() => T)) => {
@@ -99,6 +100,10 @@ vi.mock("react", async (importOriginal) => {
     useEffect: (...args: Parameters<typeof realEffect>) => {
       if (!hookHarness.active) return realEffect(...args);
       hookHarness.effects.push(args[0]);
+    },
+    useContext: <T,>(ctx: React.Context<T>) => {
+      if (!hookHarness.active) return realContext(ctx);
+      return null as T;
     },
   };
 });

@@ -172,4 +172,93 @@ test.describe("Epic 12: Offline Local Reader, Quick Lookup & N3 Isolation", () =
     await expect(position).toContainText(`/ ${N4_FIXTURE.vocabTotal}`);
     await expect(card).toContainText(N4_FIXTURE.firstVocabWord);
   });
+
+  test("same-level pack version upgrade on online preserves unsaved route state without remounting", async ({
+    page,
+  }) => {
+    const indexRes = await page.request.get("/packs/index.json");
+    expect(indexRes.status()).toBe(200);
+    const indexJson = (await indexRes.json()) as {
+      profile?: string;
+      levels: Array<{
+        level: string;
+        version: string;
+        path: string;
+        profile?: string;
+      }>;
+    };
+    const n4Entry = indexJson.levels.find((entry) => entry.level === "n4");
+    expect(n4Entry).toBeTruthy();
+    const manifestRes = await page.request.get(
+      `/packs/${n4Entry!.path}/manifest.json`,
+    );
+    expect(manifestRes.status()).toBe(200);
+    const baseManifest = (await manifestRes.json()) as Record<string, unknown>;
+    const upgradedVersion =
+      n4Entry!.version === "1.1.1" ? "1.1.2" : "1.1.1";
+
+    await page.goto("/tu-doc");
+    const readerPage = page.locator('[data-ocid="local_reader.page"]');
+    await expect(readerPage).toHaveAttribute(
+      "data-pack-version",
+      n4Entry!.version,
+    );
+    const textarea = page.locator('[data-ocid="local_reader.textarea"]');
+    await expect(textarea).toBeVisible();
+    const draft = "日本語の下書きを保持するテスト";
+    await textarea.fill(draft);
+    await expect(textarea).toHaveValue(draft);
+
+    await page.route("**/packs/index.json", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ...indexJson,
+          levels: indexJson.levels.map((entry) =>
+            entry.level === "n4"
+              ? {
+                  ...entry,
+                  version: upgradedVersion,
+                  path: `n4/${upgradedVersion}`,
+                }
+              : entry,
+          ),
+        }),
+      });
+    });
+    await page.route(`**/packs/n4/${upgradedVersion}/**`, async (route) => {
+      const url = new URL(route.request().url());
+      const fileName = url.pathname.split("/").pop() ?? "";
+      if (fileName === "manifest.json") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            ...baseManifest,
+            version: upgradedVersion,
+          }),
+        });
+        return;
+      }
+      const origRes = await page.request.get(`/packs/${n4Entry!.path}/${fileName}`);
+      await route.fulfill({
+        status: origRes.status(),
+        contentType: "application/json",
+        body: await origRes.body(),
+      });
+    });
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+
+    await expect(readerPage).toHaveAttribute(
+      "data-pack-version",
+      upgradedVersion,
+      { timeout: 10_000 },
+    );
+    await expect(textarea).toBeVisible();
+    await expect(textarea).toHaveValue(draft);
+  });
 });

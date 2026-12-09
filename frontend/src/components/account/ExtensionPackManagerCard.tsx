@@ -9,6 +9,14 @@ import {
   readResponseBytesWithLimit,
 } from "@/adapters/extensions/extensionTransport";
 import { extensionPackStore } from "@/adapters/extensions/index";
+import {
+  type PackMutationKind,
+  enqueuePackMutation,
+  getPackMutationVersion,
+  hasActivePackMutation,
+  subscribePackMutations,
+  useExtensionPackVersion,
+} from "@/adapters/extensions/packEvents";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type {
@@ -23,6 +31,7 @@ import {
   safeJsonParse,
   validateExtensionsIndex,
 } from "@/core/extensions/validate";
+import { useContent } from "@/hooks/useContent";
 import { isTauri } from "@tauri-apps/api/core";
 import {
   Download,
@@ -48,79 +57,22 @@ type LocalTarCapableStore = ExtensionPackStore & {
   ) => Promise<InstalledExtensionMeta>;
 };
 
-type PackMutationKind = "import" | "remove" | "download";
+export {
+  type PackMutationKind,
+  enqueuePackMutation,
+  getPackMutationVersion,
+  hasActivePackMutation,
+  subscribePackMutations,
+  useExtensionPackVersion,
+};
 
-const packMutationQueues = new Map<ExtensionPackId, Promise<void>>();
-const activePackMutations = new Map<ExtensionPackId, PackMutationKind>();
-const pendingPackMutationCounts = new Map<ExtensionPackId, number>();
-const packMutationListeners = new Set<() => void>();
-let packMutationVersion = 0;
-
-function notifyPackMutationListeners(): void {
-  for (const listener of packMutationListeners) {
-    listener();
+function useOptionalContent() {
+  try {
+    // biome-ignore lint/correctness/useHookAtTopLevel: useContent calls useContext unconditionally before throwing when ContentProvider is absent.
+    return useContent();
+  } catch {
+    return null;
   }
-}
-
-export function getPackMutationVersion(): number {
-  return packMutationVersion;
-}
-
-export function subscribePackMutations(listener: () => void): () => void {
-  packMutationListeners.add(listener);
-  return () => {
-    packMutationListeners.delete(listener);
-  };
-}
-
-export function hasActivePackMutation(): boolean {
-  return activePackMutations.size > 0;
-}
-
-export function enqueuePackMutation<T>(
-  packId: ExtensionPackId,
-  kind: PackMutationKind,
-  task: () => Promise<T>,
-): Promise<T> {
-  const nextCount = (pendingPackMutationCounts.get(packId) ?? 0) + 1;
-  pendingPackMutationCounts.set(packId, nextCount);
-  if (!activePackMutations.has(packId)) {
-    activePackMutations.set(packId, kind);
-  }
-  notifyPackMutationListeners();
-
-  const prev = packMutationQueues.get(packId) ?? Promise.resolve();
-  const run = prev
-    .catch(() => {})
-    .then(async () => {
-      activePackMutations.set(packId, kind);
-      notifyPackMutationListeners();
-      try {
-        return await task();
-      } finally {
-        const remaining = (pendingPackMutationCounts.get(packId) ?? 1) - 1;
-        if (remaining <= 0) {
-          pendingPackMutationCounts.delete(packId);
-          activePackMutations.delete(packId);
-        } else {
-          pendingPackMutationCounts.set(packId, remaining);
-        }
-        packMutationVersion += 1;
-        notifyPackMutationListeners();
-      }
-    });
-
-  const tail = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  packMutationQueues.set(packId, tail);
-  void tail.finally(() => {
-    if (packMutationQueues.get(packId) === tail) {
-      packMutationQueues.delete(packId);
-    }
-  });
-  return run;
 }
 
 export async function importLocalExamAudioTar(
@@ -328,6 +280,7 @@ export function ExtensionPackManagerCard({
   initialQuota,
 }: ExtensionPackManagerCardProps) {
   const { session } = useAuth();
+  const content = useOptionalContent();
   const isConfirmedEmail =
     confirmedEmail ?? Boolean(session?.user.email_confirmed_at);
 
@@ -719,6 +672,36 @@ export function ExtensionPackManagerCard({
           </Button>
         </div>
       </div>
+
+      {content && (
+        <div
+          data-ocid="account.extensions.content_sync"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-xs"
+        >
+          <p className="text-muted-foreground tabular-nums">
+            {content.pack
+              ? `Gói bài học ${content.level.toUpperCase()}: ${content.pack.vocabulary.length} từ vựng · ${content.pack.kanji.length} kanji · ${content.pack.grammar.length} ngữ pháp`
+              : content.status === "loading"
+                ? `Đang đồng bộ gói bài học ${content.level.toUpperCase()}...`
+                : `Chưa tải được gói bài học ${content.level.toUpperCase()}.`}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            data-ocid="account.extensions.sync_lessons"
+            className="min-h-11 rounded-md"
+            disabled={content.status === "loading"}
+            onClick={() => content.retry()}
+          >
+            <RefreshCw
+              className={`size-3.5 ${content.status === "loading" ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            Đồng bộ bài học
+          </Button>
+        </div>
+      )}
 
       {loadingIndex && packs.length === 0 ? (
         <p className="text-sm text-muted-foreground">
