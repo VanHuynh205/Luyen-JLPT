@@ -110,6 +110,8 @@ jobs:
               throw new Error(`Built JS assets do not contain configured Supabase host ${supabaseHost}`);
             }
           '
+      - name: Stage pinned open extension packs
+        run: node infra/scripts/src/stage-extensions-from-lock.mjs --dest "$GITHUB_WORKSPACE/frontend/dist/packs" --headers "$GITHUB_WORKSPACE/frontend/dist/_headers"
       - name: Verify public-open release gate
         # Owner retains the 48 legacy N4 source files in Git; built public-open artifacts remain strictly clean.
         run: pnpm packs:gate:public-open --allow-tracked-personal-n4

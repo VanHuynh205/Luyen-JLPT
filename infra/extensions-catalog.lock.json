@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "repository": "VanHuynh205/Luyen-JLPT",
+  "releaseTag": "extensions-v1.0.0",
+  "packs": [
+    {
+      "id": "dict-javi-core",
+      "file": "dict-javi-core-1.0.0.json.gz",
+      "version": "1.0.0",
+      "sizeBytes": 1525203,
+      "sha256": "06cf17d6840c9c9435afd9d1c9135562771d841145dfe616c4f26e29d228aed5"
+    },
+    {
+      "id": "tokenizer-wasm",
+      "file": "tokenizer-wasm-1.0.0.json.gz",
+      "version": "1.0.0",
+      "sizeBytes": 8212006,
+      "sha256": "ba95fa1c552c1f716ffccd24dea34421ca5167110f99134cec8165bc50d80e50"
+    },
+    {
+      "id": "radicals-edrdg",
+      "file": "radicals-edrdg-1.0.0.json.gz",
+      "version": "1.0.0",
+      "sizeBytes": 62173,
+      "sha256": "e445f3968cf5ded6db6a5c3b91e5a3a55ee923ea880bca37e0eb0e68c4eede25"
+    },
+    {
+      "id": "kanjivg-n4",
+      "file": "kanjivg-n4-1.0.0.json.gz",
+      "version": "1.0.0",
+      "sizeBytes": 87509,
+      "sha256": "d646c765b33b0db2527cb454694dd9233967595911171c65933ffcc65b78f4f5"
+    },
+    {
+      "id": "kanjivg-n3",
+      "file": "kanjivg-n3-1.0.0.json.gz",
+      "version": "1.0.0",
+      "sizeBytes": 269645,
+      "sha256": "1799e3064182afd6b1c58ea55582ffc273368e2a9918f4351f2df01784511db0"
+    },
+    {
+      "id": "kanjivg-joyo",
+      "file": "kanjivg-joyo-1.0.0.json.gz",
+      "version": "1.0.0",
+      "sizeBytes": 1829185,
+      "sha256": "d7b4bfac611830a88fb83af68d7ecd367c52e012e6f67d921ef55165ae7d7586"
+    },
+    {
+      "id": "pitch-n4",
+      "file": "pitch-n4-1.0.0.json.gz",
+      "version": "1.0.0",
+      "sizeBytes": 191,
+      "sha256": "165cdcd961c200db896bbc660cac90bd7685534f82ccb3cc2d4bbdec7fa2be65"
+    },
+    {
+      "id": "pitch-n3",
+      "file": "pitch-n3-1.0.0.json.gz",
+      "version": "1.0.0",
+      "sizeBytes": 182,
+      "sha256": "12717dfaa43ab463dc7475d70a104a4b7c4b7a54794b284f97dffba0c57bad03"
+    }
+  ]
+}

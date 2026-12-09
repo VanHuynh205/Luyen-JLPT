@@ -28,7 +28,7 @@ jobs:
       - run: pnpm check
       - run: pnpm test
       - name: Run repo, native capability, and Android contract tests
-        run: node --test tests/repo/graphify-ignore.test.mjs tests/desktop/capability-contract.test.mjs tests/mobile/android-intent-bridge.test.mjs tests/mobile/android-release.test.mjs
+        run: node --test tests/repo/graphify-ignore.test.mjs tests/repo/stage-extensions-from-lock.test.mjs tests/repo/deploy-personal-web.test.mjs tests/desktop/capability-contract.test.mjs tests/mobile/android-intent-bridge.test.mjs tests/mobile/android-release.test.mjs
       - name: Audit production JS dependencies
         run: pnpm audit --prod --audit-level=high
       - name: Audit Rust lockfiles with cargo-audit

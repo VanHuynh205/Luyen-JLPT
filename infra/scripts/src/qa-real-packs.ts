@@ -190,7 +190,7 @@ const DEFAULT_PACK_DESCRIPTION_VI: Record<string, string> = {
   "audio-n4-exams": "Âm thanh đề nghe hiểu N4 ngoại tuyến",
   "pitch-n4": "Dữ liệu trọng âm tiếng Nhật N4",
   "pitch-n3": "Dữ liệu trọng âm tiếng Nhật N3",
-  "dict-javi-core": "Từ điển Nhật-Việt cốt lõi ngoại tuyến",
+  "dict-javi-core": "Từ điển Nhật–Anh/Việt cốt lõi ngoại tuyến (JMdict)",
   "tokenizer-wasm": "Bộ tách từ hình thái học tiếng Nhật ngoại tuyến",
   "radicals-edrdg": "Dữ liệu bộ thủ và phân tích Kanji EDRDG",
 };

@@ -123,6 +123,11 @@ describe("validateExtensionsIndex", () => {
     expect(() => safeJsonParse("[".repeat(20) + "]".repeat(20), 16)).toThrow(
       /depth/i,
     );
+    // Default maxDepth (32) allows depth 19 (e.g. real KanjiVG Joyo) and rejects depth 35.
+    expect(() => safeJsonParse("[".repeat(20) + "]".repeat(20))).not.toThrow();
+    expect(() => safeJsonParse("[".repeat(36) + "]".repeat(36))).toThrow(
+      /depth/i,
+    );
   });
 
   it("rejects path traversal, dot segments, trailing slash, and null bytes in entry paths", () => {

@@ -21,7 +21,8 @@
     "typecheck": "pnpm -r --if-present run typecheck",
     "check": "pnpm -r --if-present run check",
     "fix": "pnpm -r --if-present run fix",
-    "e2e:web": "playwright test --config tests/web/playwright.config.ts"
+    "e2e:web": "playwright test --config tests/web/playwright.config.ts",
+    "web:deploy:personal": "node infra/scripts/src/deploy-personal-web.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
