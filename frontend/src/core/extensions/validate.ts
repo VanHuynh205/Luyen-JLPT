@@ -5,6 +5,7 @@ import {
   EXTENSION_PACK_IDS,
   type ExtensionAccess,
   type ExtensionFormat,
+  type ExtensionPackEntry,
   type ExtensionPackId,
   type ExtensionsIndex,
 } from "./types";
@@ -144,9 +145,10 @@ function fail(
 
 export function validateExtensionsIndex(
   raw: unknown,
-  options?: { allowLocalhost?: boolean },
+  options?: { allowLocalhost?: boolean; ignoreUnknownIds?: boolean },
 ): Result<ExtensionsIndex, ExtensionsIndexError> {
   const allowLocalhost = options?.allowLocalhost === true;
+  const ignoreUnknownIds = options?.ignoreUnknownIds === true;
   if (!isRecord(raw)) return fail("schema", "index");
   if (!isVersion(raw.version)) return fail("schema", "version");
   if (
@@ -158,15 +160,17 @@ export function validateExtensionsIndex(
   if (!Array.isArray(raw.packs)) return fail("schema", "packs");
 
   const seenIds = new Set<string>();
+  const validPacks: ExtensionPackEntry[] = [];
   for (let i = 0; i < raw.packs.length; i++) {
     const entry: unknown = raw.packs[i];
     const path = `packs[${i}]`;
     if (!isRecord(entry)) return fail("schema", path);
 
-    if (
-      typeof entry.id !== "string" ||
-      !EXTENSION_PACK_IDS.some((id) => id === entry.id)
-    ) {
+    if (typeof entry.id !== "string") {
+      return fail("schema", `${path}.id`);
+    }
+    if (!EXTENSION_PACK_IDS.some((id) => id === entry.id)) {
+      if (ignoreUnknownIds) continue;
       return fail("schema", `${path}.id`);
     }
     if (seenIds.has(entry.id)) {
@@ -233,9 +237,17 @@ export function validateExtensionsIndex(
     if (!isNonEmptyString(entry.descriptionVi)) {
       return fail("schema", `${path}.descriptionVi`);
     }
+    validPacks.push(entry as unknown as ExtensionPackEntry);
   }
 
-  return { ok: true, value: raw as unknown as ExtensionsIndex };
+  return {
+    ok: true,
+    value: {
+      version: raw.version as string,
+      updatedAt: raw.updatedAt,
+      packs: validPacks,
+    },
+  };
 }
 
 const OPUS_HEAD_MAGIC = [

@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  PackTooLargeError,
   downloadAndVerifyPack,
   gunzipWithLimit,
+  readResponseBytesWithLimit,
   unpackTarEntries,
 } from "./extensionTransport";
 
@@ -289,5 +291,87 @@ describe("extensionTransport (SEC-E9-01)", () => {
     expect(() => unpackTarEntries(concatenated, 4096)).toThrow(
       /non-zero trailing/i,
     );
+  });
+
+  it("downloads and aborts cleanly with an externalSignal even when AbortSignal.any is undefined", async () => {
+    const originalAny = Object.getOwnPropertyDescriptor(AbortSignal, "any");
+    Object.defineProperty(AbortSignal, "any", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+
+    try {
+      const raw = new TextEncoder().encode('{"webview":"chromium-109"}');
+      const payload = new Uint8Array(new ArrayBuffer(raw.byteLength));
+      payload.set(raw);
+      const expected = await sha256Hex(payload);
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(new Response(payload, { status: 200 })),
+      );
+      const okController = new AbortController();
+      const bytes = await downloadAndVerifyPack(
+        "https://cdn.luyenjlpt.vn/extensions/compat.json",
+        expected,
+        1024,
+        { signal: okController.signal },
+      );
+      expect(bytes).toEqual(payload);
+
+      const abortController = new AbortController();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          (_url: string, init?: RequestInit) =>
+            new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener(
+                "abort",
+                () =>
+                  reject(
+                    init.signal?.reason ??
+                      new DOMException("Aborted", "AbortError"),
+                  ),
+                { once: true },
+              );
+            }),
+        ),
+      );
+      const pending = downloadAndVerifyPack(
+        "https://cdn.luyenjlpt.vn/extensions/compat-abort.json",
+        expected,
+        1024,
+        { signal: abortController.signal },
+      );
+      abortController.abort(new DOMException("User cancelled", "AbortError"));
+      await expect(pending).rejects.toThrow(/User cancelled/i);
+    } finally {
+      if (originalAny) {
+        Object.defineProperty(AbortSignal, "any", originalAny);
+      }
+    }
+  });
+
+  it("readResponseBytesWithLimit rejects declared content-length and streamed bodies exceeding maxBytes with PackTooLargeError", async () => {
+    const declaredResp = new Response(new Uint8Array(10), {
+      status: 200,
+      headers: { "content-length": "2048" },
+    });
+    await expect(
+      readResponseBytesWithLimit(declaredResp, 1024),
+    ).rejects.toThrow(PackTooLargeError);
+
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(600));
+        controller.enqueue(new Uint8Array(600));
+        controller.close();
+      },
+    });
+    const streamedResp = new Response(stream, { status: 200 });
+    await expect(
+      readResponseBytesWithLimit(streamedResp, 1024),
+    ).rejects.toThrow(PackTooLargeError);
   });
 });

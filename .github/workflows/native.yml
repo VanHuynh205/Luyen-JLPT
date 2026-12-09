@@ -88,6 +88,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ inputs.publish && vars.NATIVE_SUPABASE_URL || '' }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.publish && vars.NATIVE_SUPABASE_PUBLISHABLE_KEY || '' }}
+          VITE_EXTENSIONS_BASE_URL: ${{ inputs.publish && vars.NATIVE_EXTENSIONS_BASE_URL || '' }}
           PUBLISH: ${{ inputs.publish && 'true' || 'false' }}
         run: |
           if ($env:PUBLISH -eq 'true') {
@@ -103,13 +104,14 @@ jobs:
       - name: Compile release binary with updater configuration
         if: ${{ inputs.publish }}
         env:
+          VITE_SUPABASE_URL: ${{ vars.NATIVE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NATIVE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_EXTENSIONS_BASE_URL: ${{ inputs.publish && vars.NATIVE_EXTENSIONS_BASE_URL || '' }}
           TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:TAURI_UPDATER_PUBLIC_KEY)) { throw 'Missing TAURI_UPDATER_PUBLIC_KEY' }
-          $config = Get-Content desktop/src-tauri/tauri.release.conf.example.json -Raw | ConvertFrom-Json -AsHashtable
-          $config.plugins.updater.pubkey = $env:TAURI_UPDATER_PUBLIC_KEY.Trim()
           $releaseConfig = Join-Path $env:RUNNER_TEMP 'luyen-jlpt-updater.json'
-          $config | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $releaseConfig -Encoding utf8
+          node infra/scripts/src/validate-native-env.mjs --platform desktop --base-overlay desktop/src-tauri/tauri.release.conf.example.json --updater-pubkey-env TAURI_UPDATER_PUBLIC_KEY --write-release-config "$releaseConfig"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pnpm tauri:desktop build --no-bundle --ci --config $releaseConfig '--' --locked
       - name: Bundle and sign the Windows updater
         if: ${{ inputs.publish }}
@@ -196,6 +198,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ inputs.publish && vars.NATIVE_SUPABASE_URL || '' }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.publish && vars.NATIVE_SUPABASE_PUBLISHABLE_KEY || '' }}
+          VITE_EXTENSIONS_BASE_URL: ${{ inputs.publish && vars.NATIVE_EXTENSIONS_BASE_URL || '' }}
           PUBLISH: ${{ inputs.publish && 'true' || 'false' }}
         run: |
           if [[ "$PUBLISH" == true ]]; then node infra/scripts/src/validate-native-env.mjs; fi
@@ -216,7 +219,13 @@ jobs:
         run: pnpm tauri:mobile android build --ci --apk --debug --target x86_64 -- --locked
       - name: Build unsigned Android release APK
         if: ${{ inputs.publish }}
-        run: pnpm tauri:mobile android build --ci --apk --target aarch64 armv7 x86_64 -- --locked
+        env:
+          VITE_SUPABASE_URL: ${{ vars.NATIVE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NATIVE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_EXTENSIONS_BASE_URL: ${{ inputs.publish && vars.NATIVE_EXTENSIONS_BASE_URL || '' }}
+        run: |
+          node infra/scripts/src/validate-native-env.mjs --platform mobile --write-release-config "$RUNNER_TEMP/luyen-jlpt-mobile-release.json"
+          pnpm tauri:mobile android build --ci --apk --target aarch64 armv7 x86_64 --config "$RUNNER_TEMP/luyen-jlpt-mobile-release.json" -- --locked
       - name: Sign the Android release APK and generate metadata
         if: ${{ inputs.publish }}
         env:

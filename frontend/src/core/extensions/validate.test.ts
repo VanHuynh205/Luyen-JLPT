@@ -273,4 +273,87 @@ describe("validateExtensionsIndex", () => {
       }
     }
   });
+
+  it("drops unknown future pack IDs when ignoreUnknownIds is true without mutating input, and rejects them by default", () => {
+    const knownPack = {
+      ...basePack,
+      id: "kanjivg-n4",
+      access: "public",
+      url: "/packs/extensions/kanjivg-n4-1.0.0.json",
+      format: "json",
+      sizeBytes: 512_000,
+      uncompressedSizeBytes: 512_000,
+    };
+    const futurePack = {
+      ...knownPack,
+      id: "kanjivg-n2",
+      level: "n2",
+      url: "/packs/extensions/kanjivg-n2-1.0.0.json",
+    };
+    const rawPacks = [knownPack, futurePack];
+    const rawIndex = {
+      version: "1.0.0",
+      updatedAt: "2026-12-09T00:00:00Z",
+      packs: rawPacks,
+    };
+
+    const strictRes = validateExtensionsIndex(rawIndex);
+    expect(strictRes.ok).toBe(false);
+    if (!strictRes.ok) {
+      expect(strictRes.error.code).toBe("schema");
+      expect(strictRes.error.detail).toBe("packs[1].id");
+    }
+
+    const forwardCompatRes = validateExtensionsIndex(rawIndex, {
+      ignoreUnknownIds: true,
+    });
+    expect(forwardCompatRes.ok).toBe(true);
+    if (forwardCompatRes.ok) {
+      expect(forwardCompatRes.value.packs).toHaveLength(1);
+      expect(forwardCompatRes.value.packs[0]?.id).toBe("kanjivg-n4");
+    }
+    expect(rawPacks).toHaveLength(2);
+
+    const malformedKnown = validateExtensionsIndex(
+      {
+        version: "1.0.0",
+        updatedAt: "2026-12-09T00:00:00Z",
+        packs: [futurePack, { ...knownPack, sha256: "bad-sha" }],
+      },
+      { ignoreUnknownIds: true },
+    );
+    expect(malformedKnown.ok).toBe(false);
+    if (!malformedKnown.ok) {
+      expect(malformedKnown.error.code).toBe("schema");
+      expect(malformedKnown.error.detail).toBe("packs[1].sha256");
+    }
+
+    const nonStringId = validateExtensionsIndex(
+      {
+        version: "1.0.0",
+        updatedAt: "2026-12-09T00:00:00Z",
+        packs: [{ ...knownPack, id: 123 }],
+      },
+      { ignoreUnknownIds: true },
+    );
+    expect(nonStringId.ok).toBe(false);
+    if (!nonStringId.ok) {
+      expect(nonStringId.error.code).toBe("schema");
+      expect(nonStringId.error.detail).toBe("packs[0].id");
+    }
+
+    const duplicateKnown = validateExtensionsIndex(
+      {
+        version: "1.0.0",
+        updatedAt: "2026-12-09T00:00:00Z",
+        packs: [knownPack, futurePack, knownPack],
+      },
+      { ignoreUnknownIds: true },
+    );
+    expect(duplicateKnown.ok).toBe(false);
+    if (!duplicateKnown.ok) {
+      expect(duplicateKnown.error.code).toBe("schema");
+      expect(duplicateKnown.error.detail).toBe("packs[2].id (duplicate)");
+    }
+  });
 });

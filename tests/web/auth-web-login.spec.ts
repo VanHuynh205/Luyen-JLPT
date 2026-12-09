@@ -23,6 +23,48 @@ test("ships Cloudflare Web security headers including strict CSP and /tai-khoan 
     "Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()",
   );
   expect(headers).toMatch(/\/tai-khoan\s+Cache-Control:\s*no-store/);
+
+  const blocks = new Map<string, string[]>();
+  let currentRoute: string | null = null;
+  for (const rawLine of headers.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (trimmed === "" || trimmed.startsWith("#")) continue;
+    if (!/^\s/.test(rawLine)) {
+      currentRoute = trimmed;
+      if (!blocks.has(currentRoute)) blocks.set(currentRoute, []);
+    } else if (currentRoute) {
+      blocks.get(currentRoute)?.push(trimmed);
+    }
+  }
+
+  expect(blocks.get("/packs/extensions-index.json")).toContain(
+    "Access-Control-Allow-Origin: *",
+  );
+  expect(blocks.get("/packs/extensions-index.json")).toContain(
+    "Cache-Control: no-cache",
+  );
+  expect(blocks.get("/packs/extensions/*")).toContain(
+    "Access-Control-Allow-Origin: *",
+  );
+  expect(blocks.get("/packs/extensions/*")).toContain(
+    "Cache-Control: public, max-age=3600",
+  );
+  for (const route of ["/*", "/tai-khoan", "/tai-khoan/*"]) {
+    const lines = blocks.get(route) ?? [];
+    expect(lines.some((line) => /access-control-allow-origin/i.test(line))).toBe(
+      false,
+    );
+  }
+
+  const corsRoutes = [...blocks.entries()]
+    .filter(([, lines]) =>
+      lines.some((line) => /access-control-allow-origin/i.test(line)),
+    )
+    .map(([route]) => route);
+  expect(corsRoutes).toEqual([
+    "/packs/extensions-index.json",
+    "/packs/extensions/*",
+  ]);
 });
 
 test("shows unconfigured account banner when built without Supabase env and handles /tai-khoan/ callback safely", async ({

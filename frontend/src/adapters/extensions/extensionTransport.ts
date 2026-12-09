@@ -5,9 +5,109 @@ import {
 } from "../../core/extensions/validate";
 
 export const EXTENSION_META_KEY = "__meta__";
+export const EXTENSION_INDEX_TIMEOUT_MS = 30_000;
+export const MAX_EXTENSION_INDEX_BYTES = 1_048_576;
 
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 const SHA256_RE = /^[a-f0-9]{64}$/;
+
+export function createCombinedTimeoutSignal(
+  timeoutMs: number,
+  externalSignal?: AbortSignal,
+): { signal: AbortSignal; cleanup: () => void } {
+  const controller = new AbortController();
+  const forwardAbort = () => controller.abort(externalSignal?.reason);
+  if (externalSignal?.aborted) {
+    forwardAbort();
+    return { signal: controller.signal, cleanup: () => {} };
+  }
+  externalSignal?.addEventListener("abort", forwardAbort, { once: true });
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException("Timed out", "TimeoutError"));
+  }, timeoutMs);
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      externalSignal?.removeEventListener("abort", forwardAbort);
+    },
+  };
+}
+
+export async function readResponseBytesWithLimit(
+  response: Response,
+  maxBytes: number,
+  options?: {
+    signal?: AbortSignal;
+    onProgress?: (loaded: number, total: number) => void;
+  },
+): Promise<Uint8Array<ArrayBuffer>> {
+  const signal = options?.signal;
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException("Aborted", "AbortError");
+  }
+  const effectiveMax = Math.max(0, Math.floor(maxBytes));
+
+  const contentLengthHeader = response.headers.get("content-length");
+  const declaredTotal = contentLengthHeader
+    ? Number.parseInt(contentLengthHeader, 10)
+    : Number.NaN;
+  if (Number.isFinite(declaredTotal) && declaredTotal > effectiveMax) {
+    await response.body?.cancel().catch(() => {});
+    throw new PackTooLargeError(effectiveMax);
+  }
+
+  const totalForProgress =
+    Number.isFinite(declaredTotal) && declaredTotal > 0
+      ? declaredTotal
+      : effectiveMax;
+
+  if (response.body) {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loaded = 0;
+    const onAbort = () => {
+      void reader.cancel(signal?.reason).catch(() => {});
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    try {
+      while (true) {
+        if (signal?.aborted) {
+          await reader.cancel(signal.reason).catch(() => {});
+          throw signal.reason ?? new DOMException("Aborted", "AbortError");
+        }
+        const { done, value } = await reader.read();
+        if (signal?.aborted) {
+          throw signal.reason ?? new DOMException("Aborted", "AbortError");
+        }
+        if (done) break;
+        if (!value || value.byteLength === 0) continue;
+        loaded += value.byteLength;
+        if (loaded > effectiveMax) {
+          await reader.cancel().catch(() => {});
+          throw new PackTooLargeError(effectiveMax);
+        }
+        chunks.push(value);
+        options?.onProgress?.(loaded, totalForProgress);
+      }
+    } finally {
+      signal?.removeEventListener("abort", onAbort);
+      reader.releaseLock();
+    }
+    return concatChunks(chunks, loaded);
+  }
+
+  const buf = await response.arrayBuffer();
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException("Aborted", "AbortError");
+  }
+  if (buf.byteLength > effectiveMax) {
+    throw new PackTooLargeError(effectiveMax);
+  }
+  const bytes = new Uint8Array(buf);
+  options?.onProgress?.(bytes.byteLength, totalForProgress);
+  return bytes;
+}
 
 export class PackTooLargeError extends Error {
   constructor(limitBytes: number) {
@@ -61,64 +161,29 @@ export async function downloadAndVerifyPack(
     MAX_EXTENSION_BYTES,
   );
 
-  const timeoutSignal = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
-  const signal = options?.signal
-    ? AbortSignal.any([options.signal, timeoutSignal])
-    : timeoutSignal;
-
-  const response = await fetch(url, {
-    method: "GET",
-    cache: "no-store",
-    signal,
-    ...(options?.rejectRedirects ? { redirect: "error" as const } : {}),
-  });
-  if (!response.ok) {
-    throw new Error(`Extension download failed with HTTP ${response.status}`);
-  }
-
-  const contentLengthHeader = response.headers.get("content-length");
-  const declaredTotal = contentLengthHeader
-    ? Number.parseInt(contentLengthHeader, 10)
-    : Number.NaN;
-  if (Number.isFinite(declaredTotal) && declaredTotal > effectiveMax) {
-    await response.body?.cancel().catch(() => {});
-    throw new PackTooLargeError(effectiveMax);
-  }
-
-  const totalForProgress =
-    Number.isFinite(declaredTotal) && declaredTotal > 0
-      ? declaredTotal
-      : effectiveMax;
+  const { signal, cleanup } = createCombinedTimeoutSignal(
+    DOWNLOAD_TIMEOUT_MS,
+    options?.signal,
+  );
 
   let bytes: Uint8Array<ArrayBuffer>;
-  if (response.body) {
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let loaded = 0;
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (!value || value.byteLength === 0) continue;
-        loaded += value.byteLength;
-        if (loaded > effectiveMax) {
-          await reader.cancel().catch(() => {});
-          throw new PackTooLargeError(effectiveMax);
-        }
-        chunks.push(value);
-        options?.onProgress?.(loaded, totalForProgress);
-      }
-    } finally {
-      reader.releaseLock();
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      cache: "no-store",
+      signal,
+      ...(options?.rejectRedirects ? { redirect: "error" as const } : {}),
+    });
+    if (!response.ok) {
+      throw new Error(`Extension download failed with HTTP ${response.status}`);
     }
-    bytes = concatChunks(chunks, loaded);
-  } else {
-    const buf = await response.arrayBuffer();
-    if (buf.byteLength > effectiveMax) {
-      throw new PackTooLargeError(effectiveMax);
-    }
-    bytes = new Uint8Array(buf);
-    options?.onProgress?.(bytes.byteLength, totalForProgress);
+
+    bytes = await readResponseBytesWithLimit(response, effectiveMax, {
+      signal,
+      onProgress: options?.onProgress,
+    });
+  } finally {
+    cleanup();
   }
 
   const actualSha = await computeSha256Hex(bytes);

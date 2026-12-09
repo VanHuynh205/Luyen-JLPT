@@ -8,13 +8,26 @@ import { type ReactElement, type ReactNode, isValidElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_NATIVE_EXTENSIONS_BASE_URL,
   ExtensionPackManagerCard,
   canDownloadExtensionPack,
   enqueuePackMutation,
   formatMegabytes,
   hasActivePackMutation,
+  hasExtensionPackUpdate,
   importLocalExamAudioTar,
+  normalizeExtensionBaseUrl,
+  resolveCatalogEntryUrl,
+  resolveExtensionsCatalogBaseUrl,
 } from "./ExtensionPackManagerCard";
+
+const tauriMock = vi.hoisted(() => ({
+  isTauri: vi.fn(() => false),
+}));
+
+vi.mock("@tauri-apps/api/core", () => ({
+  isTauri: tauriMock.isTauri,
+}));
 
 const hookHarness = vi.hoisted(() => ({
   active: false,
@@ -279,6 +292,7 @@ vi.mock("@/components/ui/button", () => ({
 beforeEach(() => {
   capturedButtons.clear();
   hookHarness.reset();
+  tauriMock.isTauri.mockReturnValue(false);
 });
 
 afterEach(() => {
@@ -1074,5 +1088,598 @@ describe("ExtensionPackManagerCard", () => {
         "account.extensions.remove.audio-n4-exams",
       ),
     ).not.toBeNull();
+  });
+
+  it("normalizes and resolves extension catalog base URLs strictly (Tauri, web, HTTPS, localhost, invalid)", () => {
+    expect(normalizeExtensionBaseUrl("https://cdn.luyenjlpt.vn/")).toBe(
+      "https://cdn.luyenjlpt.vn",
+    );
+    expect(normalizeExtensionBaseUrl("  https://cdn.luyenjlpt.vn  ")).toBe(
+      "https://cdn.luyenjlpt.vn",
+    );
+    expect(normalizeExtensionBaseUrl("http://localhost:4173", true)).toBe(
+      "http://localhost:4173",
+    );
+    expect(normalizeExtensionBaseUrl("http://127.0.0.1:8787/", true)).toBe(
+      "http://127.0.0.1:8787",
+    );
+    expect(
+      normalizeExtensionBaseUrl("http://localhost:4173", false),
+    ).toBeNull();
+    expect(normalizeExtensionBaseUrl("http://evil.example", true)).toBeNull();
+    expect(
+      normalizeExtensionBaseUrl("https://user:pass@cdn.luyenjlpt.vn"),
+    ).toBeNull();
+    expect(
+      normalizeExtensionBaseUrl("https://cdn.luyenjlpt.vn/subpath"),
+    ).toBeNull();
+    expect(
+      normalizeExtensionBaseUrl("https://cdn.luyenjlpt.vn/?q=1"),
+    ).toBeNull();
+    expect(
+      normalizeExtensionBaseUrl("https://cdn.luyenjlpt.vn/#hash"),
+    ).toBeNull();
+    expect(normalizeExtensionBaseUrl("")).toBeNull();
+    expect(normalizeExtensionBaseUrl("https://cdn.luyenjlpt.vn\0")).toBeNull();
+    expect(normalizeExtensionBaseUrl("https://cdn.luyenjlpt.vn\n")).toBeNull();
+
+    expect(resolveExtensionsCatalogBaseUrl({ isNative: true })).toBe(
+      DEFAULT_NATIVE_EXTENSIONS_BASE_URL,
+    );
+    expect(resolveExtensionsCatalogBaseUrl({ isNative: false })).toBe("");
+    expect(
+      resolveExtensionsCatalogBaseUrl({
+        isNative: false,
+        envBaseUrl: "https://override.luyenjlpt.vn/",
+      }),
+    ).toBe("https://override.luyenjlpt.vn");
+    expect(
+      resolveExtensionsCatalogBaseUrl({
+        isNative: true,
+        envBaseUrl: "http://localhost:4173",
+        allowLocalhost: true,
+      }),
+    ).toBe("http://localhost:4173");
+    expect(
+      resolveExtensionsCatalogBaseUrl({
+        isNative: true,
+        envBaseUrl: "http://localhost:4173",
+        allowLocalhost: false,
+      }),
+    ).toBeNull();
+    expect(
+      resolveExtensionsCatalogBaseUrl({
+        isNative: true,
+        envBaseUrl: "https://cdn.luyenjlpt.vn/bad-path",
+      }),
+    ).toBeNull();
+    expect(
+      resolveExtensionsCatalogBaseUrl({
+        envBaseUrl: "https://cdn.example.org\n",
+      }),
+    ).toBeNull();
+    expect(
+      resolveExtensionsCatalogBaseUrl({
+        envBaseUrl: "\thttps://cdn.example.org",
+      }),
+    ).toBeNull();
+  });
+
+  it("resolves relative catalog entry URLs against remote origin while keeping audio-n4-exams blocked", () => {
+    const relativePublicPack: ExtensionPackEntry = {
+      ...VOCAB_AUDIO_PACK,
+      id: "kanjivg-n4",
+      access: "public",
+      format: "json",
+      url: "/packs/extensions/kanjivg-n4-1.0.0.json",
+    };
+
+    const resolvedRelative = resolveCatalogEntryUrl(
+      relativePublicPack,
+      DEFAULT_NATIVE_EXTENSIONS_BASE_URL,
+    );
+    expect(resolvedRelative?.url).toBe(
+      `${DEFAULT_NATIVE_EXTENSIONS_BASE_URL}/packs/extensions/kanjivg-n4-1.0.0.json`,
+    );
+
+    const preservedAbsolute = resolveCatalogEntryUrl(
+      VOCAB_AUDIO_PACK,
+      DEFAULT_NATIVE_EXTENSIONS_BASE_URL,
+    );
+    expect(preservedAbsolute).toBe(VOCAB_AUDIO_PACK);
+
+    const relativeExamPack: ExtensionPackEntry = {
+      ...EXAM_AUDIO_PACK_PRIVATE,
+      access: "public",
+      url: "/packs/extensions/audio-n4-exams-1.0.0.tar",
+    };
+    const resolvedExam = resolveCatalogEntryUrl(
+      relativeExamPack,
+      DEFAULT_NATIVE_EXTENSIONS_BASE_URL,
+    );
+    expect(resolvedExam?.url).toBe(
+      `${DEFAULT_NATIVE_EXTENSIONS_BASE_URL}/packs/extensions/audio-n4-exams-1.0.0.tar`,
+    );
+    expect(
+      canDownloadExtensionPack(resolvedExam as ExtensionPackEntry, true, true),
+    ).toBe(false);
+  });
+
+  it("detects extension pack updates by semver (preventing downgrades) or sha256", () => {
+    expect(hasExtensionPackUpdate(VOCAB_AUDIO_PACK, undefined)).toBe(false);
+    expect(hasExtensionPackUpdate(VOCAB_AUDIO_PACK, INSTALLED_META)).toBe(
+      false,
+    );
+    expect(
+      hasExtensionPackUpdate(VOCAB_AUDIO_PACK, {
+        ...INSTALLED_META,
+        sha256: INSTALLED_META.sha256.toUpperCase(),
+      }),
+    ).toBe(false);
+    expect(
+      hasExtensionPackUpdate(
+        { ...VOCAB_AUDIO_PACK, version: "2.0.0" },
+        INSTALLED_META,
+      ),
+    ).toBe(true);
+    expect(
+      hasExtensionPackUpdate(
+        { ...VOCAB_AUDIO_PACK, version: "1.0.0" },
+        { ...INSTALLED_META, version: "2.0.0" },
+      ),
+    ).toBe(false);
+    expect(
+      hasExtensionPackUpdate(
+        { ...VOCAB_AUDIO_PACK, sha256: "b".repeat(64) },
+        INSTALLED_META,
+      ),
+    ).toBe(true);
+
+    const downgradeHtml = renderToStaticMarkup(
+      <ExtensionPackManagerCard
+        initialPacks={[{ ...VOCAB_AUDIO_PACK, version: "1.0.0" }]}
+        initialInstalled={[{ ...INSTALLED_META, version: "2.0.0" }]}
+        confirmedEmail
+      />,
+    );
+    expect(downgradeHtml).not.toContain("Có bản mới");
+    expect(downgradeHtml).not.toContain("Cập nhật");
+    expect(downgradeHtml).toContain("Đã tải");
+  });
+
+  it("renders Có bản mới, Cập nhật, and Xóa gói when installed pack differs from catalog and installs on click", async () => {
+    const updatedPack: ExtensionPackEntry = {
+      ...VOCAB_AUDIO_PACK,
+      id: "kanjivg-n4",
+      version: "2.0.0",
+      access: "public",
+      format: "json",
+      url: "https://cdn.luyenjlpt.vn/extensions/kanjivg-n4-2.0.0.json",
+      sha256: "b".repeat(64),
+    };
+    const oldMeta: InstalledExtensionMeta = {
+      packId: "kanjivg-n4",
+      version: "1.0.0",
+      sha256: "a".repeat(64),
+      sizeBytes: 512_000,
+      installedAt: "2026-11-27T00:00:00Z",
+      storageBackend: "dexie",
+    };
+    const newMeta: InstalledExtensionMeta = {
+      ...oldMeta,
+      version: "2.0.0",
+      sha256: "b".repeat(64),
+    };
+
+    const installPack = vi.fn<ExtensionPackStore["installPack"]>(
+      async () => newMeta,
+    );
+    const store = makeStore({
+      installPack,
+      listInstalled: vi.fn(async () => [newMeta]),
+    });
+
+    const html = renderToStaticMarkup(
+      <ExtensionPackManagerCard
+        store={store}
+        initialPacks={[updatedPack]}
+        initialInstalled={[oldMeta]}
+      />,
+    );
+    expect(html).toContain("Đã tải v1.0.0");
+    expect(html).toContain(
+      'data-ocid="account.extensions.update_badge.kanjivg-n4"',
+    );
+    expect(html).toContain("Có bản mới");
+    expect(html).toContain('data-ocid="account.extensions.update.kanjivg-n4"');
+    expect(html).toContain("Cập nhật");
+    expect(html).toContain('data-ocid="account.extensions.remove.kanjivg-n4"');
+    expect(html).toContain("Xóa gói");
+
+    hookHarness.active = true;
+    const props = {
+      store,
+      initialPacks: [updatedPack],
+      initialInstalled: [oldMeta],
+    };
+    const render = () => {
+      hookHarness.cursor = 0;
+      return ExtensionPackManagerCard(props);
+    };
+
+    const tree = render();
+    const updateBtn = findElementByOcid(
+      tree,
+      "account.extensions.update.kanjivg-n4",
+    );
+    expect(updateBtn).not.toBeNull();
+    (updateBtn?.props.onClick as () => void)();
+
+    await vi.waitFor(() => {
+      expect(installPack).toHaveBeenCalledTimes(1);
+    });
+    expect(installPack.mock.calls[0]?.[0]).toEqual(updatedPack);
+    await Promise.resolve();
+
+    const afterTree = render();
+    expect(
+      collectText(findElementByOcid(afterTree, "account.extensions.status")),
+    ).toContain("Đã tải và xác thực gói kanjivg-n4 v2.0.0 thành công.");
+  });
+
+  it("fetches live catalog under Tauri, drops unknown future IDs, surfaces offline/503 errors, and reloads on online event and refresh click", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+
+    const onlineListeners: Array<() => void> = [];
+    vi.stubGlobal("window", {
+      addEventListener: vi.fn((event: string, cb: () => void) => {
+        if (event === "online") onlineListeners.push(cb);
+      }),
+      removeEventListener: vi.fn((event: string, cb: () => void) => {
+        if (event === "online") {
+          const idx = onlineListeners.indexOf(cb);
+          if (idx >= 0) onlineListeners.splice(idx, 1);
+        }
+      }),
+    });
+
+    const catalogPayload = {
+      version: "1.0.0",
+      updatedAt: "2026-12-09T00:00:00Z",
+      packs: [
+        {
+          id: "kanjivg-n4",
+          version: "1.1.0",
+          level: "n4",
+          access: "public",
+          url: "/packs/extensions/kanjivg-n4-1.1.0.json",
+          sha256: "a".repeat(64),
+          sizeBytes: 512_000,
+          uncompressedSizeBytes: 512_000,
+          format: "json",
+          license: "CC-BY-SA-3.0",
+          descriptionVi: "Nét viết Kanji N4",
+        },
+        {
+          id: "kanjivg-n2",
+          version: "1.0.0",
+          level: "n2",
+          access: "public",
+          url: "/packs/extensions/kanjivg-n2-1.0.0.json",
+          sha256: "b".repeat(64),
+          sizeBytes: 512_000,
+          uncompressedSizeBytes: 512_000,
+          format: "json",
+          license: "CC-BY-SA-3.0",
+          descriptionVi: "Future N2 pack",
+        },
+      ],
+    };
+
+    const fetchMock = vi
+      .fn()
+      // 1. Mount: offline network error
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      // 2. Online event: HTTP 503
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+      })
+      // 3. Refresh button click: HTTP 200 with relative URL + unknown future pack ID
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(catalogPayload), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const store = makeStore();
+    const props = { store };
+
+    hookHarness.active = true;
+    const render = () => {
+      hookHarness.cursor = 0;
+      hookHarness.effects = [];
+      return ExtensionPackManagerCard(props);
+    };
+
+    render();
+    hookHarness.runEffects();
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      `${DEFAULT_NATIVE_EXTENSIONS_BASE_URL}/packs/extensions-index.json`,
+      expect.objectContaining({ cache: "no-store" }),
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const offlineTree = render();
+    const offlineErr = findElementByOcid(
+      offlineTree,
+      "account.extensions.catalog_error",
+    );
+    expect(offlineErr).not.toBeNull();
+    expect(collectText(offlineErr)).toContain("Không thể tải danh mục");
+
+    // Trigger window "online" event -> hits HTTP 503
+    expect(onlineListeners).toHaveLength(1);
+    onlineListeners[0]?.();
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const err503Tree = render();
+    expect(
+      findElementByOcid(err503Tree, "account.extensions.catalog_error"),
+    ).not.toBeNull();
+
+    // Click "Làm mới danh mục" -> hits HTTP 200, resolves relative URL, drops kanjivg-n2
+    const refreshBtn = findElementByOcid(
+      err503Tree,
+      "account.extensions.refresh",
+    );
+    expect(refreshBtn).not.toBeNull();
+    (refreshBtn?.props.onClick as () => void)();
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      const tree = render();
+      expect(
+        findElementByOcid(tree, "account.extensions.item.kanjivg-n4"),
+      ).not.toBeNull();
+    });
+
+    const loadedTree = render();
+    expect(
+      findElementByOcid(loadedTree, "account.extensions.catalog_error"),
+    ).toBeNull();
+    expect(
+      findElementByOcid(loadedTree, "account.extensions.item.kanjivg-n4"),
+    ).not.toBeNull();
+    expect(
+      findElementByOcid(loadedTree, "account.extensions.item.kanjivg-n2"),
+    ).toBeNull();
+
+    // Verify clicking download passes resolved HTTPS URL to store.installPack
+    const downloadBtn = findElementByOcid(
+      loadedTree,
+      "account.extensions.download.kanjivg-n4",
+    );
+    expect(downloadBtn).not.toBeNull();
+    (downloadBtn?.props.onClick as () => void)();
+    await vi.waitFor(() => {
+      expect(store.installPack).toHaveBeenCalledTimes(1);
+    });
+    const installedArg = (store.installPack as ReturnType<typeof vi.fn>).mock
+      .calls[0]?.[0] as ExtensionPackEntry;
+    expect(installedArg.url).toBe(
+      `${DEFAULT_NATIVE_EXTENSIONS_BASE_URL}/packs/extensions/kanjivg-n4-1.1.0.json`,
+    );
+  });
+
+  it("retains loaded packs, shows catalogError, and re-enables refresh on TimeoutError and oversized > 1 MiB index payload", async () => {
+    const validPayload = {
+      version: "1.0.0",
+      updatedAt: "2026-12-09T00:00:00Z",
+      packs: [
+        {
+          id: "kanjivg-n4",
+          version: "1.0.0",
+          level: "n4",
+          access: "public",
+          url: "/packs/extensions/kanjivg-n4-1.0.0.json",
+          sha256: "a".repeat(64),
+          sizeBytes: 512_000,
+          uncompressedSizeBytes: 512_000,
+          format: "json",
+          license: "CC-BY-SA-3.0",
+          descriptionVi: "Nét viết Kanji N4",
+        },
+      ],
+    };
+
+    const fetchMock = vi
+      .fn()
+      // 1. Initial load succeeds
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(validPayload), { status: 200 }),
+      )
+      // 2. Refresh hits TimeoutError (deadline expired)
+      .mockRejectedValueOnce(new DOMException("Timed out", "TimeoutError"))
+      // 3. Refresh returns > 1 MiB declared content-length
+      .mockResolvedValueOnce(
+        new Response("{}", {
+          status: 200,
+          headers: { "content-length": String(1_048_577) },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const store = makeStore();
+    const props = { store };
+    hookHarness.active = true;
+    const render = () => {
+      hookHarness.cursor = 0;
+      hookHarness.effects = [];
+      return ExtensionPackManagerCard(props);
+    };
+
+    render();
+    hookHarness.runEffects();
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(
+        findElementByOcid(render(), "account.extensions.item.kanjivg-n4"),
+      ).not.toBeNull();
+    });
+
+    const loadedTree = render();
+
+    // Trigger refresh -> TimeoutError
+    (
+      findElementByOcid(loadedTree, "account.extensions.refresh")?.props
+        .onClick as () => void
+    )();
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(
+        findElementByOcid(render(), "account.extensions.catalog_error"),
+      ).not.toBeNull();
+    });
+
+    const timeoutTree = render();
+    expect(
+      findElementByOcid(timeoutTree, "account.extensions.item.kanjivg-n4"),
+    ).not.toBeNull();
+    expect(
+      collectText(
+        findElementByOcid(timeoutTree, "account.extensions.catalog_error"),
+      ),
+    ).toContain("quá thời gian chờ");
+    expect(
+      findElementByOcid(timeoutTree, "account.extensions.refresh")?.props
+        .disabled,
+    ).toBe(false);
+
+    // Trigger refresh -> oversized > 1 MiB payload
+    (
+      findElementByOcid(timeoutTree, "account.extensions.refresh")?.props
+        .onClick as () => void
+    )();
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(
+        collectText(
+          findElementByOcid(render(), "account.extensions.catalog_error"),
+        ),
+      ).toContain("vượt quá kích thước cho phép");
+    });
+
+    const oversizedTree = render();
+    expect(
+      findElementByOcid(oversizedTree, "account.extensions.item.kanjivg-n4"),
+    ).not.toBeNull();
+    expect(
+      findElementByOcid(oversizedTree, "account.extensions.refresh")?.props
+        .disabled,
+    ).toBe(false);
+  });
+
+  it("renders installed packs missing from catalog (offline/delisted) with version and working Xóa gói button", async () => {
+    const delistedMeta: InstalledExtensionMeta = {
+      packId: "dict-javi-core",
+      version: "2.1.0",
+      sha256: "c".repeat(64),
+      sizeBytes: 10_485_760,
+      installedAt: "2026-12-09T00:00:00Z",
+      storageBackend: "dexie",
+    };
+
+    let installed: InstalledExtensionMeta[] = [delistedMeta];
+    const removePack = vi.fn(async (packId: string) => {
+      installed = installed.filter((m) => m.packId !== packId);
+    });
+    const listInstalled = vi.fn(async () => installed);
+    const store = makeStore({ removePack, listInstalled });
+
+    const offlineHtml = renderToStaticMarkup(
+      <ExtensionPackManagerCard
+        store={store}
+        initialPacks={[]}
+        initialInstalled={[delistedMeta]}
+      />,
+    );
+    expect(offlineHtml).toContain('data-ocid="account.extensions.orphan_list"');
+    expect(offlineHtml).toContain(
+      'data-ocid="account.extensions.item.dict-javi-core"',
+    );
+    expect(offlineHtml).toContain("Đã tải v2.1.0");
+    expect(offlineHtml).toContain(
+      'data-ocid="account.extensions.remove.dict-javi-core"',
+    );
+
+    hookHarness.active = true;
+    const props = {
+      store,
+      initialPacks: [] as ExtensionPackEntry[],
+      initialInstalled: [delistedMeta],
+    };
+    const render = () => {
+      hookHarness.cursor = 0;
+      return ExtensionPackManagerCard(props);
+    };
+
+    const tree = render();
+    const removeBtn = findElementByOcid(
+      tree,
+      "account.extensions.remove.dict-javi-core",
+    );
+    expect(removeBtn).not.toBeNull();
+    (removeBtn?.props.onClick as () => void)();
+
+    await vi.waitFor(() => {
+      expect(removePack).toHaveBeenCalledWith("dict-javi-core");
+    });
+  });
+
+  it("cancels the ReadableStream body on HTTP 503 and re-enables refresh", async () => {
+    const cancelSpy = vi.fn();
+    const stream = new ReadableStream<Uint8Array>({
+      cancel: cancelSpy,
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(stream, { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const store = makeStore();
+    const props = { store };
+    hookHarness.active = true;
+    const render = () => {
+      hookHarness.cursor = 0;
+      hookHarness.effects = [];
+      return ExtensionPackManagerCard(props);
+    };
+
+    render();
+    hookHarness.runEffects();
+
+    await vi.waitFor(() => {
+      expect(cancelSpy).toHaveBeenCalledTimes(1);
+      const tree = render();
+      expect(
+        findElementByOcid(tree, "account.extensions.catalog_error"),
+      ).not.toBeNull();
+      expect(
+        findElementByOcid(tree, "account.extensions.refresh")?.props.disabled,
+      ).toBe(false);
+    });
   });
 });

@@ -35,9 +35,14 @@ Thử khi app đã đóng và khi đang chạy. URI thiếu mã dùng để ki�
 
 ## Ký APK và xuất metadata
 
-Protected release job dùng `tauri android build --ci --apk --target aarch64` cho ARM64 hoặc chọn nhiều target phù hợp trong cùng APK. Không dùng `--split-per-abi` nếu chỉ phát hành một APK. Từ root, chọn đúng một file `*-release-unsigned.apk` trong thư mục output và đặt đường dẫn tuyệt đối vào `UNSIGNED_APK`. Chuẩn bị thư mục output `RELEASE_DIR` trước khi ký. Ví dụ shell CI:
+Protected release job đặt `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (và tuỳ chọn `VITE_EXTENSIONS_BASE_URL`), sinh overlay CSP đã ghim origin rồi dựng APK bằng `pnpm tauri:mobile android build --ci --apk --target aarch64 --config "$RELEASE_CONFIG" -- --locked` (hoặc chọn nhiều target phù hợp trong cùng APK). Không dùng `--split-per-abi` nếu chỉ phát hành một APK. Từ root, chọn đúng một file `*-release-unsigned.apk` trong thư mục output và đặt đường dẫn tuyệt đối vào `UNSIGNED_APK`. Chuẩn bị thư mục output `RELEASE_DIR` trước khi ký. Ví dụ shell CI:
 
 ```sh
+set -euo pipefail
+RELEASE_CONFIG="$(mktemp)"
+node infra/scripts/src/validate-native-env.mjs --platform mobile --write-release-config "$RELEASE_CONFIG"
+pnpm tauri:mobile android build --ci --apk --target aarch64 armv7 x86_64 --config "$RELEASE_CONFIG" -- --locked
+rm -f "$RELEASE_CONFIG"
 node mobile/scripts/android-release.mjs check "$UNSIGNED_APK"
 node mobile/scripts/sign-android.mjs "$UNSIGNED_APK" "$RELEASE_DIR/Luyen-JLPT-android.apk"
 node mobile/scripts/android-release.mjs metadata "$RELEASE_DIR/Luyen-JLPT-android.apk" > "$RELEASE_DIR/android-latest.json"

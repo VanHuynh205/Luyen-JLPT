@@ -120,6 +120,27 @@ test("tauri.conf.json registers quick-lookup capability and keeps strict CSP (SE
       false,
       `${field} must not contain wildcard script-src *`,
     );
+    const connectTokens = getDirectiveTokens(csp, "connect-src");
+    const expectedConnectTokens = [
+      "'self'",
+      "ipc:",
+      "http://ipc.localhost",
+      "https://*.supabase.co",
+      "https://luyen-jlpt.vanhuynh20050808.workers.dev",
+      ...(field === "devCsp" ? ["ws://localhost:5173"] : []),
+    ];
+    assert.deepEqual(
+      connectTokens,
+      expectedConnectTokens,
+      `${field} connect-src must match the exact allowlisted sources`,
+    );
+    assert.equal(
+      connectTokens.some(
+        (t) => t.includes("*") && t !== "https://*.supabase.co",
+      ),
+      false,
+      `${field} connect-src must not contain wildcards other than dev https://*.supabase.co`,
+    );
   }
 });
 

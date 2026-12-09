@@ -19,15 +19,13 @@ Only the local `main` window has native permissions. The opener allows the defau
 
 ## Release updater build
 
-The default build has the updater disabled and produces no updater artifacts. For a release, set `TAURI_UPDATER_PUBLIC_KEY` to the existing updater public key contents, and provide `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from the release secret store. After building the frontend, run this from the repo root in PowerShell 7:
+The default build has the updater disabled and produces no updater artifacts. For a release, set `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, optional `VITE_EXTENSIONS_BASE_URL`, and `TAURI_UPDATER_PUBLIC_KEY` (the existing updater public key contents), plus `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from the release secret store. After building the frontend, run this from the repo root in PowerShell 7:
 
 ```powershell
-if ([string]::IsNullOrWhiteSpace($env:TAURI_UPDATER_PUBLIC_KEY)) { throw 'Missing updater public key' }
 $releaseConfig = Join-Path $env:TEMP "luyen-jlpt-release-$PID.json"
-$config = Get-Content desktop/src-tauri/tauri.release.conf.example.json -Raw | ConvertFrom-Json -AsHashtable
-$config.plugins.updater.pubkey = $env:TAURI_UPDATER_PUBLIC_KEY.Trim()
 try {
-  $config | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $releaseConfig -Encoding utf8
+  node infra/scripts/src/validate-native-env.mjs --platform desktop --base-overlay desktop/src-tauri/tauri.release.conf.example.json --updater-pubkey-env TAURI_UPDATER_PUBLIC_KEY --write-release-config "$releaseConfig"
+  if ($LASTEXITCODE -ne 0) { throw 'Desktop release config generation failed' }
   pnpm tauri:desktop build --bundles nsis --ci --config $releaseConfig '--' --locked
   if ($LASTEXITCODE -ne 0) { throw 'Desktop release build failed' }
 } finally {
