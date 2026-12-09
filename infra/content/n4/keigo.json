@@ -36,7 +36,7 @@
   "teineigo": "～ています",
   "recognition": "Giữ V thể て. Đổi động từ phụ theo người được nói tới.",
   "exampleJa": "先生は今、話していらっしゃいます。担当者は席を外しております。",
-  "exampleVi": "Thầy/cô đang nói. Người phụ trách hiện vắng mặt tại chỗ."
+  "exampleVi": "Bây giờ thầy/cô đang nói. Người phụ trách hiện không có mặt tại chỗ ngồi."
  },
  {
   "id": "keigo-KG004",
@@ -75,7 +75,7 @@
   "teineigo": "します",
   "recognition": "お／ご～いたす có thể kết hợp sắc thái khiêm nhường I và II. Ví dụ ご案内いたします.",
   "exampleJa": "先生はどうなさいますか。私が確認いたします。",
-  "exampleVi": "Thầy/cô định làm thế nào ạ? Tôi xin kiểm tra."
+  "exampleVi": "Thầy/cô sẽ làm thế nào ạ? Tôi xin kiểm tra."
  },
  {
   "id": "keigo-KG007",
@@ -114,7 +114,7 @@
   "teineigo": "もらいます",
   "recognition": "いただきます đặt trọng tâm ở người nhận phía mình.",
   "exampleJa": "先生に本をいただきました。",
-  "exampleVi": "Tôi được thầy/cô tặng một cuốn sách."
+  "exampleVi": "Tôi đã nhận một cuốn sách từ thầy/cô."
  },
  {
   "id": "keigo-KG010",
@@ -140,7 +140,7 @@
   "teineigo": "知っています",
   "recognition": "Biết thông tin có thể dùng 存じております. Biết một người, có thể dùng 存じ上げております.",
   "exampleJa": "その件はご存じですか。はい、存じております。",
-  "exampleVi": "Anh/chị đã biết việc đó chưa ạ? Dạ, tôi biết."
+  "exampleVi": "Anh/chị có biết việc đó không ạ? Vâng, tôi biết ạ."
  },
  {
   "id": "keigo-KG012",
@@ -153,7 +153,7 @@
   "teineigo": "知りません",
   "recognition": "存じません phủ định trang trọng. ご存じありませんか hỏi người khác có biết không.",
   "exampleJa": "申し訳ありませんが、詳しいことは存じません。",
-  "exampleVi": "Xin thứ lỗi, tôi chưa biết chi tiết."
+  "exampleVi": "Xin thứ lỗi, tôi không biết chi tiết."
  },
  {
   "id": "keigo-KG013",

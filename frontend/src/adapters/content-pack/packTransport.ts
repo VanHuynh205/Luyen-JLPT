@@ -3,7 +3,9 @@ import {
   type ContentPack,
   LEVELS,
   type Level,
+  PACK_PROFILES,
   PACK_TABLES,
+  type PackProfile,
 } from "../../core/content/types";
 import { isVersion, validatePack } from "../../core/content/validate";
 
@@ -11,11 +13,19 @@ export interface PackIndexEntry {
   level: Level;
   version: string;
   path: string;
+  profile?: PackProfile;
 }
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const METADATA_LIMIT = 1024 * 1024;
 const TABLE_LIMIT = 16 * 1024 * 1024;
+
+function parseProfile(value: unknown, label: string): PackProfile | undefined {
+  if (value === undefined) return undefined;
+  const profile = PACK_PROFILES.find((item) => item === value);
+  if (!profile) throw new Error(`Invalid ${label}`);
+  return profile;
+}
 
 function isEntry(value: unknown): value is PackIndexEntry {
   if (typeof value !== "object" || value === null) return false;
@@ -23,7 +33,9 @@ function isEntry(value: unknown): value is PackIndexEntry {
   return (
     LEVELS.some((level) => level === entry.level) &&
     isVersion(entry.version) &&
-    entry.path === `${entry.level}/${entry.version}`
+    entry.path === `${entry.level}/${entry.version}` &&
+    (entry.profile === undefined ||
+      PACK_PROFILES.some((profile) => profile === entry.profile))
   );
 }
 
@@ -113,13 +125,42 @@ export async function readIndex(baseUrl: string): Promise<PackIndexEntry[]> {
   ) {
     throw new Error("Invalid pack index");
   }
+  const rootProfile = parseProfile(
+    (index as Record<string, unknown>).profile,
+    "pack index profile",
+  );
   const seen = new Set<string>();
-  return index.levels.map((entry: unknown) => {
+  let detectedProfile: PackProfile | undefined = rootProfile;
+  let hasUnprofiled = false;
+  const entries = index.levels.map((entry: unknown) => {
     if (!isEntry(entry) || seen.has(entry.path))
       throw new Error("Invalid pack index entry");
     seen.add(entry.path);
+    const entryProfile = parseProfile(
+      entry.profile,
+      "pack index entry profile",
+    );
+    if (rootProfile && entryProfile && rootProfile !== entryProfile) {
+      throw new Error("Conflicting pack index profiles");
+    }
+    const resolvedProfile = entryProfile ?? rootProfile;
+    if (resolvedProfile) {
+      if (detectedProfile && detectedProfile !== resolvedProfile) {
+        throw new Error("Conflicting pack index profiles");
+      }
+      detectedProfile = resolvedProfile;
+      if (entry.profile === undefined) {
+        return { ...entry, profile: resolvedProfile };
+      }
+    } else {
+      hasUnprofiled = true;
+    }
     return entry;
   });
+  if (detectedProfile && hasUnprofiled) {
+    throw new Error("Incomplete pack index profiles");
+  }
+  return entries;
 }
 
 export async function fetchPack(

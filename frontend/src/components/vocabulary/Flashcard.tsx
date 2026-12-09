@@ -1,7 +1,9 @@
 import { PitchBadge } from "@/components/audio/PitchBadge";
 import { SpeakButton } from "@/components/audio/SpeakButton";
 import { Badge } from "@/components/ui/badge";
+import type { PitchEntry } from "@/core/audio/pitch";
 import type { VocabWord } from "@/core/content/types";
+import type { ExtensionPackId } from "@/core/extensions/types";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { cn } from "@/lib/utils";
 import { RotateCw } from "lucide-react";
@@ -36,6 +38,7 @@ export function Flashcard({
   status,
   flipped,
   pitchAccent,
+  audioPackId = "audio-n4-vocab",
   onFlip,
   onPrev,
   onNext,
@@ -43,7 +46,8 @@ export function Flashcard({
   word: VocabWord;
   status: CardStatus;
   flipped: boolean;
-  pitchAccent?: number;
+  pitchAccent?: number | PitchEntry;
+  audioPackId?: ExtensionPackId;
   onFlip: () => void;
   onPrev?: () => void;
   onNext?: () => void;
@@ -105,6 +109,18 @@ export function Flashcard({
       onFlip();
     }
   };
+
+  const pitchProps =
+    typeof pitchAccent === "number"
+      ? { downstep: pitchAccent }
+      : pitchAccent && pitchAccent.downsteps[0] !== undefined
+        ? {
+            downstep: pitchAccent.downsteps[0],
+            matchType: pitchAccent.matchType,
+            dictWord: pitchAccent.dictWord,
+            dictReading: pitchAccent.dictReading,
+          }
+        : null;
 
   const face =
     "paper-edge absolute inset-0 flex flex-col rounded-xl border border-border bg-card p-5 sm:p-6 md:p-8";
@@ -209,10 +225,13 @@ export function Flashcard({
                   >
                     {word.reading}
                   </p>
-                  {word.reading && pitchAccent !== undefined && (
+                  {word.reading && pitchProps !== null && (
                     <PitchBadge
                       reading={word.reading}
-                      downstep={pitchAccent}
+                      downstep={pitchProps.downstep}
+                      matchType={pitchProps.matchType}
+                      dictWord={pitchProps.dictWord}
+                      dictReading={pitchProps.dictReading}
                       ocid="flashcard.pitch_badge"
                     />
                   )}
@@ -220,7 +239,7 @@ export function Flashcard({
               </div>
               <SpeakButton
                 textJa={word.reading || word.word}
-                packId="audio-n4-vocab"
+                packId={audioPackId}
                 entryKey={`${word.id}.opus`}
                 label={word.word}
                 ocid="flashcard.speak_button"

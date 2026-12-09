@@ -1,0 +1,77 @@
+[
+ {
+  "id": "open-n3-grammar-01",
+  "lesson": 1,
+  "pattern": "～うちに",
+  "connections": {
+   "v": "Vる／Vている／Vない＋うちに",
+   "aI": "Aい＋うちに",
+   "aNa": "Aな＋うちに",
+   "n": "Nの＋うちに"
+  },
+  "meaning": "tranh thủ lúc … / trong khi …",
+  "usage": "Diễn tả việc tranh thủ làm một hành động trước khi trạng thái hiện tại thay đổi, hoặc một sự biến đổi xảy ra tự nhiên trong khoảng thời gian đó.",
+  "examples": [
+   {
+    "japanese": "明るいうちに、庭の草を取りましょう。",
+    "reading": "{明|あか}るいうちに、{庭|にわ}の{草|くさ}を{取|と}りましょう。",
+    "meaning": "Hãy nhổ cỏ trong vườn tranh thủ lúc trời còn sáng."
+   },
+   {
+    "japanese": "忘れないうちに、予定を手帳に書きました。",
+    "reading": "{忘|わす}れないうちに、{予定|よてい}を{手帳|てちょう}に{書|か}きました。",
+    "meaning": "Tôi đã ghi lịch vào sổ tay trước khi quên."
+   }
+  ]
+ },
+ {
+  "id": "open-n3-grammar-02",
+  "lesson": 1,
+  "pattern": "～おかげで",
+  "connections": {
+   "v": "V thể thường＋おかげで",
+   "aI": "Aい＋おかげで",
+   "aNa": "Aな＋おかげで",
+   "n": "Nの＋おかげで"
+  },
+  "meaning": "nhờ có … mà",
+  "usage": "Nêu nguyên nhân tích cực mang lại kết quả tốt đẹp, thường kèm hàm ý biết ơn.",
+  "examples": [
+   {
+    "japanese": "毎日メモを取ったおかげで、仕事の流れを早く覚えました。",
+    "reading": "{毎日|まいにち}メモを{取|と}ったおかげで、{仕事|しごと}の{流|なが}れを{早|はや}く{覚|おぼ}えました。",
+    "meaning": "Nhờ ghi chú hằng ngày mà tôi đã nhớ quy trình công việc nhanh."
+   },
+   {
+    "japanese": "天気のおかげで、イベントは無事に終わりました。",
+    "reading": "{天気|てんき}のおかげで、イベントは{無事|ぶじ}に{終|お}わりました。",
+    "meaning": "Nhờ thời tiết mà sự kiện đã kết thúc suôn sẻ."
+   }
+  ]
+ },
+ {
+  "id": "open-n3-grammar-03",
+  "lesson": 2,
+  "pattern": "～せいで",
+  "connections": {
+   "v": "V thể thường＋せいで",
+   "aI": "Aい＋せいで",
+   "aNa": "Aな＋せいで",
+   "n": "Nの＋せいで"
+  },
+  "meaning": "tại vì … nên (kết quả xấu)",
+  "usage": "Nêu nguyên nhân dẫn đến kết quả không mong muốn, mang sắc thái đổ lỗi hoặc tiếc nuối.",
+  "examples": [
+   {
+    "japanese": "夜ふかしをしたせいで、今朝は少し眠いです。",
+    "reading": "{夜|よ}ふかしをしたせいで、{今朝|けさ}は{少|すこ}し{眠|ねむ}いです。",
+    "meaning": "Tại thức khuya nên sáng nay tôi hơi buồn ngủ."
+   },
+   {
+    "japanese": "強い風のせいで、洗濯物が飛びそうになりました。",
+    "reading": "{強|つよ}い{風|かぜ}のせいで、{洗濯物|せんたくもの}が{飛|と}びそうになりました。",
+    "meaning": "Tại gió mạnh nên quần áo phơi suýt bay mất."
+   }
+  ]
+ }
+]

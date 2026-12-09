@@ -67,9 +67,54 @@ describe("pack transport", () => {
     { levels: [{ ...entry, path: "n3/1.0.0" }] },
     { levels: [{ ...entry, path: "n4/%31.0.0" }] },
     { levels: [entry, entry] },
+    { profile: "invalid-profile", levels: [entry] },
+    { levels: [{ ...entry, profile: "invalid-profile" }] },
+    {
+      profile: "public-open",
+      levels: [{ ...entry, profile: "personal-study" }],
+    },
+    {
+      levels: [
+        { ...entry, profile: "public-open" },
+        {
+          level: "n3",
+          version: "1.0.0",
+          path: "n3/1.0.0",
+          profile: "personal-study",
+        },
+      ],
+    },
+    {
+      levels: [
+        { ...entry, profile: "public-open" },
+        {
+          level: "n3",
+          version: "1.0.0",
+          path: "n3/1.0.0",
+        },
+      ],
+    },
   ])("rejects malformed index %#", async (index) => {
     serve("/packs", new Map([["index.json", JSON.stringify(index)]]));
     await expect(readIndex("/packs")).rejects.toThrow();
+  });
+
+  it("inherits root profile onto index entries that omit entry.profile", async () => {
+    serve(
+      "/packs",
+      new Map([
+        [
+          "index.json",
+          JSON.stringify({
+            profile: "public-open",
+            levels: [entry],
+          }),
+        ],
+      ]),
+    );
+    expect(await readIndex("/packs")).toEqual([
+      { ...entry, profile: "public-open" },
+    ]);
   });
 
   it("rejects an oversized streamed table", async () => {

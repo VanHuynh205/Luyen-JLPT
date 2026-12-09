@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { miniPack } from "./__fixtures__/mini-pack";
+import type { PackManifest, VocabWord } from "./types";
 import { validatePack } from "./validate";
 
 const tables = [
@@ -165,4 +166,61 @@ describe("validatePack", () => {
       error: { code: "schema", detail: "reading[0]" },
     });
   });
+
+  it("accepts optional wordTypeRaw and wordTypeTags on vocabulary rows", () => {
+    const vocabulary: VocabWord[] = [
+      {
+        ...miniPack.vocabulary[0],
+        wordType: "danh từ / động từ する",
+        wordTypeRaw: "danh từ/động từ する",
+        wordTypeTags: ["danh từ", "động từ する"],
+      },
+    ];
+    expect(validatePack({ ...miniPack, vocabulary })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it.each(["", "   ", 123, null])(
+    "rejects invalid wordTypeRaw on vocabulary rows: %s",
+    (wordTypeRaw) => {
+      const vocabulary = [{ ...miniPack.vocabulary[0], wordTypeRaw }];
+      expect(validatePack({ ...miniPack, vocabulary })).toMatchObject({
+        ok: false,
+        error: { code: "schema", detail: "vocabulary[0]" },
+      });
+    },
+  );
+
+  it.each(["danh từ", 123, null, [""], ["   "], ["danh từ", 123]])(
+    "rejects invalid wordTypeTags on vocabulary rows: %s",
+    (wordTypeTags) => {
+      const vocabulary = [{ ...miniPack.vocabulary[0], wordTypeTags }];
+      expect(validatePack({ ...miniPack, vocabulary })).toMatchObject({
+        ok: false,
+        error: { code: "schema", detail: "vocabulary[0]" },
+      });
+    },
+  );
+
+  it.each(["public-open", "personal-study"] as const)(
+    "accepts manifest profile: %s",
+    (profile) => {
+      const manifest: PackManifest = { ...miniPack.manifest, profile };
+      expect(validatePack({ ...miniPack, manifest })).toMatchObject({
+        ok: true,
+      });
+    },
+  );
+
+  it.each(["", "private", "public", 123, null])(
+    "rejects invalid manifest profile: %s",
+    (profile) => {
+      const manifest = { ...miniPack.manifest, profile };
+      expect(validatePack({ ...miniPack, manifest })).toMatchObject({
+        ok: false,
+        error: { code: "schema", detail: "manifest.profile" },
+      });
+    },
+  );
 });

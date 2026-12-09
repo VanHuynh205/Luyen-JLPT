@@ -10,10 +10,7 @@ function resampleLine(
 ): number[][] {
   return Array.from({ length: count }, (_, i) => {
     const t = count === 1 ? 0 : i / (count - 1);
-    return [
-      Math.round(x0 + (x1 - x0) * t),
-      Math.round(y0 + (y1 - y0) * t),
-    ];
+    return [Math.round(x0 + (x1 - x0) * t), Math.round(y0 + (y1 - y0) * t)];
   });
 }
 
@@ -28,7 +25,9 @@ test.describe("Epic 10: KanjiVG Strokes, Personal Mnemonics, Offline Handwriting
 
     // 1. Open /kanji/tra-cuu directly (per AGENTS.md) and read the first N4 kanji character
     await page.goto("/kanji/tra-cuu");
-    await expect(page.locator('[data-ocid="kanji_library.page"]')).toBeVisible();
+    await expect(
+      page.locator('[data-ocid="kanji_library.page"]'),
+    ).toBeVisible();
     const firstCard = page.locator('[data-ocid="kanji_library.kanji.item.1"]');
     await expect(firstCard).toBeVisible();
     const firstKanji = (
@@ -64,10 +63,7 @@ test.describe("Epic 10: KanjiVG Strokes, Personal Mnemonics, Offline Handwriting
         {
           kanji: firstKanji,
           strokeCount: 2,
-          vectors: [
-            resampleLine(15, 25, 85, 25),
-            resampleLine(50, 10, 50, 90),
-          ],
+          vectors: [resampleLine(15, 25, 85, 25), resampleLine(50, 10, 50, 90)],
         },
       ],
     };
@@ -138,13 +134,17 @@ test.describe("Epic 10: KanjiVG Strokes, Personal Mnemonics, Offline Handwriting
       '[data-ocid="kanji_detail.mnemonic_textarea"]',
     );
     await textarea.fill("Mẹo thử nghiệm N4");
-    await sheet.locator('[data-ocid="kanji_detail.mnemonic_save_button"]').click();
+    await sheet
+      .locator('[data-ocid="kanji_detail.mnemonic_save_button"]')
+      .click();
     await expect(page.getByText("Đã lưu mẹo nhớ cá nhân.")).toBeVisible();
 
     await page.reload();
     await page.locator('[data-ocid="kanji_library.kanji.detail.1"]').click();
     await page
-      .locator('[data-ocid="kanji_detail.sheet"] [data-ocid="kanji_detail.tab.mnemonic"]')
+      .locator(
+        '[data-ocid="kanji_detail.sheet"] [data-ocid="kanji_detail.tab.mnemonic"]',
+      )
       .click();
     await expect(
       page.locator('[data-ocid="kanji_detail.mnemonic_textarea"]'),
@@ -153,7 +153,9 @@ test.describe("Epic 10: KanjiVG Strokes, Personal Mnemonics, Offline Handwriting
     await expect(sheet).toBeHidden();
 
     // 5. Open freehand GenkoyoshiCanvas, warm local worker bundle (since test disables SW), then go offline and draw 2 strokes
-    await page.locator('[data-ocid="kanji_library.draw_toggle_button"]').click();
+    await page
+      .locator('[data-ocid="kanji_library.draw_toggle_button"]')
+      .click();
     const canvas = page.getByTestId("kanji.genkoyoshi.canvas");
     await expect(canvas).toBeVisible();
 
@@ -179,20 +181,39 @@ test.describe("Epic 10: KanjiVG Strokes, Personal Mnemonics, Offline Handwriting
     };
     page.on("request", onRequest);
 
+    // Re-read canvas bounds after clear/offline banner layout changes
+    await canvas.scrollIntoViewIfNeeded();
+    const offlineBox = await canvas.boundingBox();
+    if (!offlineBox) throw new Error("Canvas bounding box missing offline");
+
     // Draw stroke 1 (horizontal)
-    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3);
+    await page.mouse.move(
+      offlineBox.x + offlineBox.width * 0.2,
+      offlineBox.y + offlineBox.height * 0.3,
+    );
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.3, {
-      steps: 6,
-    });
+    await page.mouse.move(
+      offlineBox.x + offlineBox.width * 0.8,
+      offlineBox.y + offlineBox.height * 0.3,
+      {
+        steps: 6,
+      },
+    );
     await page.mouse.up();
 
     // Draw stroke 2 (vertical)
-    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.15);
+    await page.mouse.move(
+      offlineBox.x + offlineBox.width * 0.5,
+      offlineBox.y + offlineBox.height * 0.15,
+    );
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.85, {
-      steps: 6,
-    });
+    await page.mouse.move(
+      offlineBox.x + offlineBox.width * 0.5,
+      offlineBox.y + offlineBox.height * 0.85,
+      {
+        steps: 6,
+      },
+    );
     await page.mouse.up();
 
     const candidateBtn = page.locator(
@@ -204,8 +225,12 @@ test.describe("Epic 10: KanjiVG Strokes, Personal Mnemonics, Offline Handwriting
     await context.setOffline(false);
 
     // 6. Open printable A4 writing sheet dialog and verify 2 ghost + 6 blank Genkoyoshi boxes
-    await page.locator('[data-ocid="kanji_library.print_sheet_button"]').click();
-    const printDialog = page.locator('[data-ocid="kanji_writing_sheet.dialog"]');
+    await page
+      .locator('[data-ocid="kanji_library.print_sheet_button"]')
+      .click();
+    const printDialog = page.locator(
+      '[data-ocid="kanji_writing_sheet.dialog"]',
+    );
     await expect(printDialog).toBeVisible();
     const firstSheetRow = printDialog.locator(
       '[data-ocid="kanji_writing_sheet.row.1"]',

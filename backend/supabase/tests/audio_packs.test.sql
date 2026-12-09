@@ -20,9 +20,11 @@ select is(
   'SEC-T06: audio-packs bucket file_size_limit must be 52428800'
 );
 
--- Seed a valid audio pack object as superuser/postgres
+-- Seed both a vocab audio pack object and a local-only exam audio pack object as superuser/postgres
 insert into storage.objects (bucket_id, name, owner)
-values ('audio-packs', 'n4/audio-n4-exams-1.0.0.tar', null)
+values
+  ('audio-packs', 'n4/audio-n4-vocab-1.0.0.tar', null),
+  ('audio-packs', 'n4/audio-n4-exams-1.0.0.tar', null)
 on conflict do nothing;
 
 -- SEC-T06(b): Unconfirmed user cannot SELECT from audio-packs
@@ -34,12 +36,17 @@ select is(
   'SEC-T06: unconfirmed email user sees 0 rows in audio-packs'
 );
 
--- SEC-T06(c): Confirmed user can SELECT valid path, cannot INSERT/UPDATE/DELETE
+-- SEC-T06(c): Confirmed user can SELECT valid vocab path, cannot SELECT local-only exam path, cannot INSERT/UPDATE/DELETE
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 select is(
-  (select count(*) from storage.objects where bucket_id = 'audio-packs' and name = 'n4/audio-n4-exams-1.0.0.tar'),
+  (select count(*) from storage.objects where bucket_id = 'audio-packs' and name = 'n4/audio-n4-vocab-1.0.0.tar'),
   1::bigint,
-  'SEC-T06: confirmed user can SELECT valid object in audio-packs'
+  'SEC-T06: confirmed user can SELECT valid vocab object in audio-packs'
+);
+select is(
+  (select count(*) from storage.objects where bucket_id = 'audio-packs' and name = 'n4/audio-n4-exams-1.0.0.tar'),
+  0::bigint,
+  'SEC-T06: confirmed user sees 0 rows for local-only audio-n4-exams in audio-packs'
 );
 select throws_ok(
   $$insert into storage.objects (bucket_id, name) values ('audio-packs', 'n4/malicious.opus')$$,
@@ -50,14 +57,14 @@ select throws_ok(
 -- Without an UPDATE RLS policy on storage.objects, Postgres silently affects 0 rows
 update storage.objects
   set name = 'n4/hijacked.tar'
-  where bucket_id = 'audio-packs' and name = 'n4/audio-n4-exams-1.0.0.tar';
+  where bucket_id = 'audio-packs' and name = 'n4/audio-n4-vocab-1.0.0.tar';
 select ok(
-  (select count(*) = 1 from storage.objects where bucket_id = 'audio-packs' and name = 'n4/audio-n4-exams-1.0.0.tar')
+  (select count(*) = 1 from storage.objects where bucket_id = 'audio-packs' and name = 'n4/audio-n4-vocab-1.0.0.tar')
     and (select count(*) = 0 from storage.objects where bucket_id = 'audio-packs' and name = 'n4/hijacked.tar'),
   'SEC-T06: authenticated user cannot UPDATE audio-packs'
 );
 select throws_ok(
-  $$delete from storage.objects where bucket_id = 'audio-packs' and name = 'n4/audio-n4-exams-1.0.0.tar'$$,
+  $$delete from storage.objects where bucket_id = 'audio-packs' and name = 'n4/audio-n4-vocab-1.0.0.tar'$$,
   '42501',
   null,
   'SEC-T06: authenticated user cannot DELETE from audio-packs'

@@ -16,9 +16,17 @@ export const PACK_TABLES = [
 
 export type PackTable = (typeof PACK_TABLES)[number];
 
+export type PackProfile = "public-open" | "personal-study";
+
+export const PACK_PROFILES: readonly PackProfile[] = [
+  "public-open",
+  "personal-study",
+];
+
 export interface PackManifest {
   level: Level;
   version: string;
+  profile?: PackProfile;
   counts: Record<PackTable, number>;
   sha256: Record<PackTable, string>;
 }
@@ -36,6 +44,8 @@ export interface VocabWord {
   context?: string;
   note?: string;
   wordType?: string;
+  wordTypeRaw?: string;
+  wordTypeTags?: string[];
 }
 
 export interface KanjiEntry {

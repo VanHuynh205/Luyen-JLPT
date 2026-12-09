@@ -15,6 +15,7 @@ import type {
   RadicalNode,
   StrokeIndexEntry,
 } from "../../../frontend/src/core/kanji/kanjivgTypes";
+import { normalizeDrawnStrokes } from "../../../frontend/src/core/kanji/strokeMatcher";
 import { validateKanjiVgEntry } from "../../../frontend/src/core/kanji/svgSanitizer";
 import { EXTENSIONS_INDEX_FILE, writeExtensionsIndex } from "./extensions";
 
@@ -22,13 +23,44 @@ const FORBIDDEN_XML_REGEX =
   /<!ENTITY|<script\b|<foreignObject\b|<use\b|<image\b|\bon[a-z]+\s*=/i;
 
 const VALID_RADICAL_KINDS = new Set(["general", "tradit", "nelson"]);
+const JOYO_GRADES = new Set(["1", "2", "3", "4", "5", "6", "8"]);
 const KANJIVG_VIEWBOX = 109;
 const CURVE_STEPS = 16;
 
-export const NOTICE_KANJIVG_TEXT = `KanjiVG stroke order and radical decomposition data
+export type KanjiVgPackId = "kanjivg-n4" | "kanjivg-n3" | "kanjivg-joyo";
+
+export const EXPECTED_KANJIVG_COUNTS: Readonly<Record<KanjiVgPackId, number>> =
+  {
+    "kanjivg-n4": 118,
+    "kanjivg-n3": 330,
+    "kanjivg-joyo": 2136,
+  };
+
+export interface ResolveTargetKanjiOptions {
+  root: string;
+  packId: KanjiVgPackId;
+  kanjiListPath?: string;
+  kanjidic2Path?: string;
+  bunkachoJoyoPath?: string;
+  allowCustomCount?: boolean;
+}
+
+export interface WriteKanjiVgPackOptions {
+  root: string;
+  kanjivgDir: string;
+  packId?: KanjiVgPackId;
+  version?: string;
+  kanjiListPath?: string;
+  kanjidic2Path?: string;
+  bunkachoJoyoPath?: string;
+  allowCustomCount?: boolean;
+}
+
+export const NOTICE_KANJIVG_TEXT = `KanjiVG stroke order and radical decomposition data (release r20260714, archive kanjivg-20260714-main.zip)
 Copyright (C) 2009-2026 Ulrich Apel (https://kanjivg.tagaini.net/)
-Licensed under Creative Commons Attribution-Share Alike 3.0 Unported (CC BY-SA 3.0)
+Licensed under Creative Commons Attribution-Share Alike 3.0 Unported (CC-BY-SA-3.0)
 https://creativecommons.org/licenses/by-sa/3.0/
+Modifications: converted SVG files into sanitized JSON stroke paths & radical trees with normalized stroke index vectors.
 
 Distributed as an isolated optional data pack separate from AGPL-3.0-only application source code.
 `;
@@ -186,14 +218,18 @@ function quadPoint(
   return [x, y];
 }
 
-function clamp100(value: number): number {
-  const scaled = Math.round((value / KANJIVG_VIEWBOX) * 100);
-  if (scaled < 0) return 0;
-  if (scaled > 100) return 100;
-  return scaled;
+function clampInt100(value: number): number {
+  const rounded = Math.round(value);
+  if (rounded < 0) return 0;
+  if (rounded > 100) return 100;
+  return rounded;
 }
 
-export function sampleSvgPathToPoints(
+function clamp100(value: number): number {
+  return clampInt100((value / KANJIVG_VIEWBOX) * 100);
+}
+
+export function sampleSvgPathRaw(
   d: string,
   count = 16,
 ): Array<[number, number]> {
@@ -411,14 +447,8 @@ export function sampleSvgPathToPoints(
     return Array.from({ length: count }, () => [0, 0] as [number, number]);
   }
   if (polyline.length === 1) {
-    const pt: [number, number] = [
-      clamp100(polyline[0][0]),
-      clamp100(polyline[0][1]),
-    ];
-    return Array.from(
-      { length: count },
-      () => [pt[0], pt[1]] as [number, number],
-    );
+    const [x, y] = polyline[0];
+    return Array.from({ length: count }, () => [x, y] as [number, number]);
   }
 
   const cumulative: number[] = [0];
@@ -429,14 +459,8 @@ export function sampleSvgPathToPoints(
   }
   const totalLen = cumulative[cumulative.length - 1] ?? 0;
   if (totalLen === 0) {
-    const pt: [number, number] = [
-      clamp100(polyline[0][0]),
-      clamp100(polyline[0][1]),
-    ];
-    return Array.from(
-      { length: count },
-      () => [pt[0], pt[1]] as [number, number],
-    );
+    const [x, y] = polyline[0];
+    return Array.from({ length: count }, () => [x, y] as [number, number]);
   }
 
   const sampled: Array<[number, number]> = [];
@@ -454,9 +478,16 @@ export function sampleSvgPathToPoints(
     const p1 = polyline[seg];
     const x = p0[0] + (p1[0] - p0[0]) * t;
     const y = p0[1] + (p1[1] - p0[1]) * t;
-    sampled.push([clamp100(x), clamp100(y)]);
+    sampled.push([x, y]);
   }
   return sampled;
+}
+
+export function sampleSvgPathToPoints(
+  d: string,
+  count = 16,
+): Array<[number, number]> {
+  return sampleSvgPathRaw(d, count).map(([x, y]) => [clamp100(x), clamp100(y)]);
 }
 
 export function buildKanjiVgPack(
@@ -468,10 +499,17 @@ export function buildKanjiVgPack(
 
   for (const entry of entriesList) {
     entries[entry.kanji] = entry;
+    const rawStrokes = entry.strokes.map((s) => sampleSvgPathRaw(s.d, 16));
+    const vectors =
+      rawStrokes.length > 0
+        ? normalizeDrawnStrokes(rawStrokes, 16).map((stroke) =>
+            stroke.map(([x, y]) => [clampInt100(x), clampInt100(y)]),
+          )
+        : [];
     strokeIndex.push({
       kanji: entry.kanji,
       strokeCount: entry.strokeCount,
-      vectors: entry.strokes.map((s) => sampleSvgPathToPoints(s.d, 16)),
+      vectors,
     });
   }
 
@@ -479,35 +517,218 @@ export function buildKanjiVgPack(
     version,
     license: "CC-BY-SA-3.0",
     attribution: "KanjiVG by Ulrich Apel (CC BY-SA 3.0)",
+    coordSpace: "bbox-100",
     entries,
     strokeIndex,
   };
 }
 
-export function writeKanjiVgPack(options: {
-  root: string;
-  kanjivgDir: string;
-  packId?: "kanjivg-n4" | "kanjivg-joyo";
-  version?: string;
-}): { outPath: string; entryCount: number; sha256: string } {
-  const packId = options.packId ?? "kanjivg-n4";
-  const version = options.version ?? "1.0.0";
-  const kanjiPath = join(options.root, "infra/content/n4/kanji.json");
-  const kanjiRows = JSON.parse(readFileSync(kanjiPath, "utf8")) as Array<{
-    kanji: string;
-  }>;
+function formatKanjiCodepoint(kanji: string): string {
+  const cp = kanji.codePointAt(0);
+  if (cp === undefined) return `${kanji} (invalid)`;
+  return `${kanji} (U+${cp.toString(16).toUpperCase().padStart(4, "0")})`;
+}
 
-  const compiled: KanjiVgEntry[] = [];
-  for (const row of kanjiRows) {
-    const cp = row.kanji.codePointAt(0);
+function dedupeKanji(items: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of items) {
+    const trimmed = raw.trim();
+    const cp = trimmed.codePointAt(0);
     if (cp === undefined) continue;
-    const svgPath = join(
-      options.kanjivgDir,
-      `${cp.toString(16).padStart(5, "0")}.svg`,
-    );
-    if (!existsSync(svgPath)) continue;
-    compiled.push(compileKanjiVgXml(readFileSync(svgPath, "utf8"), row.kanji));
+    const ch = String.fromCodePoint(cp);
+    if (!seen.has(ch)) {
+      seen.add(ch);
+      out.push(ch);
+    }
   }
+  return out;
+}
+
+function parseKanjiListFile(filePath: string): string[] {
+  const raw = readFileSync(filePath, "utf8");
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return [];
+
+  if (trimmed.startsWith("[")) {
+    const parsed = JSON.parse(trimmed) as unknown;
+    if (!Array.isArray(parsed)) {
+      throw new Error(`Expected JSON array in kanji list: ${filePath}`);
+    }
+    const extracted: string[] = [];
+    for (const item of parsed) {
+      if (typeof item === "string") {
+        extracted.push(item);
+      } else if (
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as { kanji?: unknown }).kanji === "string"
+      ) {
+        extracted.push((item as { kanji: string }).kanji);
+      }
+    }
+    return dedupeKanji(extracted);
+  }
+
+  const extracted: string[] = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const stripped = line.trim();
+    if (!stripped || stripped.startsWith("#")) continue;
+    for (const token of stripped.split(/\s+/)) {
+      if (token) extracted.push(token);
+    }
+  }
+  return dedupeKanji(extracted);
+}
+
+export function parseJoyoFromKanjidic2(xml: string): string[] {
+  if (FORBIDDEN_XML_REGEX.test(xml)) {
+    throw new Error("Forbidden or unsafe XML construct in KANJIDIC2 input");
+  }
+
+  const found: string[] = [];
+  const charRegex = /<character\b[^>]*>([\s\S]*?)<\/character>/gi;
+  for (
+    let match = charRegex.exec(xml);
+    match !== null;
+    match = charRegex.exec(xml)
+  ) {
+    const block = match[1] ?? "";
+    const literalMatch = /<literal>\s*([^<\s]+)\s*<\/literal>/i.exec(block);
+    const gradeMatch = /<grade>\s*(\d+)\s*<\/grade>/i.exec(block);
+    if (!literalMatch?.[1] || !gradeMatch?.[1]) continue;
+    if (!JOYO_GRADES.has(gradeMatch[1])) continue;
+    found.push(literalMatch[1]);
+  }
+  return dedupeKanji(found);
+}
+
+function assertExpectedKanjiCount(
+  packId: KanjiVgPackId,
+  kanji: readonly string[],
+  allowCustomCount?: boolean,
+): void {
+  if (allowCustomCount) return;
+  const expected = EXPECTED_KANJIVG_COUNTS[packId];
+  if (kanji.length !== expected) {
+    throw new Error(
+      `Expected exactly ${expected} unique kanji code points for ${packId}, got ${kanji.length}`,
+    );
+  }
+}
+
+export function resolveTargetKanji(
+  options: ResolveTargetKanjiOptions,
+): string[] {
+  if (options.packId === "kanjivg-joyo") {
+    if (!options.kanjidic2Path) {
+      throw new Error(
+        'kanjivg-joyo requires "kanjidic2Path" to extract Joyo kanji by <grade>',
+      );
+    }
+    if (!options.bunkachoJoyoPath) {
+      throw new Error(
+        'kanjivg-joyo requires "bunkachoJoyoPath" to verify the official Joyo codepoint set',
+      );
+    }
+
+    const fromKanjidic2 = parseJoyoFromKanjidic2(
+      readFileSync(options.kanjidic2Path, "utf8"),
+    );
+    const fromBunkacho = parseKanjiListFile(options.bunkachoJoyoPath);
+
+    const kanjidic2Set = new Set(fromKanjidic2);
+    const bunkachoSet = new Set(fromBunkacho);
+    const missing = fromBunkacho.filter((k) => !kanjidic2Set.has(k));
+    const extra = fromKanjidic2.filter((k) => !bunkachoSet.has(k));
+
+    if (missing.length > 0 || extra.length > 0) {
+      const missingText =
+        missing.length > 0
+          ? missing.map(formatKanjiCodepoint).join(", ")
+          : "none";
+      const extraText =
+        extra.length > 0 ? extra.map(formatKanjiCodepoint).join(", ") : "none";
+      throw new Error(
+        `Joyo kanji mismatch between KANJIDIC2 (${fromKanjidic2.length}) and Bunkacho (${fromBunkacho.length}): missing from KANJIDIC2=[${missingText}]; extra in KANJIDIC2=[${extraText}]`,
+      );
+    }
+    assertExpectedKanjiCount(
+      options.packId,
+      fromKanjidic2,
+      options.allowCustomCount,
+    );
+    return fromKanjidic2;
+  }
+
+  const listPath =
+    options.kanjiListPath ??
+    join(
+      options.root,
+      options.packId === "kanjivg-n3"
+        ? "infra/content/n3/kanji.json"
+        : "infra/content/n4/kanji.json",
+    );
+  const kanji = parseKanjiListFile(listPath);
+  assertExpectedKanjiCount(options.packId, kanji, options.allowCustomCount);
+  return kanji;
+}
+
+function getPackLevel(packId: KanjiVgPackId): "n4" | "n3" | "all" {
+  if (packId === "kanjivg-n4") return "n4";
+  if (packId === "kanjivg-n3") return "n3";
+  return "all";
+}
+
+function getPackDescriptionVi(packId: KanjiVgPackId): string {
+  if (packId === "kanjivg-n4") {
+    return "Dữ liệu thứ tự nét & bộ thủ KanjiVG cho 118 chữ Kanji N4";
+  }
+  if (packId === "kanjivg-n3") {
+    return "Dữ liệu thứ tự nét & bộ thủ KanjiVG cho 330 chữ Kanji N3";
+  }
+  return "Dữ liệu thứ tự nét & bộ thủ KanjiVG cho 2.136 chữ Kanji Jōyō";
+}
+
+export function writeKanjiVgPack(options: WriteKanjiVgPackOptions): {
+  outPath: string;
+  entryCount: number;
+  sha256: string;
+} {
+  const packId: KanjiVgPackId = options.packId ?? "kanjivg-n4";
+  const version = options.version ?? "1.0.0";
+  const targetKanji = resolveTargetKanji({
+    root: options.root,
+    packId,
+    kanjiListPath: options.kanjiListPath,
+    kanjidic2Path: options.kanjidic2Path,
+    bunkachoJoyoPath: options.bunkachoJoyoPath,
+    allowCustomCount: options.allowCustomCount,
+  });
+
+  const resolvedTargets: Array<{ kanji: string; svgPath: string }> = [];
+  const missingSvgs: string[] = [];
+  for (const kanji of targetKanji) {
+    const cp = kanji.codePointAt(0);
+    if (cp === undefined) continue;
+    const codepoint = cp.toString(16).padStart(5, "0");
+    const svgPath = join(options.kanjivgDir, `${codepoint}.svg`);
+    if (!existsSync(svgPath)) {
+      missingSvgs.push(`${formatKanjiCodepoint(kanji)} (${codepoint}.svg)`);
+    } else {
+      resolvedTargets.push({ kanji, svgPath });
+    }
+  }
+
+  if (missingSvgs.length > 0) {
+    throw new Error(
+      `Missing ${missingSvgs.length} KanjiVG SVG file(s) for ${packId}: ${missingSvgs.join(", ")}`,
+    );
+  }
+
+  const compiled: KanjiVgEntry[] = resolvedTargets.map(({ kanji, svgPath }) =>
+    compileKanjiVgXml(readFileSync(svgPath, "utf8"), kanji),
+  );
 
   const pack = buildKanjiVgPack(compiled, version);
   const outDir = join(options.root, "infra/extensions-dist");
@@ -531,7 +752,7 @@ export function writeKanjiVgPack(options: {
   const nextEntry: ExtensionPackEntry = {
     id: packId,
     version,
-    level: packId === "kanjivg-n4" ? "n4" : "all",
+    level: getPackLevel(packId),
     access: "public",
     url: `https://raw.githubusercontent.com/luyen-jlpt/extensions/main/${packId}.json.gz`,
     sha256,
@@ -539,10 +760,7 @@ export function writeKanjiVgPack(options: {
     uncompressedSizeBytes: rawJson.byteLength,
     format: "json-gzip",
     license: "CC-BY-SA-3.0",
-    descriptionVi:
-      packId === "kanjivg-n4"
-        ? "Dữ liệu thứ tự nét & bộ thủ KanjiVG cho 118 chữ Kanji N4"
-        : "Dữ liệu thứ tự nét & bộ thủ KanjiVG Joyo",
+    descriptionVi: getPackDescriptionVi(packId),
   };
   writeExtensionsIndex(outDir, {
     version: "1.0.0",
@@ -553,12 +771,81 @@ export function writeKanjiVgPack(options: {
   return { outPath, entryCount: compiled.length, sha256 };
 }
 
+function parseCliArgs(
+  argv: readonly string[],
+  root: string,
+): {
+  packIds: KanjiVgPackId[];
+  kanjivgDir: string;
+  kanjiListPath?: string;
+  kanjidic2Path?: string;
+  bunkachoJoyoPath?: string;
+} {
+  let packArg = "kanjivg-n4";
+  let kanjivgDir: string | undefined;
+  let kanjiListPath: string | undefined;
+  let kanjidic2Path: string | undefined;
+  let bunkachoJoyoPath: string | undefined;
+  let positionalDir: string | undefined;
+
+  for (const arg of argv) {
+    if (arg.startsWith("--pack=")) {
+      packArg = arg.slice("--pack=".length);
+    } else if (arg.startsWith("--kanjivg-dir=")) {
+      kanjivgDir = arg.slice("--kanjivg-dir=".length);
+    } else if (arg.startsWith("--kanji-list=")) {
+      kanjiListPath = arg.slice("--kanji-list=".length);
+    } else if (arg.startsWith("--kanjidic2=")) {
+      kanjidic2Path = arg.slice("--kanjidic2=".length);
+    } else if (arg.startsWith("--bunkacho-joyo=")) {
+      bunkachoJoyoPath = arg.slice("--bunkacho-joyo=".length);
+    } else if (!arg.startsWith("--") && positionalDir === undefined) {
+      positionalDir = arg;
+    }
+  }
+
+  let packIds: KanjiVgPackId[];
+  if (packArg === "all") {
+    packIds = ["kanjivg-n4", "kanjivg-n3", "kanjivg-joyo"];
+  } else if (
+    packArg === "kanjivg-n4" ||
+    packArg === "kanjivg-n3" ||
+    packArg === "kanjivg-joyo"
+  ) {
+    packIds = [packArg];
+  } else {
+    throw new Error(
+      `Invalid --pack value "${packArg}". Expected kanjivg-n4|kanjivg-n3|kanjivg-joyo|all`,
+    );
+  }
+
+  return {
+    packIds,
+    kanjivgDir:
+      kanjivgDir ?? positionalDir ?? join(root, "infra/sources/kanjivg"),
+    kanjiListPath,
+    kanjidic2Path,
+    bunkachoJoyoPath,
+  };
+}
+
 if (
   process.argv[1] &&
   pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const kanjivgDir = process.argv[2] ?? join(root, "infra/sources/kanjivg");
-  const result = writeKanjiVgPack({ root, kanjivgDir });
-  console.log(JSON.stringify(result, null, 2));
+  const parsed = parseCliArgs(process.argv.slice(2), root);
+  const results = parsed.packIds.map((packId) =>
+    writeKanjiVgPack({
+      root,
+      kanjivgDir: parsed.kanjivgDir,
+      packId,
+      kanjiListPath: parsed.kanjiListPath,
+      kanjidic2Path: parsed.kanjidic2Path,
+      bunkachoJoyoPath: parsed.bunkachoJoyoPath,
+    }),
+  );
+  console.log(
+    JSON.stringify(results.length === 1 ? results[0] : results, null, 2),
+  );
 }

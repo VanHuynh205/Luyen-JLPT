@@ -2,18 +2,23 @@ import type { Level } from "../content/types";
 
 export const EXTENSION_PACK_IDS = [
   "kanjivg-n4",
+  "kanjivg-n3",
   "kanjivg-joyo",
   "audio-n4-vocab",
+  "audio-n3-vocab",
   "audio-n4-exams",
+  "pitch-n4",
+  "pitch-n3",
   "dict-javi-core",
   "tokenizer-wasm",
+  "radicals-edrdg",
 ] as const;
 
 export type ExtensionPackId = (typeof EXTENSION_PACK_IDS)[number];
 
 export type ExtensionAccess = "public" | "private-signed";
 
-export type ExtensionFormat = "json" | "json-gzip" | "tar-opus";
+export type ExtensionFormat = "json" | "json-gzip" | "tar-opus" | "wasm-bundle";
 
 export interface ExtensionPackEntry {
   id: ExtensionPackId;
@@ -58,6 +63,10 @@ export interface ExtensionPackStore {
       onProgress?: (loaded: number, total: number) => void;
       resolveSignedUrl?: (packId: ExtensionPackId) => Promise<string>;
     },
+  ): Promise<InstalledExtensionMeta>;
+  installLocalTarPack?(
+    packId: ExtensionPackId,
+    bytes: Uint8Array<ArrayBuffer>,
   ): Promise<InstalledExtensionMeta>;
   removePack(packId: ExtensionPackId): Promise<void>;
   estimateQuota(): Promise<{

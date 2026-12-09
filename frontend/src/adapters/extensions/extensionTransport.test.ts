@@ -13,7 +13,12 @@ async function sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 }
 
 function buildTar(
-  entries: Array<{ name: string; data: Uint8Array }>,
+  entries: Array<{
+    name: string;
+    prefix?: string;
+    typeFlag?: number;
+    data: Uint8Array;
+  }>,
 ): Uint8Array<ArrayBuffer> {
   const chunks: Uint8Array[] = [];
   const encoder = new TextEncoder();
@@ -27,9 +32,12 @@ function buildTar(
     header.set(encoder.encode(sizeOctal), 124);
     header.set(encoder.encode("00000000000\0"), 136);
     header.set(encoder.encode("        "), 148);
-    header[156] = "0".charCodeAt(0);
+    header[156] = entry.typeFlag ?? "0".charCodeAt(0);
     header.set(encoder.encode("ustar\0"), 257);
     header.set(encoder.encode("00"), 263);
+    if (entry.prefix) {
+      header.set(encoder.encode(entry.prefix), 345);
+    }
     let checksum = 0;
     for (const byte of header) checksum += byte;
     header.set(
@@ -110,6 +118,29 @@ describe("extensionTransport (SEC-E9-01)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("passes redirect: error to fetch when rejectRedirects is true", async () => {
+    const raw = new TextEncoder().encode('{"ok":true}');
+    const payload = new Uint8Array(new ArrayBuffer(raw.byteLength));
+    payload.set(raw);
+    const expected = await sha256Hex(payload);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(payload, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await downloadAndVerifyPack(
+      "https://cdn.luyenjlpt.vn/extensions/audio-n4-exams-1.0.0.tar",
+      expected,
+      1024,
+      { rejectRedirects: true },
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://cdn.luyenjlpt.vn/extensions/audio-n4-exams-1.0.0.tar",
+      expect.objectContaining({ redirect: "error" }),
+    );
+  });
+
   it("aborts streaming immediately when response exceeds maxBytes", async () => {
     const chunk = new Uint8Array(600);
     const stream = new ReadableStream({
@@ -163,5 +194,100 @@ describe("extensionTransport (SEC-E9-01)", () => {
     expect(() => unpackTarEntries(traversalTar, 4096)).toThrow(/unsafe/i);
 
     expect(() => unpackTarEntries(tar, 10)).toThrow(/too large|limit/i);
+  });
+
+  it("unpacks ustar prefixed paths (>100 bytes) with valid checksum", () => {
+    const opusBytes = new Uint8Array([9, 8, 7, 6]);
+    const prefix = `${"a".repeat(60)}/${"b".repeat(50)}`;
+    const name = `${"c".repeat(40)}.opus`;
+    const tar = buildTar([{ prefix, name, data: opusBytes }]);
+    const entries = unpackTarEntries(tar, 4096);
+    expect(entries.get(`${prefix}/${name}`)).toEqual(opusBytes);
+  });
+
+  it("rejects tar headers with mismatched or non-octal checksum", () => {
+    const opusBytes = new Uint8Array([1, 2, 3, 4]);
+    const corrupted = buildTar([{ name: "a.opus", data: opusBytes }]);
+    corrupted[0] = "b".charCodeAt(0);
+    expect(() => unpackTarEntries(corrupted, 4096)).toThrow(/checksum/i);
+
+    const nonOctal = buildTar([{ name: "a.opus", data: opusBytes }]);
+    nonOctal.set(new TextEncoder().encode("zzzzzz\0 "), 148);
+    expect(() => unpackTarEntries(nonOctal, 4096)).toThrow(/checksum/i);
+  });
+
+  it("rejects duplicate normalized tar entry names", () => {
+    const first = new Uint8Array([1, 2]);
+    const second = new Uint8Array([3, 4]);
+    const exactDup = buildTar([
+      { name: "manifest.json", data: first },
+      { name: "manifest.json", data: second },
+    ]);
+    expect(() => unpackTarEntries(exactDup, 4096)).toThrow(/duplicate/i);
+
+    const dotSlashDup = buildTar([
+      { name: "manifest.json", data: first },
+      { name: "./manifest.json", data: second },
+    ]);
+    expect(() => unpackTarEntries(dotSlashDup, 4096)).toThrow(/duplicate/i);
+
+    const caseInsensitiveDup = buildTar([
+      { name: "Exam/Full.opus", data: first },
+      { name: "exam/full.opus", data: second },
+    ]);
+    expect(() => unpackTarEntries(caseInsensitiveDup, 4096)).toThrow(
+      /duplicate/i,
+    );
+  });
+
+  it("rejects non-regular typeFlag, dot segments, trailing slash, truncated tar, and trailing non-zero bytes", () => {
+    const data = new Uint8Array([1, 2, 3, 4]);
+
+    const dirTar = buildTar([
+      { name: "dir", typeFlag: "5".charCodeAt(0), data: new Uint8Array(0) },
+    ]);
+    expect(() => unpackTarEntries(dirTar, 4096)).toThrow(/typeFlag/i);
+
+    const symlinkTar = buildTar([
+      {
+        name: "link.opus",
+        typeFlag: "2".charCodeAt(0),
+        data: new Uint8Array(0),
+      },
+    ]);
+    expect(() => unpackTarEntries(symlinkTar, 4096)).toThrow(/typeFlag/i);
+
+    const paxTar = buildTar([
+      { name: "pax.header", typeFlag: "x".charCodeAt(0), data },
+    ]);
+    expect(() => unpackTarEntries(paxTar, 4096)).toThrow(/typeFlag/i);
+
+    const dotSegTar = buildTar([{ name: "a/./b.opus", data }]);
+    expect(() => unpackTarEntries(dotSegTar, 4096)).toThrow(/unsafe/i);
+
+    const trailingSlashTar = buildTar([{ name: "a/b/", data }]);
+    expect(() => unpackTarEntries(trailingSlashTar, 4096)).toThrow(/unsafe/i);
+
+    const validTar = buildTar([{ name: "a.opus", data }]);
+    // Missing end-of-archive zero block
+    const noEof = validTar.slice(0, validTar.byteLength - 1024);
+    expect(() => unpackTarEntries(noEof, 4096)).toThrow(
+      /end-of-archive|truncated/i,
+    );
+
+    // Non-512-aligned trailing bytes
+    const nonAligned = new Uint8Array(new ArrayBuffer(validTar.byteLength + 7));
+    nonAligned.set(validTar, 0);
+    expect(() => unpackTarEntries(nonAligned, 4096)).toThrow(/512/i);
+
+    // Non-zero trailing data after first zero block (concatenated archive)
+    const concatenated = new Uint8Array(
+      new ArrayBuffer(validTar.byteLength * 2),
+    );
+    concatenated.set(validTar, 0);
+    concatenated.set(validTar, validTar.byteLength);
+    expect(() => unpackTarEntries(concatenated, 4096)).toThrow(
+      /non-zero trailing/i,
+    );
   });
 });

@@ -47,46 +47,95 @@ export default function AboutPage() {
         </CardHeader>
         <CardContent className="space-y-2 leading-relaxed">
           <p>
-            Âm On và Kun của kanji lấy từ KANJIDIC2 của Electronic Dictionary
-            Research and Development Group. Ứng dụng hiển thị phần dữ liệu này
-            trong Gói N4 theo giấy phép CC BY-SA 4.0.
-          </p>
-          <p>
-            Dữ liệu trọng âm cao độ (Pitch Accent) sử dụng từ dự án Kanjium theo
-            giấy phép CC BY-SA 4.0.
-          </p>
-          <p>
-            Dữ liệu thứ tự nét viết và phân tách bộ thủ Kanji lấy từ dự án
-            KanjiVG của Ulrich Apel theo giấy phép CC BY-SA 3.0, được phân phối
-            dưới dạng gói dữ liệu tùy chọn tách rời khỏi mã nguồn ứng dụng.
+            Âm On, âm Kun và tra cứu bộ thủ kanji sử dụng KANJIDIC2 cùng
+            RADKFILE/KRADFILE phần 1 của Electronic Dictionary Research and
+            Development Group (EDRDG) theo giấy phép CC BY-SA 4.0. Dữ liệu đọc
+            âm Hán Việt tham chiếu thêm trường <code>kVietnamese</code> của
+            Unicode Unihan.
           </p>
           <p>
             Gói từ điển mở rộng Nhật – Việt (tùy chọn tải rời) sử dụng dữ liệu
-            từ dự án JMdict/EDICT của Electronic Dictionary Research and
-            Development Group (EDRDG) theo giấy phép CC BY-SA 4.0.
+            JMdict/EDICT (EDRDG) qua bản dựng jmdict-simplified cùng mục từ
+            tiếng Việt từ vi.wiktionary.org và Kaikki theo giấy phép CC BY-SA
+            4.0.
+          </p>
+          <p>
+            Từ vựng, ví dụ ngữ cảnh và học liệu kanji nguồn mở sử dụng TUFS Open
+            Language Resources, TALPCo và Kanji alive theo giấy phép CC BY 4.0.
+            Danh sách phân cấp từ vựng/kanji Tanos JLPT dùng riêng theo giấy
+            phép CC-BY (tách biệt khỏi nhóm BSD-3-Clause).
+          </p>
+          <p>
+            Dữ liệu trọng âm cao độ (Pitch Accent) sử dụng tệp{" "}
+            <code>accents.txt</code> từ dự án Kanjium theo giấy phép CC BY-SA
+            4.0.
+          </p>
+          <p>
+            Dữ liệu thứ tự nét viết và phân tách bộ thủ Kanji lấy từ dự án
+            KanjiVG bản <code>r20260714</code> của Ulrich Apel theo giấy phép CC
+            BY-SA 3.0, được phân phối dưới dạng gói dữ liệu tùy chọn tách rời
+            khỏi mã nguồn ứng dụng.
           </p>
           <p>
             Gói tách từ hình thái học tiếng Nhật ngoại tuyến (tùy chọn tải rời)
-            sử dụng từ điển IPADIC/UniDic phát hành theo giấy phép BSD-3-Clause.
+            sử dụng NINJAL UniDic CWJ 2.1.2 và NAIST-jdic 0.6.3b phát hành theo
+            giấy phép BSD-3-Clause.
+          </p>
+          <p>
+            Âm thanh tổng hợp VOICEVOX Nemo không được phân phối trong bản dựng{" "}
+            <code>public-open</code>.
           </p>
           <div className="flex flex-wrap gap-x-6 gap-y-1">
-            <ExternalLink href="https://www.edrdg.org/wiki/KANJIDIC_Project.html">
+            <ExternalLink href="https://www.edrdg.org/wiki/index.php/KANJIDIC_Project">
               Nguồn KANJIDIC2
             </ExternalLink>
             <ExternalLink href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">
               Nguồn JMdict/EDICT (EDRDG)
             </ExternalLink>
-            <ExternalLink href="https://github.com/mifunetoshiro/kanjium">
-              Nguồn Kanjium (Pitch Accent)
+            <ExternalLink href="https://github.com/scriptin/jmdict-simplified">
+              Nguồn jmdict-simplified
             </ExternalLink>
-            <ExternalLink href="https://creativecommons.org/licenses/by-sa/4.0/">
-              Giấy phép CC BY-SA 4.0
+            <ExternalLink href="https://malindo.aa-ken.jp/TUFSOpenLgResources.html">
+              Nguồn TUFS Open Language Resources
+            </ExternalLink>
+            <ExternalLink href="https://github.com/matbahasa/TALPCo">
+              Nguồn TALPCo
+            </ExternalLink>
+            <ExternalLink href="https://github.com/kanjialive/kanji-data-media">
+              Nguồn Kanji alive
+            </ExternalLink>
+            <ExternalLink href="https://github.com/mifunetoshiro/kanjium">
+              Nguồn Kanjium (accents.txt)
             </ExternalLink>
             <ExternalLink href="https://kanjivg.tagaini.net/">
               Nguồn KanjiVG (Ulrich Apel)
             </ExternalLink>
+            <ExternalLink href="https://www.edrdg.org/pub/Nihongo/">
+              Nguồn RADKFILE/KRADFILE (EDRDG)
+            </ExternalLink>
+            <ExternalLink href="https://vi.wiktionary.org/">
+              Nguồn vi.wiktionary.org
+            </ExternalLink>
+            <ExternalLink href="https://kaikki.org/viwiktionary/">
+              Nguồn Kaikki (viwiktionary)
+            </ExternalLink>
+            <ExternalLink href="https://clrd.ninjal.ac.jp/unidic/">
+              Nguồn NINJAL UniDic
+            </ExternalLink>
+            <ExternalLink href="https://www.unicode.org/reports/tr38/#kVietnamese">
+              Nguồn Unicode Unihan (kVietnamese)
+            </ExternalLink>
+            <ExternalLink href="https://www.tanos.co.uk/jlpt/">
+              Nguồn Tanos JLPT
+            </ExternalLink>
+            <ExternalLink href="https://creativecommons.org/licenses/by-sa/4.0/">
+              Giấy phép CC BY-SA 4.0
+            </ExternalLink>
             <ExternalLink href="https://creativecommons.org/licenses/by-sa/3.0/">
               Giấy phép CC BY-SA 3.0
+            </ExternalLink>
+            <ExternalLink href="https://creativecommons.org/licenses/by/4.0/">
+              Giấy phép CC BY 4.0
             </ExternalLink>
           </div>
         </CardContent>

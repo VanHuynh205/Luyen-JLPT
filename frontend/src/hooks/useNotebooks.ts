@@ -1,6 +1,7 @@
 import { useAuth } from "@/adapters/auth/session";
 import { notebookStore } from "@/adapters/local-store/notebooks";
 import { srsStore } from "@/adapters/local-store/srs";
+import { buildDeterministicUuidV4 } from "@/core/cloze/extract";
 import type {
   NotebookItemRecord,
   NotebookItemType,
@@ -12,18 +13,64 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useContent } from "./useContent";
 
+export function toSrsCardType(itemType?: NotebookItemType): SrsCardType {
+  return itemType === "kanji" || itemType === "compound" || itemType === "cloze"
+    ? itemType
+    : "vocab";
+}
+
+export function resolveNotebookSrsKey(
+  item: Pick<NotebookItemRecord, "id" | "itemRefId"> & {
+    itemType?: NotebookItemType;
+    payload?: Record<string, unknown>;
+  },
+): {
+  cardType: SrsCardType;
+  itemId: string;
+} {
+  const cardType = toSrsCardType(item.itemType);
+  const legacySrsItemId =
+    typeof item.payload?.legacySrsItemId === "string" &&
+    item.payload.legacySrsItemId.length > 0
+      ? item.payload.legacySrsItemId
+      : "";
+  if (legacySrsItemId) {
+    return { cardType, itemId: legacySrsItemId };
+  }
+  if (item.payload?.isolateSrsKey === true) {
+    return { cardType, itemId: `nb:${item.id}` };
+  }
+  const rawRef = item.itemRefId?.trim();
+  const hitSource =
+    typeof item.payload?.hitSource === "string"
+      ? item.payload.hitSource.trim()
+      : undefined;
+  const itemRefHashed = item.payload?.itemRefHashed === true;
+  let itemId: string;
+  if (!rawRef) {
+    itemId = `nb:${item.id}`;
+  } else if (itemRefHashed) {
+    itemId =
+      hitSource && !hitSource.startsWith("minna-")
+        ? `${hitSource}:h:${rawRef}`
+        : `h:${rawRef}`;
+  } else if (hitSource && !hitSource.startsWith("minna-")) {
+    const literal = `${hitSource}:r:${rawRef}`;
+    itemId =
+      [...literal].length <= 128
+        ? literal
+        : `${hitSource}:h:${buildDeterministicUuidV4(`srs|${hitSource}|${rawRef}`)}`;
+  } else {
+    itemId = rawRef;
+  }
+  return { cardType, itemId };
+}
+
 export function mapNotebookItemToSrs(item: NotebookItemRecord): {
   cardType: SrsCardType;
   itemId: string;
 } {
-  const cardType: SrsCardType =
-    item.itemType === "kanji" ||
-    item.itemType === "compound" ||
-    item.itemType === "cloze"
-      ? item.itemType
-      : "vocab";
-  const itemId = item.itemRefId?.trim() || `nb:${item.id}`;
-  return { cardType, itemId };
+  return resolveNotebookSrsKey(item);
 }
 
 export function useNotebookOwner(): string {

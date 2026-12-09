@@ -1,0 +1,28 @@
+[
+ {
+  "id": "open-n3-keigo-01",
+  "plainJa": "言う",
+  "plainKana": "いう",
+  "sonkeigo": "おっしゃる",
+  "sonkeigoMasu": "おっしゃいます",
+  "kenjogoI": "申し上げる",
+  "kenjogoII": "申す",
+  "teineigo": "言います",
+  "recognition": "おっしゃる dùng cho lời nói của đối phương; 申す dùng khi tự giới thiệu hoặc trình bày khiêm tốn.",
+  "exampleJa": "先生のおっしゃる通りです。私は佐藤と申します。",
+  "exampleVi": "Đúng như thầy/cô nói ạ. Tôi tên là Sato ạ."
+ },
+ {
+  "id": "open-n3-keigo-02",
+  "plainJa": "知っている",
+  "plainKana": "しっている",
+  "sonkeigo": "ご存じだ",
+  "sonkeigoMasu": "ご存じです",
+  "kenjogoI": "存じ上げている",
+  "kenjogoII": "存じておる",
+  "teineigo": "知っています",
+  "recognition": "Dùng ご存じですか khi hỏi bề trên có biết không; dùng 存じております khi khiêm nhường trả lời.",
+  "exampleJa": "新しい予定をご存じですか。はい、存じております。",
+  "exampleVi": "Anh/chị có biết lịch trình mới không ạ? Vâng, tôi biết ạ."
+ }
+]

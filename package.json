@@ -11,6 +11,9 @@
   "scripts": {
     "packs:build": "pnpm --filter @luyen/infra-scripts packs:build",
     "packs:verify": "pnpm --filter @luyen/infra-scripts packs:verify",
+    "packs:build:personal": "pnpm --filter @luyen/infra-scripts packs:build:personal",
+    "packs:verify:personal": "pnpm --filter @luyen/infra-scripts packs:verify:personal",
+    "packs:gate:public-open": "pnpm --filter @luyen/infra-scripts packs:gate:public-open",
     "build": "pnpm -r --if-present run build",
     "tauri:desktop": "cd desktop && tauri",
     "tauri:mobile": "cd mobile && tauri",

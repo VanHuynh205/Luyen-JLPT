@@ -1,0 +1,20 @@
+[
+ {
+  "id": "open-n4-comparison-01",
+  "group": "Trợ động từ đi sau thể て",
+  "patterns": "～ておく／～てみる",
+  "distinction": "～ておく nhấn mạnh làm sẵn để chuẩn bị trước; ～てみる nhấn mạnh làm thử để trải nghiệm hoặc kiểm tra",
+  "whenToUse": "Dùng ～ておく khi hành động có mục đích chuẩn bị rõ ràng. Dùng ～てみる khi chưa chắc kết quả và muốn thử.",
+  "exampleJa": "傘を玄関に出しておきます。／この靴を履いてみます。",
+  "exampleVi": "Tôi để sẵn ô ở lối vào.／Tôi thử đi đôi giày này xem sao."
+ },
+ {
+  "id": "open-n4-comparison-02",
+  "group": "Đánh giá mức độ dễ làm và sự chuẩn bị",
+  "patterns": "～やすい／～ておく",
+  "distinction": "～やすい mô tả đặc tính vốn có của sự vật là dễ thao tác; ～ておく mô tả hành động chủ động làm trước",
+  "whenToUse": "Khi nói về thiết kế hay tính chất của đồ vật, dùng ～やすい. Khi nói về bước chuẩn bị của người thực hiện, dùng ～ておく.",
+  "exampleJa": "このペンは書きやすいです。／メモを書いておきます。",
+  "exampleVi": "Cây bút này dễ viết.／Tôi viết sẵn ghi chú."
+ }
+]

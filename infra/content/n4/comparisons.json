@@ -15,7 +15,7 @@
   "distinction": "Hai mẫu đầu dùng khi chưa biết lựa chọn; mẫu sau đề xuất một cách được xem là tốt hơn",
   "whenToUse": "どうしたら／どうすれば đều thông dụng. Khi trực tiếp khuyên người khác, ほうがいい có thể nghe khá mạnh.",
   "exampleJa": "どこで買えばいいですか。／早く予約したほうがいいです。",
-  "exampleVi": "Tôi nên mua ở đâu?／Bạn nên đặt sớm."
+  "exampleVi": "Tôi nên mua ở đâu?／Bạn nên đặt trước sớm."
  },
  {
   "id": "comparison-SS003",
@@ -42,7 +42,7 @@
   "distinction": "Thấy/nghe do hiện tượng đi vào tầm mắt/tai; có thể xem/nghe được do khả năng hoặc điều kiện",
   "whenToUse": "Có loa hay màn hình vẫn có thể dùng 見える・聞こえる nếu nhấn cảm nhận trực tiếp đang xảy ra.",
   "exampleJa": "窓から山が見えます。／このサイトで映画が見られます。",
-  "exampleVi": "Từ cửa sổ nhìn thấy núi.／Có thể xem phim ở trang này."
+  "exampleVi": "Từ cửa sổ nhìn thấy núi.／Có thể xem phim trên trang web này."
  },
  {
   "id": "comparison-SS006",
@@ -51,7 +51,7 @@
   "distinction": "Chỉ có đến mức đó, gắn phủ định; chỉ giới hạn phạm vi, dùng được với khẳng định",
   "whenToUse": "しか đặt sau phạm vi giới hạn. だけ cũng có thể đứng trước một trợ từ như を.",
   "exampleJa": "切符が一枚しかありません。／切符を一枚だけ買いました。",
-  "exampleVi": "Chỉ còn một vé.／Tôi chỉ mua một vé."
+  "exampleVi": "Chỉ có một vé.／Tôi chỉ mua một vé."
  },
  {
   "id": "comparison-SS007",
@@ -60,7 +60,7 @@
   "distinction": "Trạng thái đang có; kết quả được chủ động để lại; hành động làm sẵn hoặc quyết định để nguyên",
   "whenToUse": "Với てある, khi báo việc chuẩn bị đã xong, có cách dùng を, ví dụ 資料を用意してあります.",
   "exampleJa": "窓が開いている。窓が開けてある。窓を開けておく。",
-  "exampleVi": "Cửa đang mở. Cửa đã được mở sẵn. Tôi sẽ mở cửa sẵn."
+  "exampleVi": "Cửa sổ đang mở. Cửa sổ đã được mở sẵn. Tôi sẽ mở sẵn cửa sổ."
  },
  {
   "id": "comparison-SS008",
@@ -96,7 +96,7 @@
   "distinction": "Hệ quả thường lệ; điều kiện để đạt kết quả; tình huống nếu/sau khi; tiếp nhận tiền đề để nhận xét, khuyên",
   "whenToUse": "と hay dùng với thao tác. ば nêu điều kiện. たら dễ nối lời đề nghị. なら có thể đưa lời khuyên trước khi việc xảy ra.",
   "exampleJa": "押すと開きます。時間があれば行けます。着いたら電話して。行くなら予約して。",
-  "exampleVi": "Nhấn thì mở. Có thời gian thì đi được. Đến nơi thì gọi. Nếu định đi thì đặt trước."
+  "exampleVi": "Nhấn thì mở. Có thời gian thì đi được. Đến nơi thì gọi điện. Nếu đi thì đặt trước."
  },
  {
   "id": "comparison-SS012",
@@ -105,7 +105,7 @@
   "distinction": "Trường hợp cần xử lý; mốc thời gian; giả định hay điều kiện trong hội thoại",
   "whenToUse": "場合は hợp quy định và tình huống dự phòng, có thể xét sự kiện đã hoàn tất. とき mô tả thời điểm. たら dùng linh hoạt khi nói chuyện.",
   "exampleJa": "遅れる場合は連絡してください。／着いたら電話してください。",
-  "exampleVi": "Nếu đến trễ, vui lòng báo.／Khi tới nơi, vui lòng gọi."
+  "exampleVi": "Trường hợp đến trễ, vui lòng liên lạc.／Khi tới nơi, vui lòng gọi điện."
  },
  {
   "id": "comparison-SS013",
@@ -132,7 +132,7 @@
   "distinction": "Làm vế sau mà bỏ qua hành động trước; nguyên nhân hoặc nối trạng thái phủ định",
   "whenToUse": "朝ご飯を食べないで出た nói cách rời đi. 連絡が来なくて心配だ nói nguyên nhân lo.",
   "exampleJa": "朝ご飯を食べないで出ました。／連絡が来なくて心配です。",
-  "exampleVi": "Tôi ra ngoài mà chưa ăn sáng.／Do chưa thấy liên lạc nên tôi lo."
+  "exampleVi": "Tôi ra ngoài mà không ăn sáng.／Vì không có liên lạc đến nên tôi lo."
  },
  {
   "id": "comparison-SS016",
@@ -141,7 +141,7 @@
   "distinction": "Lý do được nêu trực tiếp; giải thích thường mềm hơn; nguyên nhân gắn với kết quả tự nhiên",
   "whenToUse": "Aな/N hiện tại khẳng định dùng だから, なので, で tương ứng. Với N và Aな, dùng なので ở thể thường hiện tại khẳng định.",
   "exampleJa": "静かだから集中できます。／雨なので中止します。／雨で電車が止まりました。",
-  "exampleVi": "Vì yên tĩnh nên tập trung được.／Vì mưa nên hủy.／Tàu ngừng chạy vì mưa."
+  "exampleVi": "Vì yên tĩnh nên tập trung được.／Vì mưa nên hủy.／Tàu điện ngừng chạy vì mưa."
  },
  {
   "id": "comparison-SS017",
@@ -159,7 +159,7 @@
   "distinction": "Ngay sau khi hoàn thành; mới xảy ra theo cảm nhận",
   "whenToUse": "ところ hợp với たった今. ばかり có thể đi với ngày, tuần, tháng trước tùy mốc chủ quan.",
   "exampleJa": "今、着いたところです。／先月、来たばかりです。",
-  "exampleVi": "Tôi vừa tới xong.／Tôi mới đến tháng trước."
+  "exampleVi": "Bây giờ tôi vừa tới xong.／Tôi mới đến tháng trước."
  },
  {
   "id": "comparison-SS019",
@@ -186,7 +186,7 @@
   "distinction": "Có thể làm; đối tượng chịu tác động; người được kính trọng làm",
   "whenToUse": "V nhóm II và 来る có cùng hình thức khả năng/bị động, dạng bị động cũng có thể kính ngữ. Xem chủ thể, tân ngữ, tác nhân và tình huống.",
   "exampleJa": "納豆が食べられます。魚が猫に食べられました。先生は何を食べられますか。",
-  "exampleVi": "Tôi ăn được natto. Cá bị mèo ăn. Thầy/cô dùng món gì ạ?"
+  "exampleVi": "Tôi ăn được natto. Cá bị mèo ăn. Thầy/cô ăn gì ạ?"
  },
  {
   "id": "comparison-SS022",
@@ -222,7 +222,7 @@
   "distinction": "Sự kiện cụ thể, hành động cảm nhận/quan sát; việc hoặc khái niệm khái quát",
   "whenToUse": "Hai dạng trùng nhiều ngữ cảnh, có động từ ưu tiên một dạng. 見る・聞く khi trực tiếp chứng kiến thường dùng の. Vことができる là mẫu cố định.",
   "exampleJa": "子どもが走るのを見ました。／日本語を読むことができます。",
-  "exampleVi": "Tôi nhìn thấy trẻ chạy.／Tôi có thể đọc tiếng Nhật."
+  "exampleVi": "Tôi nhìn thấy trẻ con chạy.／Tôi có thể đọc tiếng Nhật."
  },
  {
   "id": "comparison-SS026",
@@ -231,7 +231,7 @@
   "distinction": "Hệ quả; cách xử lý tình huống; thêm một đặc điểm hoặc lý do",
   "whenToUse": "そこで thường dẫn hành động chủ động đáp lại. それで kết nối hệ quả hoặc tiếp mạch chuyện; それに thêm thông tin cùng hướng.",
   "exampleJa": "道が分からなかった。そこで駅員に聞いた。／この部屋は広い。それに明るい。",
-  "exampleVi": "Tôi không biết đường nên hỏi nhân viên ga.／Phòng này rộng. Hơn nữa còn sáng."
+  "exampleVi": "Tôi không biết đường. Vì vậy tôi hỏi nhân viên nhà ga.／Phòng này rộng. Hơn nữa còn sáng."
  },
  {
   "id": "comparison-SS027",

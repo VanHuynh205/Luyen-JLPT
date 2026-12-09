@@ -1,0 +1,68 @@
+[
+ {
+  "id": "open-n4-grammar-01",
+  "lesson": 1,
+  "pattern": "～ておく",
+  "connections": {
+   "v": "Vて＋おく"
+  },
+  "meaning": "làm sẵn … trước (để chuẩn bị)",
+  "usage": "Diễn tả việc thực hiện trước một hành động để chuẩn bị cho mục đích hoặc tình huống sắp diễn ra.",
+  "examples": [
+   {
+    "japanese": "出かける前に、窓を閉めておきます。",
+    "reading": "{出|で}かける{前|まえ}に、{窓|まど}を{閉|し}めておきます。",
+    "meaning": "Trước khi ra ngoài, tôi đóng sẵn cửa sổ."
+   },
+   {
+    "japanese": "明日のピクニックのために、飲み物を冷やしておきました。",
+    "reading": "{明日|あした}のピクニックのために、{飲|の}み{物|もの}を{冷|ひ}やしておきました。",
+    "meaning": "Tôi đã làm lạnh sẵn đồ uống cho buổi dã ngoại ngày mai."
+   }
+  ]
+ },
+ {
+  "id": "open-n4-grammar-02",
+  "lesson": 1,
+  "pattern": "～てみる",
+  "connections": {
+   "v": "Vて＋みる"
+  },
+  "meaning": "thử làm … xem sao",
+  "usage": "Diễn tả việc làm thử một hành động để kiểm tra kết quả hoặc trải nghiệm cảm giác mới.",
+  "examples": [
+   {
+    "japanese": "新しい自転車に乗ってみました。",
+    "reading": "{新|あたら}しい{自転車|じてんしゃ}に{乗|の}ってみました。",
+    "meaning": "Tôi đã thử đi chiếc xe đạp mới."
+   },
+   {
+    "japanese": "自分でみそ汁を作ってみます。",
+    "reading": "{自分|じぶん}でみそ{汁|しる}を{作|つく}ってみます。",
+    "meaning": "Tôi sẽ thử tự nấu canh miso xem sao."
+   }
+  ]
+ },
+ {
+  "id": "open-n4-grammar-03",
+  "lesson": 2,
+  "pattern": "～やすい",
+  "connections": {
+   "v": "Vます (bỏ ます)＋やすい"
+  },
+  "meaning": "dễ …",
+  "usage": "Diễn tả tính chất thuận lợi, dễ thực hiện một hành động đối với người dùng hoặc sự vật.",
+  "examples": [
+   {
+    "japanese": "この辞書は字が大きくて読みやすいです。",
+    "reading": "この{辞書|じしょ}は{字|じ}が{大|おお}きくて{読|よ}みやすいです。",
+    "meaning": "Cuốn từ điển này chữ to nên dễ đọc."
+   },
+   {
+    "japanese": "駅の近くは歩きやすい道が多いです。",
+    "reading": "{駅|えき}の{近|ちか}くは{歩|ある}きやすい{道|みち}が{多|おお}いです。",
+    "meaning": "Gần nhà ga có nhiều con đường dễ đi bộ."
+   }
+  ]
+ }
+]

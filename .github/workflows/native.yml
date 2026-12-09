@@ -34,6 +34,9 @@ env:
 jobs:
   prepare:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -45,6 +48,7 @@ jobs:
         env:
           PUBLISH: ${{ inputs.publish && 'true' || 'false' }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           version="$(node -p 'require("./desktop/src-tauri/tauri.conf.json").version')"
@@ -54,6 +58,13 @@ jobs:
             test "$GITHUB_REPOSITORY" = VanHuynh205/Luyen-JLPT
             test "$GITHUB_REF" = "refs/tags/v$version"
             git merge-base --is-ancestor HEAD "refs/remotes/origin/$DEFAULT_BRANCH"
+            head_sha="$(git rev-parse HEAD)"
+            ci_run_id="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${head_sha}&event=push&status=completed&per_page=100" \
+              --jq '[.workflow_runs[] | select(.conclusion == "success")][0].id // ""')"
+            if [[ -z "$ci_run_id" ]]; then
+              echo "::error::No completed successful CI workflow run found for commit ${head_sha}."
+              exit 1
+            fi
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -85,6 +96,8 @@ jobs:
           }
           pnpm --filter @luyen/frontend build
       - run: pnpm packs:verify
+      # Owner retains the 48 legacy N4 source files in Git; built public-open artifacts remain strictly clean.
+      - run: pnpm packs:gate:public-open --no-extension-payloads --allow-tracked-personal-n4
       - if: ${{ !inputs.publish }}
         run: pnpm tauri:desktop build --bundles nsis --ci '--' --locked
       - name: Compile release binary with updater configuration
@@ -189,6 +202,8 @@ jobs:
           node --test tests/mobile/android-release.test.mjs
           pnpm --filter @luyen/frontend build
           pnpm packs:verify
+          # Owner retains the 48 legacy N4 source files in Git; built public-open artifacts remain strictly clean.
+          pnpm packs:gate:public-open --no-extension-payloads --allow-tracked-personal-n4
           node mobile/scripts/validate-scaffold.mjs
       - name: Generate Android project
         run: |
@@ -365,6 +380,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @luyen/frontend build
       - run: pnpm packs:verify
+      # Owner retains the 48 legacy N4 source files in Git; built public-open artifacts remain strictly clean.
+      - run: pnpm packs:gate:public-open --no-extension-payloads --allow-tracked-personal-n4
       - name: Build the iOS Simulator app
         run: |
           set -euo pipefail

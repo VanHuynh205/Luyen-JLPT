@@ -337,6 +337,15 @@ export function createWebAudioAdapter(
         }
       }
 
+      if (source.packId === "audio-n4-exams") {
+        emit({
+          status: "error",
+          tier: null,
+          errorCode: "missing-local-pack",
+        });
+        return;
+      }
+
       // Tier 2: Online short-lived Signed URL from sign-audio-pack
       if (source.packId && source.remoteObjectPath) {
         if (deps.signAudioUrl) {

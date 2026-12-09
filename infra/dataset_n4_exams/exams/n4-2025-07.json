@@ -74,7 +74,7 @@
               "choices": ["あおい", "あかい", "しろい", "くろい"],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Cho tôi lấy đôi dép sandal màu đỏ đó.",
+              "translation": "Cho tôi đôi dép sandal màu đỏ đó.",
               "explanation": "Chọn 2 (あかい). Chữ Hán 「赤」 (XÍCH) trong tính từ 「赤い（あかい）」 nghĩa là 'màu đỏ'. Các đáp án khác: 1. あおい (青い: xanh dương), 3. しろい (白い: trắng), 4. くろい (黒い: đen)."
             },
             {
@@ -214,7 +214,7 @@
               "choices": ["しゅっぱつ", "あんない", "よやく", "じゅんび"],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Vì bạn đến chơi nên tôi đã dẫn bạn đi tham quan (giới thiệu) thành phố nơi tôi đang sống.",
+              "translation": "Vì bạn đến nên tôi đã dẫn bạn đi tham quan (giới thiệu) thị trấn nơi tôi đang sống.",
               "explanation": "Chọn 2 (あんない: 案内 - hướng dẫn, dẫn đi tham quan). Cụm 「まちを案内してあげる」 nghĩa là 'dẫn đi tham quan thành phố'. Các đáp án khác: 1. しゅっぱつ (出発: xuất phát), 3. よやく (予約: đặt trước), 4. じゅんび (準備: chuẩn bị)."
             },
             {
@@ -225,7 +225,7 @@
               "choices": ["めずらしい", "はずかしい", "きびしい", "かなしい"],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Loài cá này là một loài cá quý hiếm, hầu như không có ở Nhật Bản.",
+              "translation": "Loài cá này là loài cá hiếm, hầu như không có ở Nhật Bản.",
               "explanation": "Chọn 1 (めずらしい: 珍しい - hiếm có, quý hiếm). Phía trước giải thích 'hầu như không có ở Nhật' nên tính từ phù hợp là 「めずらしい」. Các đáp án khác: 2. はずかしい (xấu hổ), 3. きびしい (nghiêm khắc), 4. かなしい (buồn)."
             },
             {
@@ -236,7 +236,7 @@
               "choices": ["ざんねん", "きけん", "ふべん", "むり"],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Vì gần đây không có siêu thị nên việc mua sắm rất bất tiện.",
+              "translation": "Vì gần đây không có siêu thị nên việc mua sắm bất tiện.",
               "explanation": "Chọn 3 (ふべん: 不便 - bất tiện). Không có siêu thị gần nhà khiến việc đi mua sắm bất tiện (「買い物をするのに不便です」). Các đáp án khác: 1. ざんねん (tiếc nuối), 2. きけん (nguy hiểm), 4. むり (vô lý, không thể)."
             },
             {
@@ -247,7 +247,7 @@
               "choices": ["はさみ", "のり", "いと", "はり"],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Tôi muốn dán bức ảnh này lên tờ giấy này, ở đây có hồ dán không?",
+              "translation": "Tôi muốn dán ảnh lên tờ giấy này, có hồ dán không?",
               "explanation": "Chọn 2 (のり: hồ dán, keo dán). Động từ 「はる（貼る）」 nghĩa là 'dán', nên dụng cụ cần dùng là 「のり」. Các đáp án khác: 1. はさみ (kéo), 3. いと (chỉ khâu), 4. はり (kim)."
             },
             {
@@ -370,7 +370,7 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Anh/chị Tanaka đang mỉm cười tươi tắn.",
+              "translation": "Anh/chị Tanaka đang mỉm cười vui vẻ.",
               "explanation": "Chọn 3 (わらって いました). Từ tượng hình 「にこにこする」 diễn tả dáng vẻ mỉm cười vui vẻ, đồng nghĩa với 「わらって（笑って）いました」 (đang cười). Các đáp án khác: 1. つかれて (mệt), 2. こまって (gặp khó khăn), 4. 休んで (nghỉ ngơi)."
             }
           ]
@@ -494,7 +494,7 @@
               "choices": ["へ", "の", "を", "に"],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "Nhà tôi gần siêu thị nên rất tiện cho việc mua sắm.",
+              "translation": "Nhà tôi gần siêu thị nên tiện cho việc mua sắm.",
               "explanation": "Chọn 4 (に). Cấu trúc 「N に便利です」 diễn tả 'tiện lợi cho việc gì đó' (ở đây là 買い物に便利です: tiện cho việc mua sắm)."
             },
             {
@@ -606,7 +606,7 @@
               ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Yamashita: Shin ơi, giáo viên lớp tiếng Nhật là người thế nào?\nShin: Ừm, bài tập nhiều nên hơi vất vả một chút, nhưng là một giáo viên thú vị và tốt lắm.",
+              "translation": "Yamashita: Shin ơi, giáo viên lớp tiếng Nhật là người thế nào?\nShin: Ừm, việc bài tập nhiều thì hơi vất vả một chút, nhưng là giáo viên thú vị và tốt đấy.",
               "explanation": "Chọn 2 (大変だけど). Hai vế câu mang nghĩa tương phản: vế trước nêu điểm bất lợi ('bài tập nhiều nên hơi vất vả' — có phó từ 「ちょっと」 đi kèm mang sắc thái nhẹ nhàng về điều tiêu cực), vế sau khen ngợi ('nhưng là giáo viên thú vị và tốt'). Vì vậy cần liên từ nghịch tiếp 「〜だけど」."
             },
             {
@@ -638,7 +638,7 @@
               ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "(Ở công ty)\nTrưởng phòng: Tanaka ơi, việc photo tài liệu dùng cho cuộc họp chiều nay đã xong chưa?\nTanaka: À, bây giờ tôi chuẩn bị photo ngay đây ạ.",
+              "translation": "(Ở công ty)\nTrưởng phòng: Tanaka ơi, việc photo tài liệu dùng cho cuộc họp buổi chiều đã xong chưa?\nTanaka: À, bây giờ tôi sắp photo đây ạ.",
               "explanation": "Chọn 2 (コピーするところです). Phó từ 「これから」 (từ bây giờ) đi với mẫu 「Vる + ところです」 diễn tả hành động sắp sửa bắt đầu ngay bây giờ. 1. しています (đang làm), 3. してあります (đã làm sẵn rồi), 4. したところです (vừa mới làm xong)."
             },
             {
@@ -702,7 +702,7 @@
               "choicesRuby": ["みたいに", "{上手|じょうず}に", "が", "{料理|りょうり}"],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Món ăn mẹ nấu rất ngon. Tôi cũng muốn trở nên nấu ăn giỏi giống như mẹ.",
+              "translation": "Món ăn mẹ nấu rất ngon. Tôi cũng muốn nấu ăn giỏi giống như mẹ.",
               "explanation": "Chọn 3 (が). Thứ tự đúng là: 1 → 4 → 3★ → 2. Câu hoàn chỉnh: 「私も 母 [1 みたいに] [4 料理] [3 が★] [2 上手に] なりたいです。」 (Cụm 「母みたいに」: giống như mẹ; 「料理が上手になる」: trở nên nấu ăn giỏi). Do đó từ ở vị trí ★ (ô số 3) là 「3 が」."
             },
             {
@@ -730,8 +730,8 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Tôi thích leo núi và từ lâu đã luôn muốn leo núi Phú Sĩ nên khi leo được tôi rất vui.",
-              "explanation": "Chọn 1 (のぼることが できて). Thứ tự đúng là: 3 → 4 → 1★ → 2. Câu hoàn chỉnh: 「ふじ山には ずっと [3 のぼりたかった] [4 から] [1 のぼることが できて★] [2 うれしかった]。」 (Vì từ lâu đã muốn leo núi Phú Sĩ nên việc có thể leo được khiến tôi rất vui; 「Vてうれしい」 chỉ nguyên nhân cảm xúc). Vị trí ★ (ô số 3) là 「1 のぼることが できて」."
+              "translation": "Tôi thích leo núi và từ lâu đã luôn muốn leo núi Phú Sĩ nên tôi rất vui khi leo lên được.",
+              "explanation": "Chọn 1 (のぼることが できて). Thứ tự đúng là: 3 → 4 → 1★ → 2. Câu hoàn chỉnh: 「ふじ山には ずっと [3 のぼりたかった] [4 から] [1 のぼることが できて★] [2 うれしかった]。」 (Vì từ lâu đã muốn leo núi Phú Sĩ nên việc có thể leo được khiến tôi vui; 「Vてうれしい」 chỉ nguyên nhân cảm xúc). Vị trí ★ (ô số 3) là 「1 のぼることが できて」."
             },
             {
               "id": "n4-2025-07-g-17",
@@ -764,7 +764,7 @@
           "instructionVi": "Điền từ/cụm từ nào vào các chỗ trống [18] đến [21]? Đọc hiểu ý nghĩa đoạn văn và chọn đáp án đúng nhất trong 1, 2, 3, 4.",
           "passage": "下の 文章は、留学生の 作文です。\n\nお皿\nグリーン　リンダ\n\n日本に 来てから、私は よく 料理を するよう に なりました。日本に 来る 前は いつも 家族が 料理を 作って くれました。だから、最初は 自分で [18] のが 大変でしたが、すぐに 楽しく なりました。\n最近は、お皿にも きょうみが あります。先月、たんじょうびに ともだちが きれいな お皿を くれました。色は 緑で、形は 四角でした。ともだちに お皿を もらうまで、私は 白くて 丸い お皿 [19] 持って いませんでした。プレゼントが きれいな お皿で、とても うれしかったです。次の 日、もらった お皿を [20] 。緑の お皿に 入れた 料理は いつもより おいしそうだと 思いました。私は ほかの お皿も ほしく なりました。 [21] 、最近 いろいろな お皿を 買って います。お皿が 増えて、料理が もっと 楽しく なりました。",
           "passageRuby": "{下|した}の {文章|ぶんしょう}は、{留学生|りゅうがくせい}の {作文|さくぶん}です。\n\nお{皿|さら}\nグリーン　リンダ\n\n{日本|にほん}に {来|き}てから、{私|わたし}は よく {料理|りょうり}を するよう に なりました。{日本|にほん}に {来|く}る {前|まえ}は いつも {家族|かぞく}が {料理|りょうり}を {作|つく}って くれました。だから、{最初|さいしょ}は {自分|じぶん}で [18] のが {大変|たいへん}でしたが、すぐに {楽|たの}しく なりました。\n{最近|さいきん}は、お{皿|さら}にも きょうみが あります。{先月|せんげつ}、たんじょうびに ともだちが きれいな お{皿|さら}を くれました。{色|いろ}は {緑|みどり}で、{形|かたち}は {四角|しかく}でした。ともだちに お{皿|さら}を もらうまで、{私|わたし}は {白|しろ}くて {丸|まる}い お{皿|さら} [19] {持|も}って いませんでした。プレゼントが きれいな お{皿|さら}で、とても うれしかったです。{次|つぎ}の {日|ひ}、もらった お{皿|さら}を [20] 。{緑|みどり}の お{皿|さら}に {入|い}れた {料理|りょうり}は いつもより おいしそうだと {思|おも}いました。{私|わたし}は ほかの お{皿|さら}も ほしく なりました。 [21] 、{最近|さいきん} いろいろな お{皿|さら}を {買|か}って います。お{皿|さら}が {増|ふ}えて、{料理|りょうり}が もっと {楽|たの}しく なりました。",
-          "passageTranslation": "Đoạn văn dưới đây là bài văn của một du học sinh.\n\nNhững chiếc đĩa — Linda Green\n\nTừ khi đến Nhật, tôi đã bắt đầu thường xuyên nấu ăn. Trước khi sang Nhật, gia đình luôn nấu ăn cho tôi. Vì vậy, ban đầu việc tự mình [18] khá vất vả, nhưng chẳng mấy chốc đã trở nên vui vẻ.\nGần đây, tôi còn có hứng thú với cả đĩa đựng thức ăn nữa. Tháng trước, vào dịp sinh nhật, bạn đã tặng tôi một chiếc đĩa rất đẹp. Màu của nó là màu xanh lá, còn hình dáng thì hình vuông. Trước khi được bạn tặng đĩa, tôi [19] có đĩa tròn màu trắng thôi. Món quà là một chiếc đĩa đẹp nên tôi rất vui. Ngày hôm sau, tôi đã [20] chiếc đĩa được tặng. Tôi thấy món ăn bày trên chiếc đĩa màu xanh lá trông có vẻ ngon hơn thường ngày. Tôi bắt đầu muốn có thêm những chiếc đĩa khác nữa. [21], gần đây tôi đang mua rất nhiều loại đĩa khác nhau. Số lượng đĩa tăng lên và việc nấu ăn cũng trở nên thú vị hơn nữa.",
+          "passageTranslation": "Đoạn văn dưới đây là bài văn của một du học sinh.\n\nNhững chiếc đĩa\nLinda Green\n\nTừ khi đến Nhật, tôi thường xuyên nấu ăn hơn. Trước khi đến Nhật, gia đình luôn nấu ăn cho tôi. Vì vậy, ban đầu việc tự mình [18] vất vả, nhưng chẳng mấy chốc đã thấy vui.\nGần đây, tôi còn có hứng thú với cả đĩa nữa. Tháng trước, vào dịp sinh nhật, bạn đã tặng tôi một chiếc đĩa đẹp. Màu sắc là màu xanh lá, hình dáng là hình vuông. Trước khi được bạn tặng đĩa, tôi chỉ có đĩa tròn màu trắng thôi (19). Món quà là một chiếc đĩa đẹp nên tôi rất vui. Ngày hôm sau, tôi đã [20] chiếc đĩa được tặng. Tôi nghĩ món ăn bày trên chiếc đĩa màu xanh lá trông có vẻ ngon hơn thường ngày. Tôi lại muốn có thêm những chiếc đĩa khác nữa. [21], gần đây tôi đang mua nhiều loại đĩa khác nhau. Đĩa tăng lên và việc nấu ăn cũng trở nên vui hơn nữa.",
           "questions": [
             {
               "id": "n4-2025-07-g-18",
@@ -781,7 +781,7 @@
               "answerIndex": 0,
               "answerSource": "official_key",
               "translation": "Đáp án nào điền vào chỗ trống [18] trong bài văn?",
-              "explanation": "Chọn 1 (作る). Câu trước nói trước khi đến Nhật gia đình luôn nấu giúp (「家族が料理を作ってくれました」), nên sau khi đến Nhật, ban đầu việc 'tự mình nấu' (「自分で作るのが」) khá vất vả. Các dạng sai khiến (作らせる) hoặc cho/nhận (作ってあげる・作ってもらう) không hợp với 「自分で」 (tự mình)."
+              "explanation": "Chọn 1 (作る). Câu trước nói trước khi đến Nhật gia đình luôn nấu giúp (「家族が料理を作ってくれました」), nên sau khi đến Nhật, ban đầu việc 'tự mình nấu' (「自分で作るのが」) vất vả. Các dạng sai khiến (作らせる) hoặc cho/nhận (作ってあげる・作ってもらう) không hợp với 「自分で」 (tự mình)."
             },
             {
               "id": "n4-2025-07-g-19",
@@ -825,7 +825,7 @@
               "answerIndex": 2,
               "answerSource": "official_key",
               "translation": "Đáp án nào điền vào chỗ trống [21] trong bài văn?",
-              "explanation": "Chọn 3 (それで: vì vậy, do đó). Câu trước là nguyên nhân ('Tôi bắt đầu muốn có thêm những chiếc đĩa khác nữa'), câu sau là kết quả ('Vì vậy, gần đây tôi đang mua nhiều loại đĩa khác nhau'). Các liên từ khác: 1. たとえば (ví dụ như), 2. でも (nhưng mà), 4. まず (trước tiên) đều sai mạch logic."
+              "explanation": "Chọn 3 (それで: vì vậy, do đó). Câu trước là nguyên nhân ('Tôi lại muốn có thêm những chiếc đĩa khác nữa'), câu sau là kết quả ('Vì vậy, gần đây tôi đang mua nhiều loại đĩa khác nhau'). Các liên từ khác: 1. たとえば (ví dụ như), 2. でも (nhưng mà), 4. まず (trước tiên) đều sai mạch logic."
             }
           ]
         },
@@ -836,7 +836,7 @@
           "instructionVi": "Đọc đoạn văn sau và trả lời câu hỏi. Chọn một đáp án đúng nhất trong 1, 2, 3, 4.",
           "passage": "これはリサさんが大学のクラスメートに書いたメールです。\n\nAグループのみなさん\n\n今日、先生に「グループ研究で何をするか決めましたか。明日の3時までですよ。」と言われました。先週考えた二つのアイデアのどちらにするか、明日の昼休みに、学生食堂で食べながら決めませんか。来られない人は、メールで意見を知らせてください。\n\nリサ",
           "passageRuby": "これはリサさんが{大学|だいがく}のクラスメートに{書|か}いたメールです。\n\nAグループのみなさん\n\n{今日|きょう}、{先生|せんせい}に「グループ{研究|けんきゅう}で{何|なに}をするか{決|き}めましたか。{明日|あした}の3{時|じ}までですよ。」と{言|い}われました。{先週|せんしゅう}{考|かんが}えた{二|ふた}つのアイデアのどちらにするか、{明日|あした}の{昼休|ひるやす}みに、{学生食堂|がくせいしょくどう}で{食|た}べながら{決|き}めませんか。{来|こ}られない{人|ひと}は、メールで{意見|いけん}を{知|し}らせてください。\n\nリサ",
-          "passageTranslation": "Đây là email chị Risa viết gửi các bạn cùng lớp ở trường đại học.\n\nGửi mọi người nhóm A,\n\nHôm nay thầy/cô nói với mình rằng: \"Các em đã quyết định sẽ làm gì cho nghiên cứu nhóm chưa? Hạn chót là 3 giờ chiều mai đấy nhé.\" Việc chọn ý tưởng nào trong 2 ý tưởng đã nghĩ ra tuần trước, hay là giờ nghỉ trưa ngày mai chúng mình vừa ăn ở căng-tin sinh viên vừa quyết định nhé? Bạn nào không đến được thì hãy nhắn ý kiến qua email cho mình biết nhé.\n\nRisa",
+          "passageTranslation": "Đây là email Risa viết gửi các bạn cùng lớp ở trường đại học.\n\nGửi mọi người nhóm A,\n\nHôm nay thầy/cô nói với mình rằng: \"Các em đã quyết định sẽ làm gì cho nghiên cứu nhóm chưa? Đến 3 giờ ngày mai đấy nhé.\" Việc chọn ý tưởng nào trong hai ý tưởng đã nghĩ ra tuần trước, giờ nghỉ trưa ngày mai chúng mình vừa ăn ở nhà ăn sinh viên vừa quyết định nhé? Bạn nào không đến được thì hãy báo ý kiến qua email nhé.\n\nRisa",
           "questions": [
             {
               "id": "n4-2025-07-g-22",
@@ -902,7 +902,7 @@
           "instructionVi": "Đọc đoạn văn sau và trả lời câu hỏi. Chọn một đáp án đúng nhất trong 1, 2, 3, 4.",
           "passage": "このお知らせが、スーパーの入口にはってあります。\n\nお知らせ\n\n水道工事を行いますので、[[7月11日（水）]]は営業時間が変わります。\n\n営業時間：[[午前9時]]～午後10時\n↓\n[[午後1時]]～午後10時\n\n※雨のときは工事を行いませんので、営業時間は変わりません。\n\nよろしくお願いします。\nスーパーたかだや",
           "passageRuby": "このお{知|し}らせが、スーパーの{入口|いりぐち}にはってあります。\n\nお{知|し}らせ\n\n{水道工事|すいどうこうじ}を{行|おこな}いますので、[[7{月|がつ}11{日|にち}（{水|すい}）]]は{営業時間|えいぎょうじかん}が{変|か}わります。\n\n{営業時間|えいぎょうじかん}：[[{午前|ごぜん}9{時|じ}]]～{午後|ごご}10{時|じ}\n↓\n[[{午後|ごご}1{時|じ}]]～{午後|ごご}10{時|じ}\n\n※{雨|あめ}のときは{工事|こうじ}を{行|おこな}いませんので、{営業時間|えいぎょうじかん}は{変|か}わりません。\n\nよろしくお{願|ねが}いします。\nスーパーたかだや",
-          "passageTranslation": "Thông báo này được dán ở lối vào của siêu thị.\n\nThông báo\n\nVì tiến hành thi công đường ống nước, vào ngày 11 tháng 7 (thứ Tư) giờ mở cửa kinh doanh sẽ thay đổi.\n\nGiờ mở cửa: 9 giờ sáng ~ 10 giờ tối\n↓\n1 giờ chiều ~ 10 giờ tối\n\n* Trong trường hợp trời mưa sẽ không thi công, do đó giờ mở cửa không thay đổi.\n\nXin chân thành cảm ơn.\nSiêu thị Takadaya",
+          "passageTranslation": "Thông báo này được dán ở lối vào của siêu thị.\n\nThông báo\n\nVì tiến hành thi công đường ống nước, vào ngày 11 tháng 7 (thứ Tư) giờ mở cửa kinh doanh sẽ thay đổi.\n\nGiờ mở cửa: 9 giờ sáng ~ 10 giờ tối\n↓\n1 giờ chiều ~ 10 giờ tối\n\n* Trong trường hợp trời mưa sẽ không thi công, do đó giờ mở cửa không thay đổi.\n\nRất mong quý khách thông cảm.\nSiêu thị Takadaya",
           "questions": [
             {
               "id": "n4-2025-07-g-24",
@@ -935,7 +935,7 @@
           "instructionVi": "Đọc đoạn văn sau và trả lời các câu hỏi. Chọn một đáp án đúng nhất trong 1, 2, 3, 4.",
           "passage": "日本のデパートでは、いつも音楽が聞こえていますが、私は最近、面白いことを知りました。\n\n先週、さくらデパートへ買い物に行きました。シャツを買って袋に入れてもらっているとき、店員が「外は雨のようですから、袋は紙じゃないのにしますね。」と言いました。私は①[[「えっ？」と思いました]]が、「お願いします。」と言いました。私が来たときはいい天気だったのに、どうして店員が雨だと思ったか、わからなかったのです。周りには窓もないし、傘を持っている人もいませんでした。私は買い物のあと、すぐにデパートを出ました。外は本当に雨が降っていました。\n\n次の日、大学の先輩の北村さんに会いました。北村さんはデパートでアルバイトをしているので、何か知っているかもしれないと思って、前の日のことを②[[話してみました]]。北村さんは笑って、「日本のデパートでは普通、雨が降ったときややんだときに特別な音楽に変えるんだよ。だから、店員は天気がわかるんだよ。」と教えてくれました。\n\nデパートの音楽は、客を楽しい気持ちにするためのものだと思っていました。でも、ほかにも意味があるのです。面白いと思いました。",
           "passageRuby": "{日本|にほん}のデパートでは、いつも{音楽|おんがく}が{聞|き}こえていますが、{私|わたし}は{最近|さいきん}、{面白|おもしろ}いことを{知|し}りました。\n\n{先週|せんしゅう}、さくらデパートへ{買|か}い{物|もの}に{行|い}きました。シャツを{買|か}って{袋|ふくろ}に{入|い}れてもらっているとき、{店員|てんいん}が「{外|そと}は{雨|あめ}のようですから、{袋|ふくろ}は{紙|かみ}じゃないのにしますね。」と{言|い}いました。{私|わたし}は①[[「えっ？」と{思|おも}いました]]が、「お{願|ねが}いします。」と{言|い}いました。{私|わたし}が{来|き}たときはいい{天気|てんき}だったのに、どうして{店員|てんいん}が{雨|あめ}だと{思|おも}ったか、わからなかったのです。{周|まわ}りには{窓|まど}もないし、{傘|かさ}を{持|も}っている{人|ひと}もいませんでした。{私|わたし}は{買|か}い{物|もの}のあと、すぐにデパートを{出|で}ました。{外|そと}は{本当|ほんとう}に{雨|あめ}が{降|ふ}っていました。\n\n{次|つぎ}の{日|ひ}、{大学|だいがく}の{先輩|せんぱい}の{北村|きたむら}さんに{会|あ}いました。{北村|きたむら}さんはデパートでアルバイトをしているので、{何|なに}か{知|し}っているかもしれないと{思|おも}って、{前|まえ}の{日|ひ}のことを②[[{話|はな}してみました]]。{北村|きたむら}さんは{笑|わら}って、「{日本|にほん}のデパートでは{普通|ふつう}、{雨|あめ}が{降|ふ}ったときややんだときに{特別|とくべつ}な{音楽|おんがく}に{変|か}えるんだよ。だから、{店員|てんいん}は{天気|てんき}がわかるんだよ。」と{教|おし}えてくれました。\n\nデパートの{音楽|おんがく}は、{客|きゃく}を{楽|たの}しい{気持|きも}ちにするためのものだと{思|おも}っていました。でも、ほかにも{意味|いみ}があるのです。{面白|おもしろ}いと{思|おも}いました。",
-          "passageTranslation": "Ở các trung tâm thương mại Nhật Bản, lúc nào cũng nghe thấy tiếng nhạc, và gần đây tôi đã biết được một điều rất thú vị.\n\nTuần trước, tôi đi mua sắm ở trung tâm thương mại Sakura. Khi tôi mua áo sơ mi và được nhân viên cho vào túi, nhân viên nói: \"Ngoài trời hình như đang mưa nên tôi sẽ dùng túi không phải bằng giấy cho quý khách nhé.\" Tôi thầm nghĩ ①\"Ơ?\", nhưng vẫn đáp \"Vâng, nhờ anh/chị ạ.\" Lúc tôi đến trời vẫn rất đẹp, nên tôi không hiểu tại sao nhân viên lại nghĩ là đang mưa. Xung quanh chẳng có cửa sổ, cũng không thấy ai cầm ô cả. Sau khi mua xong, tôi lập tức ra khỏi trung tâm thương mại. Bên ngoài trời đang mưa thật.\n\nNgày hôm sau, tôi gặp anh Kitamura, tiền bối ở trường đại học. Vì anh Kitamura có làm thêm ở trung tâm thương mại nên tôi nghĩ có thể anh ấy biết gì đó, bèn ②thử kể chuyện ngày hôm trước. Anh Kitamura cười rồi chỉ cho tôi biết: \"Ở các trung tâm thương mại Nhật Bản, thông thường khi trời bắt đầu mưa hay tạnh mưa, họ sẽ đổi sang một bản nhạc đặc biệt. Vì thế nhân viên mới biết được thời tiết đấy.\"\n\nTôi vẫn luôn nghĩ âm nhạc trong trung tâm thương mại chỉ để tạo tâm trạng vui vẻ cho khách hàng. Nhưng hóa ra nó còn có ý nghĩa khác nữa. Tôi thấy thật thú vị.",
+          "passageTranslation": "Ở các trung tâm thương mại Nhật Bản, lúc nào cũng nghe thấy tiếng nhạc, nhưng gần đây tôi đã biết được một điều thú vị.\n\nTuần trước, tôi đi mua sắm ở trung tâm thương mại Sakura. Khi tôi mua áo sơ mi và được nhân viên cho vào túi, nhân viên nói: \"Ngoài trời hình như đang mưa nên tôi sẽ dùng túi không phải bằng giấy nhé.\" Tôi nghĩ ①\"Ơ?\", nhưng vẫn nói \"Nhờ anh/chị ạ.\" Lúc tôi đến thời tiết vẫn tốt, thế mà tại sao nhân viên lại nghĩ là đang mưa, tôi không hiểu được. Xung quanh không có cửa sổ, cũng không có ai cầm ô. Sau khi mua sắm xong, tôi lập tức ra khỏi trung tâm thương mại. Bên ngoài trời đang mưa thật.\n\nNgày hôm sau, tôi gặp anh Kitamura, tiền bối ở trường đại học. Vì anh Kitamura làm thêm ở trung tâm thương mại nên tôi nghĩ có thể anh ấy biết điều gì đó, bèn ②thử kể chuyện ngày hôm trước. Anh Kitamura cười rồi chỉ cho tôi: \"Ở các trung tâm thương mại Nhật Bản, thông thường khi trời mưa hay khi tạnh mưa, họ sẽ đổi sang một bản nhạc đặc biệt. Vì thế nhân viên biết được thời tiết đấy.\"\n\nTôi đã nghĩ âm nhạc trong trung tâm thương mại là thứ để tạo tâm trạng vui vẻ cho khách hàng. Nhưng ngoài ra nó còn có ý nghĩa khác nữa. Tôi thấy thú vị.",
           "questions": [
             {
               "id": "n4-2025-07-g-25",
@@ -956,7 +956,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Tại sao \"tôi\" lại thầm nghĩ ①\"Ơ?\"?",
+              "translation": "Tại sao \"tôi\" lại nghĩ ①\"Ơ?\"?",
               "explanation": "Chọn 1. Câu ngay sau phần gạch chân ① giải thích trực tiếp: 「私が来たときはいい天気だったのに、どうして店員が雨だと思ったか、わからなかったのです」 (Lúc tôi đến trời đẹp thế mà tại sao nhân viên lại nghĩ là đang mưa, tôi không hiểu được). Điều này khớp chính xác với phương án 1."
             },
             {
@@ -1012,7 +1012,7 @@
           "instructionVi": "Xem thông báo lớp học làm thủy tinh và trả lời các câu hỏi bên dưới. Chọn một đáp án đúng nhất trong 1, 2, 3, 4.",
           "passage": "前山ガラス美術館\nガラス教室のご案内\n\n前山ガラス美術館では、お皿やアクセサリーを作る教室を開いています。\n\n【クラス一覧】\n① お皿｜曜日：土曜日｜時間：10時～10時30分｜料金※：1,500円\n② グラス｜曜日：日曜日｜時間：11時～11時40分｜料金※：1,800円\n③ アクセサリー｜曜日：土曜日｜時間：10時～10時30分｜料金※：2,500円\n④ 花瓶｜曜日：土曜日｜時間：11時～12時30分｜料金※：1,800円\n\n※ クラスを受ける人は、前山ガラス美術館に入る料金はかかりません。\n\n＜予約＞\n受けたいクラスがある日の2日前の12時までに、電話で予約してください。電話は美術館の営業時間にお願いします。\n\n＜集まる場所＞\nクラスが始まる時間の10分前までに、美術館の受付に来てください。\n\n＜注意＞\nクラスで作った物は、ガラスの温度が下がるまで一晩かかるので、持って帰ることができるのは、次の日からです。別料金で、家に送ることもできます。\n\n前山ガラス美術館\n営業時間：8時30分～18時\n電話：036-665-4998",
           "passageRuby": "{前山|まえやま}ガラス{美術館|びじゅつかん}\nガラス{教室|きょうしつ}のご{案内|あんない}\n\n{前山|まえやま}ガラス{美術館|びじゅつかん}では、お{皿|さら}やアクセサリーを{作|つく}る{教室|きょうしつ}を{開|ひら}いています。\n\n【クラス{一覧|いちらん}】\n① お{皿|さら}｜{曜日|ようび}：{土曜日|どようび}｜{時間|じかん}：10{時|じ}～10{時|じ}30{分|ぷん}｜{料金|りょうきん}※：1,500{円|えん}\n② グラス｜{曜日|ようび}：{日曜日|にちようび}｜{時間|じかん}：11{時|じ}～11{時|じ}40{分|ぷん}｜{料金|りょうきん}※：1,800{円|えん}\n③ アクセサリー｜{曜日|ようび}：{土曜日|どようび}｜{時間|じかん}：10{時|じ}～10{時|じ}30{分|ぷん}｜{料金|りょうきん}※：2,500{円|えん}\n④ {花瓶|かびん}｜{曜日|ようび}：{土曜日|どようび}｜{時間|じかん}：11{時|じ}～12{時|じ}30{分|ぷん}｜{料金|りょうきん}※：1,800{円|えん}\n\n※ クラスを{受|う}ける{人|ひと}は、{前山|まえやま}ガラス{美術館|びじゅつかん}に{入|はい}る{料金|りょうきん}はかかりません。\n\n＜{予約|よやく}＞\n{受|う}けたいクラスがある{日|ひ}の2{日前|かまえ}の12{時|じ}までに、{電話|でんわ}で{予約|よやく}してください。{電話|でんわ}は{美術館|びじゅつかん}の{営業時間|えいぎょうじかん}にお{願|ねが}いします。\n\n＜{集|あつ}まる{場所|ばしょ}＞\nクラスが{始|はじ}まる{時間|じかん}の10{分前|ぷんまえ}までに、{美術館|びじゅつかん}の{受付|うけつけ}に{来|き}てください。\n\n＜{注意|ちゅうい}＞\nクラスで{作|つく}った{物|もの}は、ガラスの{温度|おんど}が{下|さ}がるまで{一晩|ひとばん}かかるので、{持|も}って{帰|かえ}ることができるのは、{次|つぎ}の{日|ひ}からです。{別料金|べつりょうきん}で、{家|いえ}に{送|おく}ることもできます。\n\n{前山|まえやま}ガラス{美術館|びじゅつかん}\n{営業時間|えいぎょうじかん}：8{時|じ}30{分|ぷん}～18{時|じ}\n{電話|でんわ}：036-665-4998",
-          "passageTranslation": "Bảo tàng Mỹ thuật Thủy tinh Maeyama\nThông báo Lớp học Làm Thủy tinh\n\nTại Bảo tàng Mỹ thuật Thủy tinh Maeyama, chúng tôi có mở các lớp học làm đĩa và phụ kiện.\n\n[Danh sách các lớp]\n① Đĩa | Thứ: Thứ Bảy | Thời gian: 10:00 ~ 10:30 | Học phí*: 1.500 yên\n② Cốc thủy tinh | Thứ: Chủ Nhật | Thời gian: 11:00 ~ 11:40 | Học phí*: 1.800 yên\n③ Phụ kiện | Thứ: Thứ Bảy | Thời gian: 10:00 ~ 10:30 | Học phí*: 2.500 yên\n④ Bình hoa | Thứ: Thứ Bảy | Thời gian: 11:00 ~ 12:30 | Học phí*: 1.800 yên\n\n* Người tham gia lớp học sẽ không mất phí vào cửa Bảo tàng Mỹ thuật Thủy tinh Maeyama.\n\n<Đặt chỗ>\nHãy đặt chỗ qua điện thoại trước 12 giờ trưa của 2 ngày trước ngày diễn ra lớp học bạn muốn tham gia. Vui lòng gọi điện trong giờ làm việc của bảo tàng.\n\n<Địa điểm tập trung>\nHãy đến quầy lễ tân của bảo tàng muộn nhất là 10 phút trước giờ bắt đầu lớp học.\n\n<Lưu ý>\nSản phẩm làm trong lớp cần một đêm để nhiệt độ thủy tinh hạ xuống, nên bạn chỉ có thể mang về từ ngày hôm sau. Bạn cũng có thể gửi về nhà với mức phí riêng.\n\nBảo tàng Mỹ thuật Thủy tinh Maeyama\nGiờ mở cửa: 8:30 ~ 18:00\nĐiện thoại: 036-665-4998",
+          "passageTranslation": "Bảo tàng Mỹ thuật Thủy tinh Maeyama\nThông báo Lớp học Làm Thủy tinh\n\nTại Bảo tàng Mỹ thuật Thủy tinh Maeyama, chúng tôi có mở các lớp học làm đĩa và phụ kiện.\n\n[Danh sách các lớp]\n① Đĩa | Thứ: Thứ Bảy | Thời gian: 10:00 ~ 10:30 | Học phí*: 1.500 yên\n② Cốc thủy tinh | Thứ: Chủ Nhật | Thời gian: 11:00 ~ 11:40 | Học phí*: 1.800 yên\n③ Phụ kiện | Thứ: Thứ Bảy | Thời gian: 10:00 ~ 10:30 | Học phí*: 2.500 yên\n④ Bình hoa | Thứ: Thứ Bảy | Thời gian: 11:00 ~ 12:30 | Học phí*: 1.800 yên\n\n* Người tham gia lớp học sẽ không mất phí vào cửa Bảo tàng Mỹ thuật Thủy tinh Maeyama.\n\n<Đặt chỗ>\nHãy đặt chỗ qua điện thoại trước 12 giờ của 2 ngày trước ngày có lớp học bạn muốn tham gia. Vui lòng gọi điện trong giờ mở cửa của bảo tàng.\n\n<Địa điểm tập trung>\nHãy đến quầy lễ tân của bảo tàng muộn nhất là 10 phút trước giờ bắt đầu lớp học.\n\n<Lưu ý>\nSản phẩm làm trong lớp cần một đêm để nhiệt độ thủy tinh hạ xuống, nên việc có thể mang về là từ ngày hôm sau. Bạn cũng có thể gửi về nhà với mức phí riêng.\n\nBảo tàng Mỹ thuật Thủy tinh Maeyama\nGiờ mở cửa: 8:30 ~ 18:00\nĐiện thoại: 036-665-4998",
           "questions": [
             {
               "id": "n4-2025-07-g-28",
@@ -1045,7 +1045,7 @@
               "answerIndex": 1,
               "answerSource": "official_key",
               "translation": "Anh Johan muốn tham gia lớp ③ vào thứ Bảy ngày 15 tháng 10. Anh Johan phải đặt chỗ trước khi nào? Và ngày 15 phải đến quầy lễ tân trước mấy giờ?",
-              "explanation": "Chọn 2. Theo mục ＜予約＞: phải đặt chỗ trước 12 giờ của 2 ngày trước ngày học (「受けたいクラスがある日の2日前の12時まで」) → 15 - 2 = trước 12 giờ ngày 13. Theo bảng, lớp ③ bắt đầu lúc 10 giờ, và mục ＜集まる場所＞ yêu cầu đến quầy lễ tân trước giờ bắt đầu 10 phút (「クラスが始まる時間の10分前まで」) → phải đến trước 10 giờ 10 phút (tức 9 giờ 50 phút)."
+              "explanation": "Chọn 2. Theo mục ＜予約＞: phải đặt chỗ trước 12 giờ của 2 ngày trước ngày học (「受けたいクラスがある日の2日前の12時まで」) → 15 - 2 = trước 12 giờ ngày 13. Theo bảng, lớp ③ bắt đầu lúc 10 giờ, và mục ＜集まる場所＞ yêu cầu đến quầy lễ tân trước giờ bắt đầu 10 phút (「クラスが始まる時間の10分前まで」) → phải đến trước giờ bắt đầu 10 phút (tức trước 9 giờ 50 phút)."
             }
           ]
         }

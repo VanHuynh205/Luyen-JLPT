@@ -1,8 +1,45 @@
 import { expect, test } from "./fixtures";
+import { N4_FIXTURE, isPersonalStudy } from "./packProfile";
+
+test("public-open kanji quiz modes reflect sample pool counts and clamp out-of-range inputs", async ({
+  page,
+}) => {
+  test.skip(
+    isPersonalStudy,
+    "Personal-study counts are verified by the full range test below",
+  );
+  expect((await page.goto("/kanji"))?.status()).toBe(200);
+  const mode = (id: string) =>
+    page.locator(`[data-ocid="kanji_quiz.mode_${id}.toggle"]`);
+  const all = page.locator('[data-ocid="kanji_quiz.count_all.toggle"]');
+  const input = page.locator('[data-ocid="kanji_quiz.count.input"]');
+
+  await expect(all).toHaveText(`Tất cả (${N4_FIXTURE.kanjiTotal})`);
+  await expect(input).toHaveValue(String(N4_FIXTURE.kanjiTotal));
+  await mode("compound").click();
+  await expect(all).toHaveText(`Tất cả (${N4_FIXTURE.compoundTotal})`);
+  await expect(input).toHaveValue(String(N4_FIXTURE.compoundTotal));
+  await mode("mixed").click();
+  await expect(all).toHaveText(`Tất cả (${N4_FIXTURE.mixedTotal})`);
+  await expect(input).toHaveValue(String(N4_FIXTURE.mixedTotal));
+
+  await mode("single").click();
+  await input.fill("9999");
+  await input.press("Enter");
+  await expect(input).toHaveValue(String(N4_FIXTURE.kanjiTotal));
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+
+  await page.locator('[data-ocid="kanji_quiz.start.primary_button"]').click();
+  await expect(page.getByText(`Câu 1/${N4_FIXTURE.kanjiTotal}`)).toBeVisible();
+});
 
 test("each kanji quiz mode keeps its own question count from 10 to all", async ({
   page,
 }) => {
+  test.skip(
+    !isPersonalStudy,
+    "Requires >= 50 kanji/compounds (personal-study profile)",
+  );
   expect((await page.goto("/kanji"))?.status()).toBe(200);
   const mode = (id: string) =>
     page.locator(`[data-ocid="kanji_quiz.mode_${id}.toggle"]`);

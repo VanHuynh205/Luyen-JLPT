@@ -1,0 +1,104 @@
+[
+ {
+  "id": "open-n4-compound-01",
+  "word": "運動",
+  "reading": "うんどう",
+  "hanViet": "VẬN ĐỘNG",
+  "meaning": "vận động, tập thể dục",
+  "components": [
+   {
+    "kanji": "運",
+    "hanViet": "VẬN",
+    "meaning": "vận chuyển, vận may"
+   },
+   {
+    "kanji": "動",
+    "hanViet": "ĐỘNG",
+    "meaning": "chuyển động, di chuyển"
+   }
+  ],
+  "kanjiIds": [
+   "open-n4-kanji-01",
+   "open-n4-kanji-02"
+  ],
+  "lessons": [
+   "1"
+  ]
+ },
+ {
+  "id": "open-n4-compound-02",
+  "word": "運転",
+  "reading": "うんてん",
+  "hanViet": "VẬN CHUYỂN",
+  "meaning": "lái xe, vận hành",
+  "components": [
+   {
+    "kanji": "運",
+    "hanViet": "VẬN",
+    "meaning": "vận chuyển, vận may"
+   },
+   {
+    "kanji": "転",
+    "hanViet": "CHUYỂN",
+    "meaning": "quay, lăn"
+   }
+  ],
+  "kanjiIds": [
+   "open-n4-kanji-01"
+  ],
+  "lessons": [
+   "1"
+  ]
+ },
+ {
+  "id": "open-n4-compound-03",
+  "word": "安心",
+  "reading": "あんしん",
+  "hanViet": "AN TÂM",
+  "meaning": "yên tâm",
+  "components": [
+   {
+    "kanji": "安",
+    "hanViet": "AN",
+    "meaning": "yên ổn, rẻ"
+   },
+   {
+    "kanji": "心",
+    "hanViet": "TÂM",
+    "meaning": "trái tim, tấm lòng"
+   }
+  ],
+  "kanjiIds": [
+   "open-n4-kanji-03",
+   "open-n4-kanji-04"
+  ],
+  "lessons": [
+   "2"
+  ]
+ },
+ {
+  "id": "open-n4-compound-04",
+  "word": "熱心",
+  "reading": "ねっしん",
+  "hanViet": "NHIỆT TÂM",
+  "meaning": "nhiệt tình, chăm chỉ",
+  "components": [
+   {
+    "kanji": "熱",
+    "hanViet": "NHIỆT",
+    "meaning": "nóng, say mê"
+   },
+   {
+    "kanji": "心",
+    "hanViet": "TÂM",
+    "meaning": "trái tim, tấm lòng"
+   }
+  ],
+  "kanjiIds": [
+   "open-n4-kanji-04"
+  ],
+  "lessons": [
+   "2"
+  ]
+ }
+]

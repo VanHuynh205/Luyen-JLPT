@@ -34,7 +34,9 @@ test.describe("Sumi dark mode & 5-tab mobile navigation", () => {
       const scripts = Array.from(document.querySelectorAll("script[src]")).map(
         (el) => el.getAttribute("src") ?? "",
       );
-      const initIdx = scripts.findIndex((src) => src.endsWith("/theme-init.js"));
+      const initIdx = scripts.findIndex((src) =>
+        src.endsWith("/theme-init.js"),
+      );
       const appIdx = scripts.findIndex((src) => src.includes("/assets/index-"));
       return initIdx >= 0 && (appIdx === -1 || initIdx < appIdx);
     });
@@ -214,9 +216,7 @@ test.describe("Sumi dark mode & 5-tab mobile navigation", () => {
     const examPopover = page.locator('[data-ocid="nav.tab.exam.popover"]');
     await expect(examPopover).toBeVisible();
     const mockExamLink = page.locator('[data-ocid="nav.tab.exam.mock.link"]');
-    const readingLink = page.locator(
-      '[data-ocid="nav.tab.exam.reading.link"]',
-    );
+    const readingLink = page.locator('[data-ocid="nav.tab.exam.reading.link"]');
     for (const link of [mockExamLink, readingLink]) {
       await expect(link).toBeVisible();
       const box = await link.boundingBox();

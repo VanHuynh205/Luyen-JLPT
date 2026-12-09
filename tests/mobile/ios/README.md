@@ -1,9 +1,12 @@
 # iOS Simulator smoke
 
 `vocabulary.yaml` launches the installed `vn.luyenjlpt.app`, taps
-`Bắt đầu học`, and checks the N4 heading, first card `見ます`, and position
-`1 / 1182`. Use a fresh Simulator so local progress and level preferences cannot
-affect the result. The smoke needs no Supabase configuration or Apple signing secrets.
+`Bắt đầu học`, and checks the N4 heading `Từ vựng N4`, first card `準備`, and
+position `1 / 4` (the default `public-open` sample fixture; pass
+`-e HEADING="Từ vựng Minna no Nihongo" -e FIRST_WORD=見ます -e VOCAB_TOTAL=1182`
+to Maestro for `personal-study` builds). Use a fresh Simulator so local
+progress and level preferences cannot affect the result. The smoke needs no
+Supabase configuration or Apple signing secrets.
 
 ## Build
 

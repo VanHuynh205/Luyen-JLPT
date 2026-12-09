@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   buildComparisonLinks,
@@ -202,181 +202,191 @@ describe("buildComparisonLinks (unit rules)", () => {
   });
 });
 
+const n4ComparisonsUrl = new URL(
+  "../../../../infra/content/n4/comparisons.json",
+  import.meta.url,
+);
+const n4GrammarUrl = new URL(
+  "../../../../infra/content/n4/grammar.json",
+  import.meta.url,
+);
+const hasN4Comparisons = existsSync(n4ComparisonsUrl);
+const hasPersonalN4 = hasN4Comparisons && existsSync(n4GrammarUrl);
+
 describe("buildComparisonLinks (real N4 pack)", () => {
-  const comparisons = JSON.parse(
-    readFileSync(
-      new URL("../../../../infra/content/n4/comparisons.json", import.meta.url),
-      "utf8",
-    ),
-  ) as GrammarComparison[];
-  const grammar = JSON.parse(
-    readFileSync(
-      new URL("../../../../infra/content/n4/grammar.json", import.meta.url),
-      "utf8",
-    ),
-  ) as GrammarPattern[];
+  it.runIf(hasPersonalN4)(
+    "links all N4 comparisons accurately with zero false positives and only genuine meta/N5 unmatched parts",
+    () => {
+      const comparisons = JSON.parse(
+        readFileSync(n4ComparisonsUrl, "utf8"),
+      ) as GrammarComparison[];
+      const grammar = JSON.parse(
+        readFileSync(n4GrammarUrl, "utf8"),
+      ) as GrammarPattern[];
+      const report = buildComparisonLinks(comparisons, grammar);
 
-  it("links all N4 comparisons accurately with zero false positives and only genuine meta/N5 unmatched parts", () => {
-    const report = buildComparisonLinks(comparisons, grammar);
+      expect(report.partsByComparisonId.get("comparison-SS001")).toEqual([
+        { part: "～んですか", grammarIds: ["grammar-G001"] },
+        { part: "～ですか・ますか", grammarIds: [] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS002")).toEqual([
+        {
+          part: "～たらいいですか・～ばいいですか",
+          grammarIds: ["grammar-G008", "grammar-G059"],
+        },
+        { part: "～たほうがいいです", grammarIds: ["grammar-G039"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS003")).toEqual([
+        { part: "Vていただけませんか", grammarIds: ["grammar-G007"] },
+        { part: "Vさせていただけませんか", grammarIds: ["grammar-G130"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS004")).toEqual([
+        { part: "てください", grammarIds: ["grammar-G009"] },
+        {
+          part: "てくれませんか",
+          grammarIds: ["grammar-G009", "grammar-G108"],
+        },
+        { part: "てもらえませんか", grammarIds: ["grammar-G009"] },
+        {
+          part: "てくださいませんか",
+          grammarIds: ["grammar-G009", "grammar-G100"],
+        },
+        { part: "ていただけませんか", grammarIds: ["grammar-G007"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS005")).toEqual([
+        { part: "見える・聞こえる", grammarIds: ["grammar-G011"] },
+        { part: "見られる・聞ける", grammarIds: [] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS006")).toEqual([
+        { part: "しか～ない", grammarIds: ["grammar-G014"] },
+        { part: "だけ", grammarIds: [] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS007")).toEqual([
+        { part: "自動詞ている", grammarIds: ["grammar-G024"] },
+        { part: "他動詞てある", grammarIds: ["grammar-G027"] },
+        {
+          part: "Vておく",
+          grammarIds: ["grammar-G029", "grammar-G030", "grammar-G031"],
+        },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS008")).toEqual([
+        { part: "Vてしまう (hoàn tất)", grammarIds: ["grammar-G025"] },
+        { part: "Vてしまう (lỡ)", grammarIds: ["grammar-G026"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS009")).toEqual([
+        { part: "Vようと思う", grammarIds: ["grammar-G034"] },
+        { part: "Vようと思っている", grammarIds: ["grammar-G033"] },
+        { part: "Vる・ないつもり", grammarIds: ["grammar-G035"] },
+        { part: "Vる・Nの予定", grammarIds: ["grammar-G036"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS010")).toEqual([
+        { part: "Vてから", grammarIds: ["grammar-G054"] },
+        { part: "Vた・Nのあとで", grammarIds: ["grammar-G053"] },
+        { part: "lượng＋後に", grammarIds: ["grammar-G055"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS011")).toEqual([
+        { part: "と", grammarIds: ["grammar-G063"] },
+        { part: "ば", grammarIds: ["grammar-G058"] },
+        { part: "たら", grammarIds: ["grammar-G062"] },
+        { part: "なら", grammarIds: ["grammar-G060"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS012")).toEqual([
+        { part: "～場合は", grammarIds: ["grammar-G115"] },
+        { part: "～とき", grammarIds: [] },
+        { part: "～たら", grammarIds: ["grammar-G062"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS013")).toEqual([
+        { part: "Vる・ないように", grammarIds: ["grammar-G064"] },
+        { part: "Vる・Nのために", grammarIds: ["grammar-G102"] },
+        { part: "Vるのに・Nに", grammarIds: ["grammar-G103"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS014")).toEqual([
+        { part: "ようにする", grammarIds: ["grammar-G068"] },
+        { part: "ようになる", grammarIds: ["grammar-G066"] },
+        { part: "なくなる", grammarIds: ["grammar-G067"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS015")).toEqual([
+        { part: "Vないで", grammarIds: ["grammar-G056", "grammar-G057"] },
+        { part: "Vなくて", grammarIds: ["grammar-G083"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS016")).toEqual([
+        { part: "から", grammarIds: ["grammar-G088"] },
+        { part: "ので", grammarIds: ["grammar-G086"] },
+        {
+          part: "Vて・Aくて・Nで",
+          grammarIds: ["grammar-G083", "grammar-G084", "grammar-G085"],
+        },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS017")).toEqual([
+        { part: "V辞書形＋のに (công dụng)", grammarIds: ["grammar-G103"] },
+        { part: "thể thường＋のに (nhượng bộ)", grammarIds: ["grammar-G116"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS018")).toEqual([
+        { part: "Vたところ", grammarIds: ["grammar-G119"] },
+        { part: "Vたばかり", grammarIds: ["grammar-G120"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS019")).toEqual([
+        { part: "でしょう", grammarIds: ["grammar-G040"] },
+        { part: "かもしれない", grammarIds: ["grammar-G041"] },
+        { part: "はずだ", grammarIds: ["grammar-G122"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS020")).toEqual([
+        { part: "～そうだ vẻ ngoài", grammarIds: ["grammar-G106"] },
+        { part: "～そうだ truyền tin", grammarIds: ["grammar-G123"] },
+        { part: "～ようだ", grammarIds: ["grammar-G124"] },
+        { part: "～らしい", grammarIds: ["grammar-G126"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS021")).toEqual([
+        { part: "Vられる", grammarIds: ["grammar-G134"] },
+        { part: "Vれる", grammarIds: ["grammar-G134"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS022")).toEqual([
+        { part: "あげる", grammarIds: ["grammar-G094"] },
+        { part: "くれる", grammarIds: ["grammar-G096"] },
+        { part: "もらう", grammarIds: ["grammar-G095"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS024")).toEqual([
+        { part: "Aく・Aに・Nに なる", grammarIds: ["grammar-G070"] },
+        { part: "Aく・Aに・Nに する", grammarIds: ["grammar-G111"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS026")).toEqual([
+        { part: "それで", grammarIds: ["grammar-G140"] },
+        { part: "そこで", grammarIds: ["grammar-G140"] },
+        { part: "それに", grammarIds: ["grammar-G019"] },
+      ]);
+      expect(report.partsByComparisonId.get("comparison-SS027")).toEqual([
+        { part: "～てくる", grammarIds: ["grammar-G107", "grammar-G147"] },
+        { part: "～ていく", grammarIds: ["grammar-G147"] },
+      ]);
 
-    expect(report.partsByComparisonId.get("comparison-SS001")).toEqual([
-      { part: "～んですか", grammarIds: ["grammar-G001"] },
-      { part: "～ですか・ますか", grammarIds: [] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS002")).toEqual([
-      {
-        part: "～たらいいですか・～ばいいですか",
-        grammarIds: ["grammar-G008", "grammar-G059"],
-      },
-      { part: "～たほうがいいです", grammarIds: ["grammar-G039"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS003")).toEqual([
-      { part: "Vていただけませんか", grammarIds: ["grammar-G007"] },
-      { part: "Vさせていただけませんか", grammarIds: ["grammar-G130"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS004")).toEqual([
-      { part: "てください", grammarIds: ["grammar-G009"] },
-      { part: "てくれませんか", grammarIds: ["grammar-G009", "grammar-G108"] },
-      { part: "てもらえませんか", grammarIds: ["grammar-G009"] },
-      {
-        part: "てくださいませんか",
-        grammarIds: ["grammar-G009", "grammar-G100"],
-      },
-      { part: "ていただけませんか", grammarIds: ["grammar-G007"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS005")).toEqual([
-      { part: "見える・聞こえる", grammarIds: ["grammar-G011"] },
-      { part: "見られる・聞ける", grammarIds: [] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS006")).toEqual([
-      { part: "しか～ない", grammarIds: ["grammar-G014"] },
-      { part: "だけ", grammarIds: [] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS007")).toEqual([
-      { part: "自動詞ている", grammarIds: ["grammar-G024"] },
-      { part: "他動詞てある", grammarIds: ["grammar-G027"] },
-      {
-        part: "Vておく",
-        grammarIds: ["grammar-G029", "grammar-G030", "grammar-G031"],
-      },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS008")).toEqual([
-      { part: "Vてしまう (hoàn tất)", grammarIds: ["grammar-G025"] },
-      { part: "Vてしまう (lỡ)", grammarIds: ["grammar-G026"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS009")).toEqual([
-      { part: "Vようと思う", grammarIds: ["grammar-G034"] },
-      { part: "Vようと思っている", grammarIds: ["grammar-G033"] },
-      { part: "Vる・ないつもり", grammarIds: ["grammar-G035"] },
-      { part: "Vる・Nの予定", grammarIds: ["grammar-G036"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS010")).toEqual([
-      { part: "Vてから", grammarIds: ["grammar-G054"] },
-      { part: "Vた・Nのあとで", grammarIds: ["grammar-G053"] },
-      { part: "lượng＋後に", grammarIds: ["grammar-G055"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS011")).toEqual([
-      { part: "と", grammarIds: ["grammar-G063"] },
-      { part: "ば", grammarIds: ["grammar-G058"] },
-      { part: "たら", grammarIds: ["grammar-G062"] },
-      { part: "なら", grammarIds: ["grammar-G060"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS012")).toEqual([
-      { part: "～場合は", grammarIds: ["grammar-G115"] },
-      { part: "～とき", grammarIds: [] },
-      { part: "～たら", grammarIds: ["grammar-G062"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS013")).toEqual([
-      { part: "Vる・ないように", grammarIds: ["grammar-G064"] },
-      { part: "Vる・Nのために", grammarIds: ["grammar-G102"] },
-      { part: "Vるのに・Nに", grammarIds: ["grammar-G103"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS014")).toEqual([
-      { part: "ようにする", grammarIds: ["grammar-G068"] },
-      { part: "ようになる", grammarIds: ["grammar-G066"] },
-      { part: "なくなる", grammarIds: ["grammar-G067"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS015")).toEqual([
-      { part: "Vないで", grammarIds: ["grammar-G056", "grammar-G057"] },
-      { part: "Vなくて", grammarIds: ["grammar-G083"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS016")).toEqual([
-      { part: "から", grammarIds: ["grammar-G088"] },
-      { part: "ので", grammarIds: ["grammar-G086"] },
-      {
-        part: "Vて・Aくて・Nで",
-        grammarIds: ["grammar-G083", "grammar-G084", "grammar-G085"],
-      },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS017")).toEqual([
-      { part: "V辞書形＋のに (công dụng)", grammarIds: ["grammar-G103"] },
-      { part: "thể thường＋のに (nhượng bộ)", grammarIds: ["grammar-G116"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS018")).toEqual([
-      { part: "Vたところ", grammarIds: ["grammar-G119"] },
-      { part: "Vたばかり", grammarIds: ["grammar-G120"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS019")).toEqual([
-      { part: "でしょう", grammarIds: ["grammar-G040"] },
-      { part: "かもしれない", grammarIds: ["grammar-G041"] },
-      { part: "はずだ", grammarIds: ["grammar-G122"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS020")).toEqual([
-      { part: "～そうだ vẻ ngoài", grammarIds: ["grammar-G106"] },
-      { part: "～そうだ truyền tin", grammarIds: ["grammar-G123"] },
-      { part: "～ようだ", grammarIds: ["grammar-G124"] },
-      { part: "～らしい", grammarIds: ["grammar-G126"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS021")).toEqual([
-      { part: "Vられる", grammarIds: ["grammar-G134"] },
-      { part: "Vれる", grammarIds: ["grammar-G134"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS022")).toEqual([
-      { part: "あげる", grammarIds: ["grammar-G094"] },
-      { part: "くれる", grammarIds: ["grammar-G096"] },
-      { part: "もらう", grammarIds: ["grammar-G095"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS024")).toEqual([
-      { part: "Aく・Aに・Nに なる", grammarIds: ["grammar-G070"] },
-      { part: "Aく・Aに・Nに する", grammarIds: ["grammar-G111"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS026")).toEqual([
-      { part: "それで", grammarIds: ["grammar-G140"] },
-      { part: "そこで", grammarIds: ["grammar-G140"] },
-      { part: "それに", grammarIds: ["grammar-G019"] },
-    ]);
-    expect(report.partsByComparisonId.get("comparison-SS027")).toEqual([
-      { part: "～てくる", grammarIds: ["grammar-G107", "grammar-G147"] },
-      { part: "～ていく", grammarIds: ["grammar-G147"] },
-    ]);
+      expect(report.byGrammarId.has("grammar-G109")).toBe(false);
+      expect(report.byGrammarId.has("grammar-G032")).toBe(false);
 
-    expect(report.byGrammarId.has("grammar-G109")).toBe(false);
-    expect(report.byGrammarId.has("grammar-G032")).toBe(false);
+      expect(
+        report.unmatched.map(
+          ({ comparisonId, part }) => `${comparisonId}:${part}`,
+        ),
+      ).toEqual([
+        "comparison-SS001:～ですか・ますか",
+        "comparison-SS005:見られる・聞ける",
+        "comparison-SS006:だけ",
+        "comparison-SS012:～とき",
+        "comparison-SS023:尊敬語",
+        "comparison-SS023:謙譲語I",
+        "comparison-SS023:謙譲語II",
+        "comparison-SS023:丁寧語",
+        "comparison-SS025:の",
+        "comparison-SS025:こと",
+      ]);
 
-    expect(
-      report.unmatched.map(
-        ({ comparisonId, part }) => `${comparisonId}:${part}`,
-      ),
-    ).toEqual([
-      "comparison-SS001:～ですか・ますか",
-      "comparison-SS005:見られる・聞ける",
-      "comparison-SS006:だけ",
-      "comparison-SS012:～とき",
-      "comparison-SS023:尊敬語",
-      "comparison-SS023:謙譲語I",
-      "comparison-SS023:謙譲語II",
-      "comparison-SS023:丁寧語",
-      "comparison-SS025:の",
-      "comparison-SS025:こと",
-    ]);
-
-    for (const [comparisonId, grammarIds] of report.byComparisonId) {
-      for (const grammarId of grammarIds) {
-        const linked = report.byGrammarId.get(grammarId) ?? [];
-        expect(linked.some((item) => item.id === comparisonId)).toBe(true);
+      for (const [comparisonId, grammarIds] of report.byComparisonId) {
+        for (const grammarId of grammarIds) {
+          const linked = report.byGrammarId.get(grammarId) ?? [];
+          expect(linked.some((item) => item.id === comparisonId)).toBe(true);
+        }
       }
-    }
-  });
+    },
+  );
 });
 
 describe("splitComparisonExamples", () => {
@@ -463,31 +473,31 @@ describe("splitComparisonDistinctions", () => {
     expect(splitComparisonDistinctions("A／B", "Chỉ một mô tả")).toBeNull();
   });
 
-  it("splits all 27 real N4 comparisons cleanly (26 aligned, SS021 returns null)", () => {
-    const comparisons = JSON.parse(
-      readFileSync(
-        new URL(
-          "../../../../infra/content/n4/comparisons.json",
-          import.meta.url,
-        ),
-        "utf8",
-      ),
-    ) as GrammarComparison[];
+  it.runIf(hasN4Comparisons)(
+    "splits all 27 real N4 comparisons cleanly (26 aligned, SS021 returns null)",
+    () => {
+      const comparisons = JSON.parse(
+        readFileSync(n4ComparisonsUrl, "utf8"),
+      ) as GrammarComparison[];
 
-    const nullIds: string[] = [];
-    for (const item of comparisons) {
-      const examples = splitComparisonExamples(item.exampleJa, item.exampleVi);
-      expect(examples.length).toBeGreaterThanOrEqual(2);
-      for (const pair of examples) {
-        expect(pair.ja.length).toBeGreaterThan(0);
-        expect(pair.vi.length).toBeGreaterThan(0);
+      const nullIds: string[] = [];
+      for (const item of comparisons) {
+        const examples = splitComparisonExamples(
+          item.exampleJa,
+          item.exampleVi,
+        );
+        expect(examples.length).toBeGreaterThanOrEqual(2);
+        for (const pair of examples) {
+          expect(pair.ja.length).toBeGreaterThan(0);
+          expect(pair.vi.length).toBeGreaterThan(0);
+        }
+        const distinctions = splitComparisonDistinctions(
+          item.patterns,
+          item.distinction,
+        );
+        if (distinctions === null) nullIds.push(item.id);
       }
-      const distinctions = splitComparisonDistinctions(
-        item.patterns,
-        item.distinction,
-      );
-      if (distinctions === null) nullIds.push(item.id);
-    }
-    expect(nullIds).toEqual(["comparison-SS021"]);
-  });
+      expect(nullIds).toEqual(["comparison-SS021"]);
+    },
+  );
 });

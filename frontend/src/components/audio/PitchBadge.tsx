@@ -1,9 +1,12 @@
-import { computePitchContour } from "@/core/audio/pitch";
+import { type PitchMatchType, computePitchContour } from "@/core/audio/pitch";
 import { cn } from "@/lib/utils";
 
 export interface PitchBadgeProps {
   reading: string;
   downstep: number;
+  matchType?: PitchMatchType;
+  dictWord?: string;
+  dictReading?: string;
   ocid?: string;
   className?: string;
 }
@@ -18,21 +21,36 @@ function pitchTypeLabel(downstep: number, length: number): string {
 export function PitchBadge({
   reading,
   downstep,
+  matchType,
+  dictWord,
+  dictReading,
   ocid = "audio.pitch_badge",
   className,
 }: PitchBadgeProps) {
-  const contour = computePitchContour(reading, downstep);
+  const isDictForm =
+    matchType === "dictionary-form" && Boolean(dictWord && dictReading);
+  const contourReading = isDictForm && dictReading ? dictReading : reading;
+  const contour = computePitchContour(contourReading, downstep);
   if (contour.length === 0) return null;
+
+  const ariaLabel = isDictForm
+    ? `Trọng âm cao độ dạng từ điển ${dictWord} (${contourReading}): ${pitchTypeLabel(downstep, contour.length)}`
+    : `Trọng âm cao độ ${contourReading}: ${pitchTypeLabel(downstep, contour.length)}`;
 
   return (
     <span
       data-ocid={ocid}
-      aria-label={`Trọng âm cao độ ${reading}: ${pitchTypeLabel(downstep, contour.length)}`}
+      aria-label={ariaLabel}
       className={cn(
         "inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2 py-0.5 text-xs text-foreground",
         className,
       )}
     >
+      {isDictForm && (
+        <span className="text-[11px] font-medium text-muted-foreground">
+          Dạng từ điển · {dictWord}
+        </span>
+      )}
       <span lang="ja" className="inline-flex items-baseline font-jp-sans">
         {contour.map((point, index) => (
           <span

@@ -1,0 +1,34 @@
+[
+ {
+  "id": "open-n4-conjugation-01",
+  "name": "Thể khả năng",
+  "labelJa": "可能形",
+  "recognition": "Diễn tả năng lực hoặc điều kiện cho phép làm một việc",
+  "group1": "Chuyển đuôi cột う sang cột え + る",
+  "group2": "Bỏ る + られる",
+  "group3": "する → できる, 来る → 来られる (こられる)",
+  "examplesG1": "泳ぐ → 泳げる, 話す → 話せる",
+  "examplesG2": "覚える → 覚えられる",
+  "examplesG3": "運動する → 運動できる",
+  "adjI": "Không chia thể khả năng",
+  "adjNa": "Không chia thể khả năng",
+  "noun": "Dùng Nができる với danh từ chỉ hành động",
+  "exceptions": "Động từ chỉ trạng thái sẵn có như 分かる không chia sang thể khả năng."
+ },
+ {
+  "id": "open-n4-conjugation-02",
+  "name": "Thể ý chí",
+  "labelJa": "意向形",
+  "recognition": "Diễn tả dự định cá nhân hoặc lời rủ rê thân mật",
+  "group1": "Chuyển đuôi cột う sang cột お + う",
+  "group2": "Bỏ る + よう",
+  "group3": "する → しよう, 来る → 来よう (こよう)",
+  "examplesG1": "歩く → 歩こう, 休む → 休もう",
+  "examplesG2": "調べる → 調べよう",
+  "examplesG3": "準備する → 準備しよう",
+  "adjI": "Không dùng thể ý chí trực tiếp",
+  "adjNa": "Không dùng thể ý chí trực tiếp",
+  "noun": "Không dùng thể ý chí trực tiếp",
+  "exceptions": "Đi cùng と思う để diễn đạt ý định đã cân nhắc của người nói."
+ }
+]

@@ -27,8 +27,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm check
       - run: pnpm test
-      - name: Run native capability and Android contract tests
-        run: node --test tests/desktop/capability-contract.test.mjs tests/mobile/android-intent-bridge.test.mjs tests/mobile/android-release.test.mjs
+      - name: Run repo, native capability, and Android contract tests
+        run: node --test tests/repo/graphify-ignore.test.mjs tests/desktop/capability-contract.test.mjs tests/mobile/android-intent-bridge.test.mjs tests/mobile/android-release.test.mjs
       - name: Audit production JS dependencies
         run: pnpm audit --prod --audit-level=high
       - name: Audit Rust lockfiles with cargo-audit
@@ -44,6 +44,8 @@ jobs:
           "$audit_bin" audit -f desktop/src-tauri/Cargo.lock
           "$audit_bin" audit -f mobile/src-tauri/Cargo.lock
       - run: pnpm build
+      # Owner retains the 48 legacy N4 source files in Git; built public-open artifacts remain strictly clean.
+      - run: pnpm packs:gate:public-open --allow-tracked-personal-n4
       - run: pnpm e2e:web
       - name: Test experimental levels
         env:
@@ -52,6 +54,8 @@ jobs:
           pnpm packs:build
           pnpm packs:verify
           pnpm build
+          # Owner retains the 48 legacy N4 source files in Git; built public-open artifacts remain strictly clean.
+          pnpm packs:gate:public-open --allow-experimental-sample --allow-tracked-personal-n4
           pnpm e2e:web
       - name: Start local Supabase and run database assertions
         run: |
@@ -66,5 +70,7 @@ jobs:
           export VITE_SUPABASE_URL=http://127.0.0.1:54321
           export VITE_SUPABASE_PUBLISHABLE_KEY="$(jq -er '.ANON_KEY' <<<"$vars")"
           pnpm build
+          # Owner retains the 48 legacy N4 source files in Git; built public-open artifacts remain strictly clean.
+          pnpm packs:gate:public-open --allow-tracked-personal-n4
           export SUPABASE_TEST_SERVICE_ROLE_KEY="$(jq -er '.SERVICE_ROLE_KEY' <<<"$vars")"
           JLPT_LOCAL_AUTH=1 pnpm e2e:web accounts.local.spec.ts account-mail.local.spec.ts

@@ -8,8 +8,10 @@ import {
   type ContentPack,
   LEVELS,
   type Level,
+  PACK_PROFILES,
   PACK_TABLES,
   type PackManifest,
+  type PackProfile,
   type PackTable,
 } from "../../../frontend/src/core/content/types";
 import {
@@ -29,14 +31,64 @@ function checkMetadata(level: Level, version: string): void {
   }
 }
 
+function checkProfile(profile: PackProfile): void {
+  if (!PACK_PROFILES.includes(profile)) {
+    throw new Error(`Invalid pack profile: "${String(profile)}"`);
+  }
+}
+
+const SHA256_HEX = /^[0-9a-f]{64}$/i;
+
+function isValidManifestObject(
+  value: unknown,
+  expectedLevel: Level,
+  expectedVersion: string,
+): value is PackManifest {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const m = value as Record<string, unknown>;
+  if (m.level !== expectedLevel || m.version !== expectedVersion) return false;
+  if (m.profile !== undefined && !PACK_PROFILES.some((p) => p === m.profile)) {
+    return false;
+  }
+  if (
+    typeof m.counts !== "object" ||
+    m.counts === null ||
+    Array.isArray(m.counts) ||
+    typeof m.sha256 !== "object" ||
+    m.sha256 === null ||
+    Array.isArray(m.sha256)
+  ) {
+    return false;
+  }
+  const counts = m.counts as Record<string, unknown>;
+  const sha256 = m.sha256 as Record<string, unknown>;
+  for (const table of PACK_TABLES) {
+    const count = counts[table];
+    const digest = sha256[table];
+    if (
+      typeof count !== "number" ||
+      !Number.isSafeInteger(count) ||
+      count < 0
+    ) {
+      return false;
+    }
+    if (typeof digest !== "string" || !SHA256_HEX.test(digest)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function buildPack(
   level: Level,
   contentDir: string,
   outDir: string,
   version: string,
   mirrorDir?: string,
+  profile?: PackProfile,
 ): PackManifest {
   checkMetadata(level, version);
+  if (profile !== undefined) checkProfile(profile);
   const bytes = new Map<PackTable, Buffer>();
   const tables: Record<string, unknown> = {};
   const counts = {} as Record<PackTable, number>;
@@ -49,7 +101,10 @@ export function buildPack(
     counts[table] = Array.isArray(rows) ? rows.length : 0;
     sha256[table] = createHash("sha256").update(data).digest("hex");
   }
-  const manifest: PackManifest = { level, version, counts, sha256 };
+  const manifest: PackManifest =
+    profile !== undefined
+      ? { level, version, counts, sha256, profile }
+      : { level, version, counts, sha256 };
   checkPack({ ...tables, manifest });
 
   const destinations = [outDir, ...(mirrorDir ? [mirrorDir] : [])].map((dir) =>
@@ -60,10 +115,37 @@ export function buildPack(
       const previous: unknown = JSON.parse(
         readFileSync(join(packDir, "manifest.json"), "utf8"),
       );
-      if (!isDeepStrictEqual(previous, manifest))
+      if (!isValidManifestObject(previous, level, version)) {
         throw new Error(
-          `Pack content already exists for ${level}/${version}; bump the version`,
+          `Corrupt or invalid existing manifest for ${level}/${version}`,
         );
+      }
+      if (profile === undefined) {
+        if (!isDeepStrictEqual(previous, manifest)) {
+          throw new Error(
+            `Pack content already exists for ${level}/${version}; bump the version`,
+          );
+        }
+      } else {
+        const previousProfile: PackProfile =
+          previous.profile ?? "personal-study";
+        if (
+          previousProfile === profile &&
+          !isDeepStrictEqual(
+            {
+              level: previous.level,
+              version: previous.version,
+              counts: previous.counts,
+              sha256: previous.sha256,
+            },
+            { level, version, counts, sha256 },
+          )
+        ) {
+          throw new Error(
+            `Pack content already exists for ${level}/${version}; bump the version`,
+          );
+        }
+      }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
@@ -84,15 +166,20 @@ export function buildPack(
 export function writeIndex(
   outDir: string,
   entries: { level: Level; version: string }[],
+  profile?: PackProfile,
 ): void {
+  if (profile !== undefined) checkProfile(profile);
   const levels = entries.map(({ level, version }) => {
     checkMetadata(level, version);
-    return { level, version, path: `${level}/${version}` };
+    return profile !== undefined
+      ? { level, version, path: `${level}/${version}`, profile }
+      : { level, version, path: `${level}/${version}` };
   });
+  const payload = profile !== undefined ? { profile, levels } : { levels };
   mkdirSync(outDir, { recursive: true });
   writeFileSync(
     join(outDir, "index.json"),
-    JSON.stringify({ levels }, null, 1),
+    JSON.stringify(payload, null, 1),
     "utf8",
   );
 }

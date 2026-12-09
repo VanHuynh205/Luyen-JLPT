@@ -46,6 +46,7 @@ export async function downloadAndVerifyPack(
     signal?: AbortSignal;
     onProgress?: (loaded: number, total: number) => void;
     allowLocalhost?: boolean;
+    rejectRedirects?: boolean;
   },
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (!isAllowedExtensionUrl(url, options?.allowLocalhost === true)) {
@@ -69,6 +70,7 @@ export async function downloadAndVerifyPack(
     method: "GET",
     cache: "no-store",
     signal,
+    ...(options?.rejectRedirects ? { redirect: "error" as const } : {}),
   });
   if (!response.ok) {
     throw new Error(`Extension download failed with HTTP ${response.status}`);
@@ -187,20 +189,55 @@ function isZeroBlock(bytes: Uint8Array, offset: number): boolean {
   return true;
 }
 
+function verifyTarHeaderChecksum(bytes: Uint8Array, offset: number): void {
+  const checksumText = readTarString(bytes, offset + 148, 8).trim();
+  if (!/^[0-7]+$/.test(checksumText)) {
+    throw new Error(`Invalid tar header checksum: "${checksumText}"`);
+  }
+  const expected = Number.parseInt(checksumText, 8);
+  let actual = 0;
+  for (let i = 0; i < 512; i++) {
+    actual += i >= 148 && i < 156 ? 0x20 : (bytes[offset + i] ?? 0);
+  }
+  if (actual !== expected) {
+    throw new Error(
+      `Tar header checksum mismatch (expected ${expected}, got ${actual})`,
+    );
+  }
+}
+
 export function unpackTarEntries(
   bytes: Uint8Array<ArrayBuffer>,
   maxTotalBytes = MAX_EXTENSION_BYTES,
 ): Map<string, Uint8Array<ArrayBuffer>> {
+  if (bytes.byteLength === 0 || bytes.byteLength % 512 !== 0) {
+    throw new Error(
+      "Invalid tar archive: size must be a non-zero multiple of 512 bytes",
+    );
+  }
   const limit = Math.min(
     Math.max(0, Math.floor(maxTotalBytes)),
     MAX_EXTENSION_BYTES,
   );
   const entries = new Map<string, Uint8Array<ArrayBuffer>>();
+  const seenLower = new Set<string>();
   let offset = 0;
   let totalUnpacked = 0;
+  let sawEndOfArchive = false;
 
   while (offset + 512 <= bytes.byteLength) {
-    if (isZeroBlock(bytes, offset)) break;
+    if (isZeroBlock(bytes, offset)) {
+      for (let i = offset + 512; i < bytes.byteLength; i++) {
+        if (bytes[i] !== 0) {
+          throw new Error(
+            "Invalid tar archive: unexpected non-zero trailing data after end-of-archive",
+          );
+        }
+      }
+      sawEndOfArchive = true;
+      break;
+    }
+    verifyTarHeaderChecksum(bytes, offset);
 
     const rawName = readTarString(bytes, offset, 100);
     const prefix = readTarString(bytes, offset + 345, 155);
@@ -212,29 +249,41 @@ export function unpackTarEntries(
     }
 
     const typeFlag = bytes[offset + 156];
+    const isRegularFile = typeFlag === 0 || typeFlag === 48; // '\0' or '0'
+    if (!isRegularFile) {
+      throw new Error(`Unsupported tar entry typeFlag: ${typeFlag}`);
+    }
+
     const dataStart = offset + 512;
     const dataEnd = dataStart + size;
     if (dataEnd > bytes.byteLength) {
       throw new Error("Truncated tar entry");
     }
 
-    const isRegularFile = typeFlag === 0 || typeFlag === 48; // '\0' or '0'
-    if (isRegularFile) {
-      const normalized = fullName.replace(/^\.\//, "");
-      if (!isSafeEntryPath(normalized)) {
-        throw new Error(`Unsafe tar entry path: ${fullName}`);
-      }
-      totalUnpacked += size;
-      if (totalUnpacked > limit) {
-        throw new PackTooLargeError(limit);
-      }
-      const copy = new Uint8Array(new ArrayBuffer(size));
-      copy.set(bytes.subarray(dataStart, dataEnd));
-      entries.set(normalized, copy);
+    const normalized = fullName.replace(/^\.\//, "");
+    if (!isSafeEntryPath(normalized)) {
+      throw new Error(`Unsafe tar entry path: ${fullName}`);
     }
+    const lower = normalized.toLowerCase();
+    if (seenLower.has(lower)) {
+      throw new Error(`Duplicate tar entry name: ${normalized}`);
+    }
+    seenLower.add(lower);
+
+    totalUnpacked += size;
+    if (totalUnpacked > limit) {
+      throw new PackTooLargeError(limit);
+    }
+    const copy = new Uint8Array(new ArrayBuffer(size));
+    copy.set(bytes.subarray(dataStart, dataEnd));
+    entries.set(normalized, copy);
 
     const paddedSize = Math.ceil(size / 512) * 512;
     offset = dataStart + paddedSize;
+  }
+
+  if (!sawEndOfArchive) {
+    throw new Error("Truncated tar archive: missing end-of-archive zero block");
   }
 
   return entries;

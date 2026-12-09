@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_EXTENSION_BYTES,
   isAllowedExtensionUrl,
+  isAudioPackId,
   isSafeEntryPath,
   safeJsonParse,
   validateExtensionsIndex,
@@ -124,13 +125,147 @@ describe("validateExtensionsIndex", () => {
     );
   });
 
-  it("rejects path traversal and null bytes in entry paths", () => {
+  it("rejects path traversal, dot segments, trailing slash, and null bytes in entry paths", () => {
     expect(isSafeEntryPath("n4-2024-07/q01.opus")).toBe(true);
     expect(isSafeEntryPath("manifest.json")).toBe(true);
     expect(isSafeEntryPath("../other/file.opus")).toBe(false);
+    expect(isSafeEntryPath("a/./b.opus")).toBe(false);
+    expect(isSafeEntryPath("./a.opus")).toBe(false);
+    expect(isSafeEntryPath("a/.")).toBe(false);
+    expect(isSafeEntryPath("a/b/")).toBe(false);
     expect(isSafeEntryPath("a\0b.opus")).toBe(false);
     expect(isSafeEntryPath("/abs/path.opus")).toBe(false);
     expect(isSafeEntryPath("a//b.opus")).toBe(false);
     expect(isSafeEntryPath("a\\b.opus")).toBe(false);
+  });
+
+  it("rejects tar-opus format for dict-javi-core while allowing json and json-gzip", () => {
+    const badDict = validateExtensionsIndex({
+      version: "1.0.0",
+      updatedAt: "2026-12-08T00:00:00Z",
+      packs: [
+        {
+          ...basePack,
+          id: "dict-javi-core",
+          level: "all",
+          access: "public",
+          url: "https://cdn.luyenjlpt.vn/extensions/dict-javi-core-2.0.0.tar",
+          format: "tar-opus",
+          license: "CC-BY-SA-4.0",
+        },
+      ],
+    });
+    expect(badDict.ok).toBe(false);
+    if (!badDict.ok) {
+      expect(badDict.error.code).toBe("schema");
+      expect(badDict.error.detail).toBe("packs[0].format");
+    }
+
+    for (const format of ["json", "json-gzip"] as const) {
+      const okDict = validateExtensionsIndex({
+        version: "1.0.0",
+        updatedAt: "2026-12-08T00:00:00Z",
+        packs: [
+          {
+            ...basePack,
+            id: "dict-javi-core",
+            level: "all",
+            access: "public",
+            url: `https://cdn.luyenjlpt.vn/extensions/dict-javi-core-2.0.0.${format === "json-gzip" ? "json.gz" : "json"}`,
+            format,
+            license: "CC-BY-SA-4.0",
+          },
+        ],
+      });
+      expect(okDict.ok, format).toBe(true);
+    }
+  });
+
+  it("enforces tar-opus format for all audio pack IDs", () => {
+    expect(isAudioPackId("audio-n4-vocab")).toBe(true);
+    expect(isAudioPackId("audio-n4-exams")).toBe(true);
+    expect(isAudioPackId("audio-n3-vocab")).toBe(true);
+    expect(isAudioPackId("dict-javi-core")).toBe(false);
+    expect(isAudioPackId("kanjivg-n4")).toBe(false);
+
+    for (const id of [
+      "audio-n4-vocab",
+      "audio-n4-exams",
+      "audio-n3-vocab",
+    ] as const) {
+      for (const badFormat of ["json", "json-gzip"] as const) {
+        const res = validateExtensionsIndex({
+          version: "1.0.0",
+          updatedAt: "2026-12-08T00:00:00Z",
+          packs: [
+            {
+              ...basePack,
+              id,
+              access: "public",
+              url: `https://cdn.luyenjlpt.vn/extensions/${id}.json`,
+              format: badFormat,
+            },
+          ],
+        });
+        expect(res.ok, `${id}:${badFormat}`).toBe(false);
+        if (!res.ok) {
+          expect(res.error.code).toBe("schema");
+          expect(res.error.detail).toBe("packs[0].format");
+        }
+      }
+    }
+  });
+
+  it("allows wasm-bundle format only for tokenizer-wasm and rejects it for all other pack IDs", () => {
+    const validTokenizer = validateExtensionsIndex({
+      version: "1.0.0",
+      updatedAt: "2026-12-09T00:00:00Z",
+      packs: [
+        {
+          ...basePack,
+          id: "tokenizer-wasm",
+          version: "0.5.0",
+          level: "all",
+          access: "public",
+          url: "https://cdn.luyenjlpt.vn/extensions/tokenizer-wasm-0.5.0.tar",
+          format: "wasm-bundle",
+          license: "BSD-3-Clause",
+          descriptionVi: "Bộ tách từ tiếng Nhật Lindera WASM + từ điển rời",
+        },
+      ],
+    });
+    expect(validTokenizer.ok).toBe(true);
+
+    for (const badId of [
+      "audio-n4-vocab",
+      "audio-n4-exams",
+      "audio-n3-vocab",
+      "dict-javi-core",
+      "kanjivg-n4",
+      "kanjivg-n3",
+      "kanjivg-joyo",
+      "pitch-n4",
+      "pitch-n3",
+      "radicals-edrdg",
+    ] as const) {
+      const res = validateExtensionsIndex({
+        version: "1.0.0",
+        updatedAt: "2026-12-09T00:00:00Z",
+        packs: [
+          {
+            ...basePack,
+            id: badId,
+            access: "public",
+            url: `https://cdn.luyenjlpt.vn/extensions/${badId}-1.0.0.tar`,
+            format: "wasm-bundle",
+          },
+        ],
+      });
+      expect(res.ok, `${badId}:wasm-bundle`).toBe(false);
+      if (!res.ok) {
+        expect(res.error.code).toBe("schema");
+        expect(res.error.detail).toBe("packs[0].format");
+      }
+    }
   });
 });

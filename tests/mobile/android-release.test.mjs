@@ -121,13 +121,24 @@ test("opens only the approved About links on Android and iOS", () => {
   const opener = capability.permissions.find(({ identifier }) => identifier === "opener:allow-open-url");
   assert.deepEqual(capability.platforms, ["android", "iOS"]);
   assert.deepEqual(opener.allow.map(({ url }) => url).slice(1), [
-    "https://www.edrdg.org/wiki/KANJIDIC_Project.html",
-    "https://github.com/mifunetoshiro/kanjium",
-    "https://creativecommons.org/licenses/by-sa/4.0/",
-    "https://github.com/VanHuynh205/Luyen-JLPT/releases",
-    "https://kanjivg.tagaini.net/",
-    "https://creativecommons.org/licenses/by-sa/3.0/",
+    "https://www.edrdg.org/wiki/index.php/KANJIDIC_Project",
     "https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project",
+    "https://github.com/scriptin/jmdict-simplified",
+    "https://malindo.aa-ken.jp/TUFSOpenLgResources.html",
+    "https://github.com/matbahasa/TALPCo",
+    "https://github.com/kanjialive/kanji-data-media",
+    "https://github.com/mifunetoshiro/kanjium",
+    "https://kanjivg.tagaini.net/",
+    "https://www.edrdg.org/pub/Nihongo/",
+    "https://vi.wiktionary.org/",
+    "https://kaikki.org/viwiktionary/",
+    "https://clrd.ninjal.ac.jp/unidic/",
+    "https://www.unicode.org/reports/tr38/#kVietnamese",
+    "https://www.tanos.co.uk/jlpt/",
+    "https://creativecommons.org/licenses/by-sa/4.0/",
+    "https://creativecommons.org/licenses/by-sa/3.0/",
+    "https://creativecommons.org/licenses/by/4.0/",
+    "https://github.com/VanHuynh205/Luyen-JLPT/releases",
   ]);
 });
 

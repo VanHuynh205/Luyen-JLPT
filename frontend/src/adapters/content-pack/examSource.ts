@@ -1,4 +1,4 @@
-import type { Level } from "../../core/content/types";
+import type { Level, PackProfile } from "../../core/content/types";
 import type {
   ExamDocument,
   ExamIndex,
@@ -10,6 +10,7 @@ import {
 } from "../../core/exam/validate";
 import type { Result } from "../../core/result";
 import { examStore } from "../local-store/exams";
+import { expectedBuildProfile, readStoredPackProfile } from "./packSource";
 
 const BUNDLED = "/packs";
 const FETCH_TIMEOUT_MS = 30_000;
@@ -178,16 +179,39 @@ async function sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   ).join("");
 }
 
+async function resolveActivePackProfile(): Promise<PackProfile | undefined> {
+  return expectedBuildProfile() ?? (await readStoredPackProfile());
+}
+
+function isHtmlResponse(response: Response): boolean {
+  return Boolean(
+    response.headers.get("content-type")?.toLowerCase().includes("text/html"),
+  );
+}
+
+function mergeSourceError(
+  previous: ExamSourceError | undefined,
+  next: ExamSourceError,
+): ExamSourceError {
+  if (previous && previous.code !== "not-found" && next.code === "not-found") {
+    return previous;
+  }
+  return next;
+}
+
 export async function loadExamIndex(
   level: Level,
   baseUrl = configuredSource(),
   signal?: AbortSignal,
 ): Promise<Result<ExamIndex, ExamSourceError>> {
+  if ((await resolveActivePackProfile()) === "public-open") {
+    return {
+      ok: true,
+      value: { level, version: "1.0.0", exams: [] },
+    };
+  }
   const cached = await examStore.getCachedIndex(level).catch(() => null);
-  let lastError: ExamSourceError = {
-    code: "network",
-    detail: `No exam index for ${level}`,
-  };
+  let lastError: ExamSourceError | undefined;
 
   for (const source of candidateSources(baseUrl, cached !== null)) {
     const url = `${basePath(source)}/${level}/exams/index.json`;
@@ -195,10 +219,18 @@ export async function loadExamIndex(
     try {
       const response = await fetch(url, { signal: req.signal });
       if (!response.ok) {
-        lastError = {
+        lastError = mergeSourceError(lastError, {
           code: response.status === 404 ? "not-found" : "network",
           detail: `Failed to fetch ${url}: ${response.status}`,
-        };
+        });
+        continue;
+      }
+      if (isHtmlResponse(response)) {
+        await response.body?.cancel().catch(() => undefined);
+        lastError = mergeSourceError(lastError, {
+          code: "not-found",
+          detail: `Exam index not available (HTML fallback): ${url}`,
+        });
         continue;
       }
       const limited = await readResponseBytesWithLimit(
@@ -207,7 +239,7 @@ export async function loadExamIndex(
         url,
       );
       if (!limited.ok) {
-        lastError = limited.error;
+        lastError = mergeSourceError(lastError, limited.error);
         continue;
       }
       const parsed: unknown = JSON.parse(
@@ -215,30 +247,38 @@ export async function loadExamIndex(
       );
       const validated = validateExamIndex(parsed);
       if (!validated.ok) {
-        lastError = validated.error;
+        lastError = mergeSourceError(lastError, validated.error);
         continue;
       }
       if (validated.value.level !== level) {
-        lastError = {
+        lastError = mergeSourceError(lastError, {
           code: "schema",
           detail: `Exam index level mismatch: ${validated.value.level}`,
-        };
+        });
         continue;
       }
       await examStore.cacheIndex(validated.value).catch(() => undefined);
       return { ok: true, value: validated.value };
     } catch (error) {
-      lastError = {
+      lastError = mergeSourceError(lastError, {
         code: "network",
         detail: error instanceof Error ? error.message : String(error),
-      };
+      });
       if (signal?.aborted) break;
     } finally {
       req.cleanup();
     }
   }
 
-  return cached ? { ok: true, value: cached } : { ok: false, error: lastError };
+  return cached
+    ? { ok: true, value: cached }
+    : {
+        ok: false,
+        error: lastError ?? {
+          code: "network",
+          detail: `No exam index for ${level}`,
+        },
+      };
 }
 
 export async function loadExamDocument(
@@ -247,15 +287,21 @@ export async function loadExamDocument(
   baseUrl = configuredSource(),
   signal?: AbortSignal,
 ): Promise<Result<ExamDocument, ExamSourceError>> {
+  if ((await resolveActivePackProfile()) === "public-open") {
+    return {
+      ok: false,
+      error: {
+        code: "not-found",
+        detail: "Public open build does not bundle copyrighted exams.",
+      },
+    };
+  }
   const cached = await examStore
     .getCachedExam(level, entry.id, entry.sha256)
     .catch(() => null);
   if (cached) return { ok: true, value: cached };
 
-  let lastError: ExamSourceError = {
-    code: "network",
-    detail: `No exam document for ${level}/${entry.id}`,
-  };
+  let lastError: ExamSourceError | undefined;
 
   for (const source of candidateSources(baseUrl, false)) {
     const url = `${basePath(source)}/${level}/exams/${entry.id}.json`;
@@ -263,10 +309,18 @@ export async function loadExamDocument(
     try {
       const response = await fetch(url, { signal: req.signal });
       if (!response.ok) {
-        lastError = {
+        lastError = mergeSourceError(lastError, {
           code: response.status === 404 ? "not-found" : "network",
           detail: `Failed to fetch ${url}: ${response.status}`,
-        };
+        });
+        continue;
+      }
+      if (isHtmlResponse(response)) {
+        await response.body?.cancel().catch(() => undefined);
+        lastError = mergeSourceError(lastError, {
+          code: "not-found",
+          detail: `Exam document not available (HTML fallback): ${url}`,
+        });
         continue;
       }
       const limited = await readResponseBytesWithLimit(
@@ -275,16 +329,16 @@ export async function loadExamDocument(
         url,
       );
       if (!limited.ok) {
-        lastError = limited.error;
+        lastError = mergeSourceError(lastError, limited.error);
         continue;
       }
       const bytes = limited.value;
       const actualSha = await sha256Hex(bytes);
       if (actualSha !== entry.sha256.toLowerCase()) {
-        lastError = {
+        lastError = mergeSourceError(lastError, {
           code: "hash-mismatch",
           detail: `SHA-256 mismatch for ${entry.id}`,
-        };
+        });
         continue;
       }
       const parsed: unknown = JSON.parse(
@@ -292,14 +346,14 @@ export async function loadExamDocument(
       );
       const validated = validateExamDocument(parsed);
       if (!validated.ok) {
-        lastError = validated.error;
+        lastError = mergeSourceError(lastError, validated.error);
         continue;
       }
       if (validated.value.level !== level || validated.value.id !== entry.id) {
-        lastError = {
+        lastError = mergeSourceError(lastError, {
           code: "schema",
           detail: `Exam identity mismatch: ${validated.value.level}/${validated.value.id}`,
-        };
+        });
         continue;
       }
       await examStore
@@ -307,15 +361,21 @@ export async function loadExamDocument(
         .catch(() => undefined);
       return { ok: true, value: validated.value };
     } catch (error) {
-      lastError = {
+      lastError = mergeSourceError(lastError, {
         code: "network",
         detail: error instanceof Error ? error.message : String(error),
-      };
+      });
       if (signal?.aborted) break;
     } finally {
       req.cleanup();
     }
   }
 
-  return { ok: false, error: lastError };
+  return {
+    ok: false,
+    error: lastError ?? {
+      code: "network",
+      detail: `No exam document for ${level}/${entry.id}`,
+    },
+  };
 }

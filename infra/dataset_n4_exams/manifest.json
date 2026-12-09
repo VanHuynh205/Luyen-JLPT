@@ -1,6 +1,6 @@
 {
  "level": "n4",
- "version": "1.1.0",
+ "version": "1.1.1",
  "examCount": 9,
  "totalQuestions": 719,
  "exams": [
@@ -20,7 +20,7 @@
    },
    "totalQuestions": 57,
    "totalDurationSeconds": 6900,
-   "sha256": "76c32a3bc5c069d57617bd44e91cb8ce9381d59264f763bd6a88f92620ebef4c"
+   "sha256": "c15be09f05eb490bc6043a317efe8f7e0ddb1efb4855ebde7c946c2d7e31ac16"
   },
   {
    "id": "n4-2024-12",
@@ -38,7 +38,7 @@
    },
    "totalQuestions": 85,
    "totalDurationSeconds": 6900,
-   "sha256": "ec4ec67c2e2592416c0bbdc1b618365f5382dfac8d4c1dcdfb2f5240efb06d59"
+   "sha256": "fb9bedf1fb4e0db7fd44d99f90304b8075182bc1a066937e7c45d7adebe46ef7"
   },
   {
    "id": "n4-2024-07",
@@ -56,7 +56,7 @@
    },
    "totalQuestions": 85,
    "totalDurationSeconds": 6900,
-   "sha256": "312741c49c680013dcbedc5a32c0a996f566a96aff41ab0a11b8ed9dc9c8fe43"
+   "sha256": "02b45e141136fe53c3ab1cf4570238ccb18e7db39a487ea9107332dbf70076dc"
   },
   {
    "id": "n4-2023-07",
@@ -74,7 +74,7 @@
    },
    "totalQuestions": 57,
    "totalDurationSeconds": 6900,
-   "sha256": "036aeaf35e9063ba7e8acf219d2d7ad2f8a2c9491a7f3e0a352a78f9f501f6ef"
+   "sha256": "e72856329c8891fa241369e0af073d17c67e8112d1a91d0a36e5e32707d71f3f"
   },
   {
    "id": "n4-2021-12",
@@ -92,7 +92,7 @@
    },
    "totalQuestions": 85,
    "totalDurationSeconds": 6900,
-   "sha256": "02dab5bc964571b9393c2a7bce3b5e2fe431a3823e62f203bcbec915d5060824"
+   "sha256": "700f6c8b98cd3e8abd5a04d0c28ebe7d9384fac459d076bb0062409bc7aa5961"
   },
   {
    "id": "n4-2021-07",
@@ -110,7 +110,7 @@
    },
    "totalQuestions": 57,
    "totalDurationSeconds": 6900,
-   "sha256": "b11bd5342828eb9fc3f22ed71e296c13fd6a9cb8ef279114d68f5333652feb38"
+   "sha256": "47cba5e139afcf1ae99af7814da8492e47de92c3d1d675a45d5b9c850a584faa"
   },
   {
    "id": "n4-2018-12",
@@ -128,7 +128,7 @@
    },
    "totalQuestions": 98,
    "totalDurationSeconds": 7500,
-   "sha256": "fe9bb150d327c6d253fd1f090745549156da673111f3fae071b319a271315de9"
+   "sha256": "fee929cba9558a343b46d498896571d7ed5f690f41584a22bc785bada8f62b0d"
   },
   {
    "id": "n4-2017-07",
@@ -146,7 +146,7 @@
    },
    "totalQuestions": 97,
    "totalDurationSeconds": 7500,
-   "sha256": "7d182415516153cbd2463c5724c1bada393511049c68a114e2c28681085450c2"
+   "sha256": "4f7c280bba7dd888062d3c5f54f87439a10e4ebf674b2a304314752cfaa03c38"
   },
   {
    "id": "n4-2013-07",
@@ -164,7 +164,7 @@
    },
    "totalQuestions": 98,
    "totalDurationSeconds": 7500,
-   "sha256": "69905a47a5aa0f673ea8405431b3204a697dd40063108e5cea2d0a51d7b45c52"
+   "sha256": "db03fb1b1b46570ef9adacc2b2b57d8ad54f525e57db01c1989b1b53bb42735a"
   }
  ]
 }

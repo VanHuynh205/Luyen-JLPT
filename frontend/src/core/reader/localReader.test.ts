@@ -60,7 +60,7 @@ describe("decodeReaderFileBytes (SEC-E12-01)", () => {
 });
 
 describe("annotateMorphemes", () => {
-  it("attaches ruby only for kanji tokens with distinct readings and enriches jlptBand and pitch from index", () => {
+  it("resolves curriculum Minna badges, Tanos estimates, unverified dict-ext as none, and omits ruby for unknown kanji", () => {
     const tokens: MorphemeToken[] = [
       {
         surface: "図書館",
@@ -81,7 +81,6 @@ describe("annotateMorphemes", () => {
         readingHiragana: "いき",
         baseForm: "行く",
         pos: "動詞",
-        jlpt: "n5",
         hasKanji: true,
       },
       {
@@ -89,7 +88,20 @@ describe("annotateMorphemes", () => {
         readingHiragana: "けいけん",
         baseForm: "経験",
         pos: "名詞",
-        jlpt: "n3",
+        hasKanji: true,
+      },
+      {
+        surface: "未検証",
+        readingHiragana: "みけんしょう",
+        baseForm: "未検証",
+        pos: "名詞",
+        hasKanji: true,
+      },
+      {
+        surface: "鬱",
+        readingHiragana: "",
+        baseForm: "鬱",
+        pos: "名詞",
         hasKanji: true,
       },
     ];
@@ -102,6 +114,7 @@ describe("annotateMorphemes", () => {
           primary: "図書館",
           reading: "としょかん",
           meaning: "thư viện",
+          lesson: 26,
           pitch: [2],
           rankScore: 1000,
         },
@@ -113,30 +126,292 @@ describe("annotateMorphemes", () => {
           primary: "行く",
           reading: "いく",
           meaning: "đi",
+          jlpt: "n5",
+          jlptSource: "tanos",
           pitch: [0],
+          rankScore: 400,
+        },
+      ],
+      経験: [
+        {
+          id: "d-keiken",
+          source: "dict-ext",
+          primary: "経験",
+          reading: "けいけん",
+          meaning: "kinh nghiệm",
+          jlpt: "n3",
+          jlptSource: "tanos",
+          rankScore: 400,
+        },
+      ],
+      未検証: [
+        {
+          id: "d-unverified",
+          source: "dict-ext",
+          primary: "未検証",
+          reading: "みけんしょう",
+          meaning: "chưa kiểm chứng",
+          jlpt: "n4",
           rankScore: 400,
         },
       ],
     });
 
     const annotated = annotateMorphemes(tokens, index);
-    expect(annotated).toHaveLength(4);
+    expect(annotated).toHaveLength(6);
 
     expect(annotated[0]?.ruby).toEqual({
       base: "図書館",
       reading: "としょかん",
     });
-    expect(annotated[0]?.jlptBand).toBe("n4");
+    expect(annotated[0]?.jlptBand).toBe("curriculum");
+    expect(annotated[0]?.levelBadge).toEqual({
+      kind: "curriculum",
+      lesson: 26,
+      label: "Bài 26 · Minna",
+    });
     expect(annotated[0]?.pitch).toEqual([2]);
 
     expect(annotated[1]?.ruby).toBeUndefined();
     expect(annotated[1]?.jlptBand).toBe("none");
+    expect(annotated[1]?.levelBadge).toBeUndefined();
     expect(annotated[1]?.pitch).toBeUndefined();
 
     expect(annotated[2]?.ruby).toEqual({ base: "行き", reading: "いき" });
     expect(annotated[2]?.jlptBand).toBe("n5");
-    expect(annotated[2]?.pitch).toEqual([0]);
+    expect(annotated[2]?.levelBadge).toEqual({
+      kind: "tanos-estimate",
+      level: "n5",
+      label: "N5 ước tính (Tanos)",
+    });
+    // Conjugated surface reading (いき) differs from baseForm hit reading (いく): suppress dictionary-form pitch
+    expect(annotated[2]?.pitch).toBeUndefined();
 
     expect(annotated[3]?.jlptBand).toBe("n3-plus");
+    expect(annotated[3]?.levelBadge).toEqual({
+      kind: "tanos-estimate",
+      level: "n3",
+      label: "N3 ước tính (Tanos)",
+    });
+
+    // dict-ext without jlptSource === "tanos" must resolve to none (no forced n3-plus)
+    expect(annotated[4]?.jlptBand).toBe("none");
+    expect(annotated[4]?.levelBadge).toBeUndefined();
+
+    // Unknown Kanji with empty readingHiragana omits ruby
+    expect(annotated[5]?.ruby).toBeUndefined();
+    expect(annotated[5]?.jlptBand).toBe("none");
+    expect(annotated[5]?.levelBadge).toBeUndefined();
+  });
+
+  it("uses fallback Minna label when curriculum hit has no lesson", () => {
+    const tokens: MorphemeToken[] = [
+      {
+        surface: "日本",
+        readingHiragana: "にほん",
+        baseForm: "日本",
+        pos: "名詞",
+        hasKanji: true,
+      },
+    ];
+    const index = makeStubIndex({
+      日本: [
+        {
+          id: "k-nihon",
+          source: "minna-compound",
+          primary: "日本",
+          reading: "にほん",
+          meaning: "Nhật Bản",
+          rankScore: 900,
+        },
+      ],
+    });
+
+    const annotated = annotateMorphemes(tokens, index);
+    expect(annotated[0]?.jlptBand).toBe("curriculum");
+    expect(annotated[0]?.levelBadge).toEqual({
+      kind: "curriculum",
+      label: "Giáo trình Minna",
+    });
+  });
+
+  it("matches pitch and level by (word, reading) pair so homographs 開く|あく and 開く|ひらく never cross-contaminate", () => {
+    const index = makeStubIndex({
+      開く: [
+        {
+          id: "d-hiraku",
+          source: "dict-ext",
+          primary: "開く",
+          reading: "ひらく",
+          meaning: "mở ra",
+          jlpt: "n4",
+          jlptSource: "tanos",
+          pitch: [2],
+          rankScore: 400,
+        },
+        {
+          id: "v-aku",
+          source: "minna-vocab",
+          primary: "開く",
+          reading: "あく",
+          meaning: "mở (tự động từ)",
+          lesson: 29,
+          pitch: [0],
+          rankScore: 1000,
+        },
+      ],
+    });
+
+    const tokens: MorphemeToken[] = [
+      {
+        surface: "開く",
+        readingHiragana: "あく",
+        baseForm: "開く",
+        pos: "動詞",
+        hasKanji: true,
+      },
+      {
+        surface: "開く",
+        readingHiragana: "ひらく",
+        baseForm: "開く",
+        pos: "動詞",
+        hasKanji: true,
+      },
+      {
+        surface: "開く",
+        readingHiragana: "あける",
+        baseForm: "開く",
+        pos: "動詞",
+        hasKanji: true,
+      },
+    ];
+
+    const annotated = annotateMorphemes(tokens, index);
+
+    expect(annotated[0]?.pitch).toEqual([0]);
+    expect(annotated[0]?.jlptBand).toBe("curriculum");
+    expect(annotated[0]?.levelBadge).toEqual({
+      kind: "curriculum",
+      lesson: 29,
+      label: "Bài 29 · Minna",
+    });
+
+    expect(annotated[1]?.pitch).toEqual([2]);
+    expect(annotated[1]?.jlptBand).toBe("n4");
+    expect(annotated[1]?.levelBadge).toEqual({
+      kind: "tanos-estimate",
+      level: "n4",
+      label: "N4 ước tính (Tanos)",
+    });
+
+    // Unmatched reading for homograph must not inherit pitch or level from other readings
+    expect(annotated[2]?.pitch).toBeUndefined();
+    expect(annotated[2]?.jlptBand).toBe("none");
+    expect(annotated[2]?.levelBadge).toBeUndefined();
+  });
+
+  it("matches Katakana vocab readings kana-insensitively against worker Hiragana readings (F-09)", () => {
+    const tokens: MorphemeToken[] = [
+      {
+        surface: "ボランティア",
+        readingHiragana: "ぼらんてぃあ",
+        baseForm: "ボランティア",
+        pos: "名詞",
+        hasKanji: false,
+      },
+    ];
+    const index = makeStubIndex({
+      ボランティア: [
+        {
+          id: "vocab-TV-26-14",
+          source: "minna-vocab",
+          primary: "ボランティア",
+          reading: "ボランティア",
+          meaning: "tình nguyện viên",
+          lesson: 26,
+          pitch: [2],
+          rankScore: 1000,
+        },
+      ],
+    });
+
+    const annotated = annotateMorphemes(tokens, index);
+    expect(annotated[0]?.jlptBand).toBe("curriculum");
+    expect(annotated[0]?.levelBadge).toEqual({
+      kind: "curriculum",
+      lesson: 26,
+      label: "Bài 26 · Minna",
+    });
+    expect(annotated[0]?.pitch).toEqual([2]);
+  });
+
+  it("prefers hit.curriculumLabel over default Minna label for open-sample / N3 packs (F-08)", () => {
+    const tokens: MorphemeToken[] = [
+      {
+        surface: "経験",
+        readingHiragana: "けいけん",
+        baseForm: "経験",
+        pos: "名詞",
+        hasKanji: true,
+      },
+    ];
+    const index = makeStubIndex({
+      経験: [
+        {
+          id: "open-n3-v001",
+          source: "minna-vocab",
+          primary: "経験",
+          reading: "けいけん",
+          meaning: "kinh nghiệm",
+          lesson: 1,
+          curriculumLabel: "Bài 1 · Mẫu mở N3",
+          rankScore: 1000,
+        } as UnifiedSearchHit,
+      ],
+    });
+
+    const annotated = annotateMorphemes(tokens, index);
+    expect(annotated[0]?.jlptBand).toBe("curriculum");
+    expect(annotated[0]?.levelBadge).toEqual({
+      kind: "curriculum",
+      lesson: 1,
+      label: "Bài 1 · Mẫu mở N3",
+    });
+  });
+
+  it("suppresses dictionary-form hit pitch when baseForm fallback reading differs from conjugated surface (F-05)", () => {
+    const tokens: MorphemeToken[] = [
+      {
+        surface: "見ません",
+        readingHiragana: "みません",
+        baseForm: "見る",
+        pos: "動詞",
+        hasKanji: true,
+      },
+    ];
+    const index = makeStubIndex({
+      見る: [
+        {
+          id: "d-miru",
+          source: "dict-ext",
+          primary: "見る",
+          reading: "みる",
+          meaning: "xem, nhìn",
+          jlpt: "n5",
+          jlptSource: "tanos",
+          pitch: [1],
+          rankScore: 400,
+        },
+      ],
+    });
+
+    const annotated = annotateMorphemes(tokens, index);
+    expect(annotated[0]?.jlptBand).toBe("n5");
+    expect(annotated[0]?.levelBadge).toEqual({
+      kind: "tanos-estimate",
+      level: "n5",
+      label: "N5 ước tính (Tanos)",
+    });
+    expect(annotated[0]?.pitch).toBeUndefined();
   });
 });

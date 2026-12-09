@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { N4_FIXTURE, N4_VERSION } from "./packProfile";
 
 test.use({ serviceWorkers: "allow" });
 
@@ -135,7 +136,9 @@ test.describe("Web PWA offline & NetworkOnly Supabase boundary", () => {
     expect(cachedUrls.some((u) => u.includes("supabase.co"))).toBe(false);
     expect(cachedUrls.some((u) => u.includes("/packs/index.json"))).toBe(true);
     expect(
-      cachedUrls.some((u) => u.includes("/packs/n4/1.1.0/vocabulary.json")),
+      cachedUrls.some((u) =>
+        u.includes(`/packs/n4/${N4_VERSION}/vocabulary.json`),
+      ),
     ).toBe(true);
 
     // Review Focus #4: /tai-khoan/?code=abc preserves query param through SW navigation fallback.
@@ -169,7 +172,7 @@ test.describe("Web PWA offline & NetworkOnly Supabase boundary", () => {
     ).toBeVisible();
     await expect(
       offlinePage.locator('[data-ocid="vocabulary.position"]'),
-    ).toHaveText("1 / 1182");
+    ).toHaveText(`1 / ${N4_FIXTURE.vocabTotal}`);
 
     await offlinePage.goto("/");
     await expect(offlinePage.locator('[data-ocid="home.page"]')).toBeVisible();

@@ -15,10 +15,12 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: web-deploy
   cancel-in-progress: false
+  queue: max
 
 jobs:
   deploy:
@@ -38,6 +40,26 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.sha || 'master' }}
           persist-credentials: false
+          fetch-depth: 0
+      - name: Verify workflow_dispatch commit ancestry and green CI
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          head_sha="$(git rev-parse HEAD)"
+          if ! git merge-base --is-ancestor "$head_sha" refs/remotes/origin/master; then
+            echo "::error::Commit ${head_sha} is not an ancestor of origin/master."
+            exit 1
+          fi
+          ci_run_id="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${head_sha}&event=push&status=completed&per_page=100" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success")][0].id // ""')"
+          if [[ -z "$ci_run_id" ]]; then
+            echo "::error::No completed successful CI workflow run found for commit ${head_sha}."
+            exit 1
+          fi
+          echo "Verified commit ${head_sha} is an ancestor of origin/master with passing CI run ${ci_run_id}."
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -88,7 +110,38 @@ jobs:
               throw new Error(`Built JS assets do not contain configured Supabase host ${supabaseHost}`);
             }
           '
+      - name: Verify public-open release gate
+        # Owner retains the 48 legacy N4 source files in Git; built public-open artifacts remain strictly clean.
+        run: pnpm packs:gate:public-open --allow-tracked-personal-n4
+      - name: Verify staged extension packs QA (when staged)
+        run: |
+          if [ -d frontend/dist/packs/extensions ]; then
+            pnpm --filter @luyen/infra-scripts qa:real-packs --dir "$GITHUB_WORKSPACE/frontend/dist/packs/extensions" --verify-index "$GITHUB_WORKSPACE/frontend/dist/packs/extensions-index.json" --headers "$GITHUB_WORKSPACE/frontend/dist/_headers"
+          fi
+      - name: Check origin/master is not ahead of workflow_run SHA
+        id: guard_deploy
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_run" ]]; then
+            current_master_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/master" --jq '.object.sha')"
+            if [[ -z "$current_master_sha" ]]; then
+              echo "::error::Failed to resolve current origin/master SHA."
+              exit 1
+            fi
+            if [[ "$WORKFLOW_RUN_SHA" != "$current_master_sha" ]]; then
+              echo "Skipping deploy: workflow_run SHA ${WORKFLOW_RUN_SHA} was superseded by origin/master ${current_master_sha}."
+              echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "should_deploy=true" >> "$GITHUB_OUTPUT"
       - name: Deploy Cloudflare Workers Static Assets
+        if: ${{ steps.guard_deploy.outputs.should_deploy == 'true' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

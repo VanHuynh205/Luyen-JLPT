@@ -1,0 +1,43 @@
+[
+ {
+  "id": "open-n3-vocab-01",
+  "word": "確認",
+  "reading": "かくにん",
+  "hanViet": "XÁC NHẬN",
+  "meaning": "sự xác nhận, kiểm tra lại",
+  "lesson": 1,
+  "section": "từ chính",
+  "wordType": "danh từ / động từ する",
+  "note": "Thường dùng khi kiểm tra thông tin, lịch trình hoặc số liệu."
+ },
+ {
+  "id": "open-n3-vocab-02",
+  "word": "工夫",
+  "reading": "くふう",
+  "hanViet": "CÔNG PHU",
+  "meaning": "cách cải tiến, sáng kiến khéo léo",
+  "lesson": 1,
+  "section": "hội thoại",
+  "wordType": "danh từ / động từ する"
+ },
+ {
+  "id": "open-n3-vocab-03",
+  "word": "節約",
+  "reading": "せつやく",
+  "hanViet": "TIẾT ƯỚC",
+  "meaning": "sự tiết kiệm",
+  "lesson": 2,
+  "section": "từ chính",
+  "wordType": "danh từ / động từ する"
+ },
+ {
+  "id": "open-n3-vocab-04",
+  "word": "快適",
+  "reading": "かいてき",
+  "hanViet": "KHOÁI THÍCH",
+  "meaning": "thoải mái, dễ chịu",
+  "lesson": 2,
+  "section": "đọc",
+  "wordType": "tính từ な"
+ }
+]

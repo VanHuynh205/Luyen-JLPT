@@ -58,7 +58,6 @@ export function ChoukaiPlayer({
   mode,
   examCode,
   trackKey,
-  remoteObjectPath,
   cues,
   externalLoop,
   onEnded,
@@ -143,7 +142,6 @@ export function ChoukaiPlayer({
       {
         packId: "audio-n4-exams",
         entryKey: trackKey,
-        remoteObjectPath,
         mediaInfo: {
           title: `Choukai JLPT N4 · Đề ${examCode}`,
           subtitle:
@@ -184,7 +182,6 @@ export function ChoukaiPlayer({
         {
           packId: "audio-n4-exams",
           entryKey: trackKey,
-          remoteObjectPath,
           mediaInfo: {
             title: `Choukai JLPT N4 · Đề ${examCode}`,
             subtitle: "Ôn nghe Shadowing",
@@ -316,11 +313,13 @@ export function ChoukaiPlayer({
 
       {state.status === "error" && (
         <p role="alert" className="text-sm text-destructive">
-          {state.errorCode === "autoplay-blocked"
-            ? "Trình duyệt chặn tự phát âm thanh. Hãy nhấn lại nút phát."
-            : state.errorCode === "auth-required"
-              ? "Hãy đăng nhập và xác nhận email để nghe trực tuyến hoặc tải gói Audio về máy."
-              : "Không phát được tệp âm thanh. Bạn có thể xem lại script nghe bên dưới."}
+          {state.errorCode === "missing-local-pack"
+            ? "Chưa cài gói audio cục bộ. Hãy vào Tài khoản → Gói mở rộng để nạp tệp .tar cá nhân trên máy, hoặc xem script nghe bên dưới."
+            : state.errorCode === "autoplay-blocked"
+              ? "Trình duyệt chặn tự phát âm thanh. Hãy nhấn lại nút phát."
+              : state.errorCode === "auth-required"
+                ? "Hãy đăng nhập và xác nhận email để nghe trực tuyến hoặc tải gói Audio về máy."
+                : "Không phát được tệp âm thanh. Bạn có thể xem lại script nghe bên dưới."}
         </p>
       )}
 

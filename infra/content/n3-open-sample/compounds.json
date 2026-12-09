@@ -1,0 +1,104 @@
+[
+ {
+  "id": "open-n3-compound-01",
+  "word": "確認",
+  "reading": "かくにん",
+  "hanViet": "XÁC NHẬN",
+  "meaning": "xác nhận, kiểm tra lại",
+  "components": [
+   {
+    "kanji": "確",
+    "hanViet": "XÁC",
+    "meaning": "chắc chắn, xác thực"
+   },
+   {
+    "kanji": "認",
+    "hanViet": "NHẬN",
+    "meaning": "công nhận, nhận biết"
+   }
+  ],
+  "kanjiIds": [
+   "open-n3-kanji-01",
+   "open-n3-kanji-02"
+  ],
+  "lessons": [
+   "1"
+  ]
+ },
+ {
+  "id": "open-n3-compound-02",
+  "word": "正確",
+  "reading": "せいかく",
+  "hanViet": "CHÍNH XÁC",
+  "meaning": "chính xác",
+  "components": [
+   {
+    "kanji": "正",
+    "hanViet": "CHÍNH",
+    "meaning": "đúng, ngay thẳng"
+   },
+   {
+    "kanji": "確",
+    "hanViet": "XÁC",
+    "meaning": "chắc chắn, xác thực"
+   }
+  ],
+  "kanjiIds": [
+   "open-n3-kanji-01"
+  ],
+  "lessons": [
+   "1"
+  ]
+ },
+ {
+  "id": "open-n3-compound-03",
+  "word": "節約",
+  "reading": "せつやく",
+  "hanViet": "TIẾT ƯỚC",
+  "meaning": "tiết kiệm",
+  "components": [
+   {
+    "kanji": "節",
+    "hanViet": "TIẾT",
+    "meaning": "mùa, tiết chế, đốt"
+   },
+   {
+    "kanji": "約",
+    "hanViet": "ƯỚC",
+    "meaning": "ước hẹn, tiết giảm, khoảng"
+   }
+  ],
+  "kanjiIds": [
+   "open-n3-kanji-03",
+   "open-n3-kanji-04"
+  ],
+  "lessons": [
+   "2"
+  ]
+ },
+ {
+  "id": "open-n3-compound-04",
+  "word": "季節",
+  "reading": "きせつ",
+  "hanViet": "QUÝ TIẾT",
+  "meaning": "mùa trong năm",
+  "components": [
+   {
+    "kanji": "季",
+    "hanViet": "QUÝ",
+    "meaning": "mùa, quý"
+   },
+   {
+    "kanji": "節",
+    "hanViet": "TIẾT",
+    "meaning": "mùa, tiết chế, đốt"
+   }
+  ],
+  "kanjiIds": [
+   "open-n3-kanji-03"
+  ],
+  "lessons": [
+   "2"
+  ]
+ }
+]

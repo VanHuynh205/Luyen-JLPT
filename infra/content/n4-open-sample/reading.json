@@ -1,0 +1,100 @@
+[
+ {
+  "id": "open-n4-reading-01",
+  "title": "Buổi đi bộ buổi sáng — 朝の散歩",
+  "length": "short",
+  "text": "私は毎朝六時に起きて、近くの公園を三十分歩きます。朝は空気がきれいで、車も少ないので、とても歩きやすいです。雨の日は外に出られないので、部屋で少し運動します。",
+  "textRuby": "{私|わたし}は{毎朝|まいあさ}{六時|ろくじ}に{起|お}きて、{近|ちか}くの{公園|こうえん}を{三十分|さんじゅっぷん}{歩|ある}きます。{朝|あさ}は{空気|くうき}がきれいで、{車|くるま}も{少|すく}ないので、とても{歩|ある}きやすいです。{雨|あめ}の{日|ひ}は{外|そと}に{出|で}られないので、{部屋|へや}で{少|すこ}し{運動|うんどう}します。",
+  "translation": "Mỗi sáng tôi dậy lúc sáu giờ và đi bộ ba mươi phút ở công viên gần nhà. Buổi sáng không khí trong lành và cũng ít xe cộ nên rất dễ đi bộ. Ngày mưa vì không thể ra ngoài nên tôi vận động một chút trong phòng.",
+  "vocabulary": [
+   {
+    "word": "公園",
+    "reading": "こうえん",
+    "meaning": "công viên"
+   },
+   {
+    "word": "空気",
+    "reading": "くうき",
+    "meaning": "không khí"
+   },
+   {
+    "word": "運動",
+    "reading": "うんどう",
+    "meaning": "vận động"
+   }
+  ],
+  "questions": [
+   {
+    "question": "筆者は晴れた朝に何をしますか。",
+    "choices": [
+     "近くの公園を三十分歩きます。",
+     "部屋で三十分休みます。",
+     "車で公園へ出かけます。",
+     "六時まで部屋で運動します。"
+    ],
+    "answerIndex": 0,
+    "explanation": "Đoạn văn viết「毎朝六時に起きて、近くの公園を三十分歩きます」→ mỗi sáng đi bộ 30 phút ở công viên gần nhà."
+   },
+   {
+    "question": "雨の日はどうしますか。",
+    "choices": [
+     "傘を持って公園を歩きます。",
+     "部屋で少し運動します。",
+     "七時まで寝ます。",
+     "車に乗って買い物へ行きます。"
+    ],
+    "answerIndex": 1,
+    "explanation": "Câu cuối ghi「雨の日は外に出られないので、部屋で少し運動します」→ ngày mưa thì vận động một chút trong phòng."
+   }
+  ]
+ },
+ {
+  "id": "open-n4-reading-02",
+  "title": "Chuẩn bị cho chuyến dã ngoại cuối tuần — 週末のピクニック",
+  "length": "medium",
+  "text": "今度の日曜日に、友だちと川の近くの公園へピクニックに行きます。前日の夕方に、おにぎりの材料を買って、飲み物を冷蔵庫で冷やしておくつもりです。当日は天気がよかったら、みんなでバドミントンもしてみたいです。帰る前にゴミを全部まとめて、安全な道を通って帰ります。",
+  "textRuby": "{今度|こんど}の{日曜日|にちようび}に、{友|とも}だちと{川|かわ}の{近|ちか}くの{公園|こうえん}へピクニックに{行|い}きます。{前日|ぜんじつ}の{夕方|ゆうがた}に、おにぎりの{材料|ざいりょう}を{買|か}って、{飲|の}み{物|もの}を{冷蔵庫|れいぞうこ}で{冷|ひ}やしておくつもりです。{当日|とうじつ}は{天気|てんき}がよかったら、みんなでバドミントンもしてみたいです。{帰|かえ}る{前|まえ}にゴミを{全部|ぜんぶ}まとめて、{安全|あんぜん}な{道|みち}を{通|とお}って{帰|かえ}ります。",
+  "translation": "Chủ nhật tới, tôi sẽ đi dã ngoại cùng bạn bè đến công viên gần sông. Chiều tối hôm trước, tôi định mua nguyên liệu làm cơm nắm và làm lạnh sẵn đồ uống trong tủ lạnh. Vào ngày hôm đó nếu thời tiết tốt, tôi muốn cùng mọi người thử chơi cả cầu lông nữa. Trước khi về, chúng tôi sẽ gom toàn bộ rác lại và đi qua con đường an toàn để về.",
+  "vocabulary": [
+   {
+    "word": "材料",
+    "reading": "ざいりょう",
+    "meaning": "nguyên liệu"
+   },
+   {
+    "word": "冷蔵庫",
+    "reading": "れいぞうこ",
+    "meaning": "tủ lạnh"
+   },
+   {
+    "word": "安全",
+    "reading": "あんぜん",
+    "meaning": "an toàn"
+   }
+  ],
+  "questions": [
+   {
+    "question": "前日の夕方に準備することは何ですか。",
+    "choices": [
+     "公園でバドミントンを練習します。",
+     "材料を買って飲み物を冷やしておきます。",
+     "川の近くでゴミを集めます。",
+     "友だちと日曜日の予定を変えます。"
+    ],
+    "answerIndex": 1,
+    "explanation": "Đoạn văn nêu「前日の夕方に、おにぎりの材料を買って、飲み物を冷蔵庫で冷やしておくつもりです」→ mua nguyên liệu và làm lạnh sẵn đồ uống."
+   },
+   {
+    "question": "帰る前にすることを正しく選んだものはどれですか。",
+    "choices": [
+     "飲み物を冷蔵庫に入れます。",
+     "新しいおにぎりを作ります。",
+     "ゴミを全部まとめます。",
+     "公園の売店で買い物をします。"
+    ],
+    "answerIndex": 2,
+    "explanation": "Câu cuối nêu「帰る前にゴミを全部まとめて、安全な道を通って帰ります」→ gom hết rác trước khi về."
+   }
+  ]
+ }
+]

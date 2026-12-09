@@ -214,9 +214,51 @@ export function buildExams(root: string): void {
   }
 }
 
-export function verifyExams(root: string): void {
-  const dataset = loadSourceExams(root);
+export interface VerifyExamsOptions {
+  expectedExamCount?: number;
+  expectedTotalQuestions?: number;
+}
+
+function collectExamTotalErrors(
+  dataset: PreparedDataset,
+  options?: VerifyExamsOptions,
+): string[] {
   const errors: string[] = [];
+  if (
+    options?.expectedExamCount !== undefined &&
+    dataset.prepared.length !== options.expectedExamCount
+  ) {
+    errors.push(
+      `Expected ${options.expectedExamCount} exams, got ${dataset.prepared.length}`,
+    );
+  }
+  const actualTotalQuestions = dataset.prepared.reduce(
+    (sum, item) => sum + item.entry.totalQuestions,
+    0,
+  );
+  if (
+    options?.expectedTotalQuestions !== undefined &&
+    actualTotalQuestions !== options.expectedTotalQuestions
+  ) {
+    errors.push(
+      `Expected ${options.expectedTotalQuestions} total exam questions, got ${actualTotalQuestions}`,
+    );
+  }
+  return errors;
+}
+
+export function assertExamDatasetTotals(
+  root: string,
+  options: VerifyExamsOptions,
+): void {
+  const dataset = loadSourceExams(root);
+  const errors = collectExamTotalErrors(dataset, options);
+  if (errors.length) throw new Error(errors.join("\n"));
+}
+
+export function verifyExams(root: string, options?: VerifyExamsOptions): void {
+  const dataset = loadSourceExams(root);
+  const errors: string[] = collectExamTotalErrors(dataset, options);
 
   const infraDir = join(root, "infra/packs/n4/exams");
   const publicDir = join(root, "frontend/public/packs/n4/exams");

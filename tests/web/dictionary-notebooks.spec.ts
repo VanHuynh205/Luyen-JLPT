@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
+import { N4_FIXTURE, isPersonalStudy } from "./packProfile";
 
 function isExternalUrl(urlString: string): boolean {
   try {
@@ -23,7 +24,7 @@ test.describe("Epic 11: Dictionary, Click-to-Lookup, Cloze Mining & Notebooks", 
       }
     });
 
-    await page.goto("/doc-hieu/reading-01");
+    await page.goto(`/doc-hieu/${N4_FIXTURE.readingId}`);
     const panel = page.locator('[data-ocid="reading_detail.passage.panel"]');
     await expect(panel).toBeVisible();
 
@@ -76,9 +77,7 @@ test.describe("Epic 11: Dictionary, Click-to-Lookup, Cloze Mining & Notebooks", 
     // Export .tsv and verify UTF-8 Japanese/Vietnamese + formula neutralization
     await page.locator('[data-ocid="notebooks.anki.button"]').click();
     const downloadPromise = page.waitForEvent("download");
-    await page
-      .getByRole("button", { name: /Xuất \.tsv/ })
-      .click();
+    await page.getByRole("button", { name: /Xuất \.tsv/ }).click();
     const download = await downloadPromise;
     const filePath = await download.path();
     expect(filePath).toBeTruthy();
@@ -99,15 +98,23 @@ test.describe("Epic 11: Dictionary, Click-to-Lookup, Cloze Mining & Notebooks", 
     await expect(page.locator('[data-ocid="nav.logo.link"]')).toBeVisible();
 
     await page.keyboard.press("Control+k");
-    const dialog = page.locator('[data-ocid="dictionary.global_search.dialog"]');
+    const dialog = page.locator(
+      '[data-ocid="dictionary.global_search.dialog"]',
+    );
     await expect(dialog).toBeVisible();
 
-    const input = dialog.locator('[data-ocid="dictionary.global_search.input"]');
-    await input.fill("hoc");
+    const input = dialog.locator(
+      '[data-ocid="dictionary.global_search.input"]',
+    );
+    await input.fill(N4_FIXTURE.globalSearchQuery);
 
-    const results = dialog.locator('[data-ocid="dictionary.search.results"] li');
+    const results = dialog.locator(
+      '[data-ocid="dictionary.search.results"] li',
+    );
     await expect(results.first()).toBeVisible();
-    await expect(results.first()).toContainText(/Từ vựng|Kanji|Từ ghép|Ngữ pháp/);
+    await expect(results.first()).toContainText(
+      /Từ vựng|Kanji|Từ ghép|Ngữ pháp/,
+    );
 
     const curriculumLink = results
       .first()
@@ -122,10 +129,16 @@ test.describe("Epic 11: Dictionary, Click-to-Lookup, Cloze Mining & Notebooks", 
   test("timed exam locks lookup during in_progress and unlocks click-to-lookup after submit", async ({
     page,
   }) => {
+    test.skip(
+      !isPersonalStudy,
+      "Requires personal-study JLPT N4 exam pack (n4-2023-07)",
+    );
     await page.goto("/luyen-de/n4-2023-07");
     await expect(page.locator('[data-ocid="exam_runner.page"]')).toBeVisible();
 
-    await page.locator('[data-ocid="exam_runner.start_section_button"]').click();
+    await page
+      .locator('[data-ocid="exam_runner.start_section_button"]')
+      .click();
     await expect(
       page.locator('[data-ocid="exam_runner.timer_bar"]'),
     ).toBeVisible();
@@ -142,7 +155,9 @@ test.describe("Epic 11: Dictionary, Click-to-Lookup, Cloze Mining & Notebooks", 
     ).toHaveCount(0);
 
     // Submit section -> review mode unlocks lookup tokens and Ctrl+K global search
-    await page.locator('[data-ocid="exam_runner.submit_section_button"]').click();
+    await page
+      .locator('[data-ocid="exam_runner.submit_section_button"]')
+      .click();
     await expect(
       page.locator('[data-ocid="exam_runner.section_result"]'),
     ).toBeVisible();

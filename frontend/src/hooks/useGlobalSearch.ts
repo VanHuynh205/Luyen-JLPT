@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 export function useGlobalSearch(
   query: string,
   limit = 20,
+  preferredReading?: string,
 ): {
   hits: UnifiedSearchHit[];
   hasExtDict: boolean;
@@ -56,8 +57,8 @@ export function useGlobalSearch(
 
   const hits = useMemo(() => {
     if (!index || !query.trim()) return [];
-    return index.search(query, limit);
-  }, [index, query, limit]);
+    return index.search(query, limit, preferredReading);
+  }, [index, query, limit, preferredReading]);
 
   return {
     hits,

@@ -26,7 +26,8 @@ export type AudioErrorCode =
   | "autoplay-blocked"
   | "missing-ja-voice"
   | "auth-required"
-  | "network";
+  | "network"
+  | "missing-local-pack";
 
 export interface AudioPlaybackState {
   status: "idle" | "loading" | "playing" | "paused" | "ended" | "error";

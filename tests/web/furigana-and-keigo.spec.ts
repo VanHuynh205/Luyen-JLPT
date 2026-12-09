@@ -1,9 +1,10 @@
 import { expect, test } from "./fixtures";
+import { N4_FIXTURE, isPersonalStudy } from "./packProfile";
 
 test("ReadingDetailPage renders audited furigana by default and persists toggle state", async ({
   page,
 }) => {
-  await page.goto("/doc-hieu/reading-01");
+  await page.goto(`/doc-hieu/${N4_FIXTURE.readingId}`);
   const panel = page.locator('[data-ocid="reading_detail.passage.panel"]');
   const alwaysBtn = page.locator(
     '[data-ocid="reading_detail.furigana.mode.always"]',
@@ -15,19 +16,19 @@ test("ReadingDetailPage renders audited furigana by default and persists toggle 
 
   const rtTags = panel.locator("ruby rt");
   expect(await rtTags.count()).toBeGreaterThan(5);
-  await expect(rtTags.first()).toHaveText("たなか");
+  await expect(rtTags.first()).toHaveText(N4_FIXTURE.readingFirstRt);
 
   await offBtn.click();
   await expect(offBtn).toHaveAttribute("aria-pressed", "true");
   await expect(rtTags).toHaveCount(0);
-  await expect(panel).toContainText("田中さんへ");
+  await expect(panel).toContainText(N4_FIXTURE.readingPlainSnippet);
 
   await page.reload();
   await expect(offBtn).toHaveAttribute("aria-pressed", "true");
   await expect(panel.locator("ruby rt")).toHaveCount(0);
 
   // Shared per-level preference stays off on GrammarDetailPage as well
-  await page.goto("/ngu-phap/grammar-G001");
+  await page.goto(`/ngu-phap/${N4_FIXTURE.grammarId}`);
   const grammarOff = page.locator(
     '[data-ocid="grammar_detail.furigana.mode.off"]',
   );
@@ -36,7 +37,7 @@ test("ReadingDetailPage renders audited furigana by default and persists toggle 
     page.locator('[data-ocid="grammar_detail.examples.list"] ruby rt'),
   ).toHaveCount(0);
 
-  await page.goto("/doc-hieu/reading-01");
+  await page.goto(`/doc-hieu/${N4_FIXTURE.readingId}`);
   await alwaysBtn.click();
   await expect(alwaysBtn).toHaveAttribute("aria-pressed", "true");
   expect(await panel.locator("ruby rt").count()).toBeGreaterThan(5);
@@ -45,7 +46,7 @@ test("ReadingDetailPage renders audited furigana by default and persists toggle 
 test("GrammarDetailPage toggles furigana on examples and preserves 4 core sections without quiz", async ({
   page,
 }) => {
-  await page.goto("/ngu-phap/grammar-G001");
+  await page.goto(`/ngu-phap/${N4_FIXTURE.grammarId}`);
   await expect(page.locator('[data-ocid="grammar_detail.page"]')).toBeVisible();
 
   await expect(page.locator("#cach-chia")).toBeVisible();
@@ -64,12 +65,17 @@ test("GrammarDetailPage toggles furigana on examples and preserves 4 core sectio
   );
   const offBtn = page.locator('[data-ocid="grammar_detail.furigana.mode.off"]');
   await expect(alwaysBtn).toHaveAttribute("aria-pressed", "true");
-  await expect(examplesList.locator("ruby rt")).toHaveText(["さいふ"]);
+  if (isPersonalStudy) {
+    await expect(examplesList.locator("ruby rt")).toHaveText(["さいふ"]);
+  } else {
+    expect(await examplesList.locator("ruby rt").count()).toBeGreaterThan(0);
+    await expect(examplesList.locator("ruby rt").first()).toHaveText("で");
+  }
 
   await offBtn.click();
   await expect(offBtn).toHaveAttribute("aria-pressed", "true");
   await expect(examplesList.locator("ruby rt")).toHaveCount(0);
-  await expect(examplesList).toContainText("財布をなくしたんですか。");
+  await expect(examplesList).toContainText(N4_FIXTURE.grammarExamplePlain);
 });
 
 test("GrammarKeigoPage marks all non-dash Japanese keigo cells with lang=ja", async ({
@@ -78,14 +84,15 @@ test("GrammarKeigoPage marks all non-dash Japanese keigo cells with lang=ja", as
   await page.goto("/ngu-phap/kinh-ngu");
   await expect(page.locator('[data-ocid="grammar_keigo.page"]')).toBeVisible();
 
+  const expectedKeigoCount = isPersonalStudy ? 17 : 2;
   const items = page.locator('[data-ocid^="grammar_keigo.item."]');
-  await expect(items).toHaveCount(17);
+  await expect(items).toHaveCount(expectedKeigoCount);
 
   const valueCells = page.locator(
     '[data-ocid^="grammar_keigo.item."] table tbody tr td:nth-child(2)',
   );
   const cellCount = await valueCells.count();
-  expect(cellCount).toBe(17 * 4);
+  expect(cellCount).toBe(expectedKeigoCount * 4);
 
   let checkedKenjogoI = 0;
   let checkedKenjogoII = 0;
@@ -100,7 +107,9 @@ test("GrammarKeigoPage marks all non-dash Japanese keigo cells with lang=ja", as
   }
 
   expect(checkedKenjogoI).toBeGreaterThan(0);
-  expect(checkedKenjogoII).toBeGreaterThan(0);
+  if (isPersonalStudy) {
+    expect(checkedKenjogoII).toBeGreaterThan(0);
+  }
 });
 
 test("360px mobile layout keeps furigana toggle >= 44px without horizontal overflow", async ({
@@ -108,13 +117,17 @@ test("360px mobile layout keeps furigana toggle >= 44px without horizontal overf
 }) => {
   await page.setViewportSize({ width: 360, height: 640 });
 
-  await page.goto("/doc-hieu/reading-01");
+  await page.goto(`/doc-hieu/${N4_FIXTURE.readingId}`);
   await expect(
     page.locator('[data-ocid="reading_detail.passage.panel"]'),
   ).toBeVisible();
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBe(360);
+  await expect(page.locator("main > div").first()).toHaveCSS(
+    "transform",
+    "none",
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360,
+  );
   expect(
     (
       await page
@@ -123,13 +136,17 @@ test("360px mobile layout keeps furigana toggle >= 44px without horizontal overf
     )?.height,
   ).toBeGreaterThanOrEqual(44);
 
-  await page.goto("/ngu-phap/grammar-G001");
+  await page.goto(`/ngu-phap/${N4_FIXTURE.grammarId}`);
   await expect(
     page.locator('[data-ocid="grammar_detail.examples.list"]'),
   ).toBeVisible();
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBe(360);
+  await expect(page.locator("main > div").first()).toHaveCSS(
+    "transform",
+    "none",
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360,
+  );
   expect(
     (
       await page

@@ -1,14 +1,15 @@
 import { expect, test } from "./fixtures";
+import { N4_FIXTURE } from "./packProfile";
 
 test("Adaptive Furigana hides mastered kanji/words on ReadingDetailPage and supports tap-to-peek", async ({
   page,
 }) => {
-  await page.goto("/doc-hieu/reading-01");
+  await page.goto(`/doc-hieu/${N4_FIXTURE.readingId}`);
   const panel = page.locator('[data-ocid="reading_detail.passage.panel"]');
   await expect(panel).toBeVisible();
 
-  // Seed a mastered FSRS kanji card for 田中 (田 and 中) directly into IndexedDB luyen-jlpt.srsCards
-  await page.evaluate(async () => {
+  // Seed a mastered FSRS vocab card appearing in the passage directly into IndexedDB luyen-jlpt.srsCards
+  await page.evaluate(async (masteredWord) => {
     const req = indexedDB.open("luyen-jlpt");
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       req.onsuccess = () => resolve(req.result);
@@ -29,8 +30,7 @@ test("Adaptive Furigana hides mastered kanji/words on ReadingDetailPage and supp
       r.onerror = () => reject(r.error);
     });
     const n4Pack = packs.find((p) => p.level === "n4")?.pack;
-    // Find any vocab word that appears as a ruby base in reading-01 (e.g. 会議, 昨日, 会社, etc.)
-    const targetVocab = n4Pack?.vocabulary.find((v) => v.word === "会議");
+    const targetVocab = n4Pack?.vocabulary.find((v) => v.word === masteredWord);
     const tx = db.transaction("srsCards", "readwrite");
     if (targetVocab) {
       tx.objectStore("srsCards").put({
@@ -53,7 +53,7 @@ test("Adaptive Furigana hides mastered kanji/words on ReadingDetailPage and supp
       tx.onerror = () => reject(tx.error);
     });
     db.close();
-  });
+  }, N4_FIXTURE.readingMasteredWord);
 
   await page.reload();
   await expect(panel).toBeVisible();
@@ -61,7 +61,9 @@ test("Adaptive Furigana hides mastered kanji/words on ReadingDetailPage and supp
   expect(alwaysRtCount).toBeGreaterThan(5);
 
   // Switch to adaptive mode ("Thông minh")
-  await page.locator('[data-ocid="reading_detail.furigana.mode.adaptive"]').click();
+  await page
+    .locator('[data-ocid="reading_detail.furigana.mode.adaptive"]')
+    .click();
   await expect(
     page.locator('[data-ocid="reading_detail.furigana.mode.adaptive"]'),
   ).toHaveAttribute("aria-pressed", "true");

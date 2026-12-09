@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { N4_FIXTURE } from "./packProfile";
 
 test("flips flashcard, displays 4 FSRS buttons with interval hints, supports keyboard 1-4 and updates due count offline", async ({
   page,
@@ -29,11 +30,15 @@ test("flips flashcard, displays 4 FSRS buttons with interval hints, supports key
   await expect(
     page.locator('[data-ocid="flashcard.status_badge"]').first(),
   ).toContainText("Đã thuộc");
-  await expect(page.getByText("1/1182", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(`1/${N4_FIXTURE.vocabTotal}`, { exact: true }),
+  ).toBeVisible();
 
   await context.setOffline(false);
   await page.reload();
-  await expect(page.getByText("1/1182", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(`1/${N4_FIXTURE.vocabTotal}`, { exact: true }),
+  ).toBeVisible();
 
   await page.goto("/");
   await expect(page.locator('[data-ocid="home.progress.panel"]')).toBeVisible();

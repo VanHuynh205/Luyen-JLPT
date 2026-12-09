@@ -67,7 +67,7 @@
   "title": "Thông báo của thư viện — 図書館からのお知らせ",
   "length": "short",
   "text": "市立図書館からのお知らせ\n図書館は毎週月曜日が休みです。ほかの日は、午前九時から午後七時まで開いています。本は一人十冊まで、二週間借りることができます。借りた本を返すのが遅れた場合は、一週間、新しい本を借りることができません。館内で食べたり飲んだりしないでください。",
-  "translation": "Thông báo từ Thư viện Thành phố\nThư viện nghỉ vào thứ Hai hằng tuần. Các ngày khác mở cửa từ 9 giờ sáng đến 7 giờ tối. Mỗi người có thể mượn tối đa 10 cuốn sách trong 2 tuần. Trường hợp trả sách muộn, bạn sẽ không được mượn sách mới trong một tuần. Vui lòng không ăn uống trong thư viện.",
+  "translation": "Thông báo từ Thư viện Thành phố\nThư viện nghỉ vào thứ Hai hằng tuần. Các ngày khác mở cửa từ 9 giờ sáng đến 7 giờ tối. Mỗi người có thể mượn tối đa 10 cuốn sách trong 2 tuần. Trường hợp trả muộn sách đã mượn, không thể mượn sách mới trong một tuần. Vui lòng không ăn hay uống trong thư viện.",
   "vocabulary": [
    {
     "word": "お知らせ",
@@ -115,7 +115,7 @@
      "十冊しか借りることができません。"
     ],
     "answerIndex": 2,
-    "explanation": "Thông báo ghi「一週間、新しい本を借りることができません」→ không được mượn sách mới trong một tuần. Không hề nhắc đến tiền phạt."
+    "explanation": "Thông báo ghi「一週間、新しい本を借りることができません」→ không thể mượn sách mới trong một tuần. Không nhắc đến tiền phạt."
    },
    {
     "question": "このお知らせについて、正しいものはどれですか。",
@@ -126,7 +126,7 @@
      "火曜日の午後六時に図書館に行くことができます。"
     ],
     "answerIndex": 3,
-    "explanation": "Thứ Ba không phải ngày nghỉ và 6 giờ chiều vẫn trong giờ mở cửa (đến 7 giờ tối). Thứ Hai nghỉ, tối đa 10 cuốn, và cấm ăn uống."
+    "explanation": "Thứ Ba không phải ngày nghỉ và 6 giờ chiều vẫn trong giờ mở cửa (đến 7 giờ tối). Thứ Hai nghỉ, tối đa 10 cuốn, và không được ăn hay uống."
    }
   ]
  }

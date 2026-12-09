@@ -1,0 +1,20 @@
+[
+ {
+  "id": "open-n3-comparison-01",
+  "group": "Nguyên nhân tích cực và tiêu cực",
+  "patterns": "～おかげで／～せいで",
+  "distinction": "～おかげで dùng cho kết quả tốt kèm lòng biết ơn; ～せいで dùng cho kết quả xấu hoặc đáng tiếc",
+  "whenToUse": "Chọn ～おかげで khi muốn nhấn mạnh lợi ích đạt được; chọn ～せいで khi nguyên nhân gây ra rắc rối.",
+  "exampleJa": "早起きしたおかげで、ゆっくり朝食を食べられた。／寝坊したせいで、バスに乗り遅れた。",
+  "exampleVi": "Nhờ dậy sớm nên tôi đã có thể ăn sáng thong thả.／Tại ngủ quên nên tôi đã lỡ xe buýt."
+ },
+ {
+  "id": "open-n3-comparison-02",
+  "group": "Tranh thủ thời điểm và kết quả đạt được",
+  "patterns": "～うちに／～おかげで",
+  "distinction": "～うちに tập trung vào khoảng thời gian trước khi trạng thái thay đổi; ～おかげで tập trung vào quan hệ nguyên nhân–kết quả tốt",
+  "whenToUse": "Dùng ～うちに khi nhắc cần làm ngay lúc điều kiện còn giữ nguyên; dùng ～おかげで khi nhìn lại thành quả sau đó.",
+  "exampleJa": "熱いうちにスープを飲みます。／温かいスープのおかげで体が温まりました。",
+  "exampleVi": "Tôi uống súp lúc còn nóng.／Nhờ súp ấm mà cơ thể đã ấm lên."
+ }
+]

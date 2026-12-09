@@ -1,0 +1,18 @@
+[
+ {
+  "id": "open-n4-verbpair-01",
+  "transitiveJa": "荷物を届ける",
+  "transitiveKana": "にもつをとどける",
+  "intransitiveJa": "荷物が届く",
+  "intransitiveKana": "にもつがとどく",
+  "meaning": "giao hành lý → hành lý được giao tới"
+ },
+ {
+  "id": "open-n4-verbpair-02",
+  "transitiveJa": "窓を閉める",
+  "transitiveKana": "まどをしめる",
+  "intransitiveJa": "窓が閉まる",
+  "intransitiveKana": "まどがしまる",
+  "meaning": "đóng cửa sổ → cửa sổ đóng lại"
+ }
+]

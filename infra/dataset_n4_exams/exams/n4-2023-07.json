@@ -27,8 +27,18 @@
               "number": 1,
               "prompt": "わたしの車はあの[[白い]]のです。",
               "promptRuby": "わたしの{車|くるま}はあの[[{白|しろ}い]]のです。",
-              "choices": ["しろい", "くろい", "あおい", "あかい"],
-              "choicesRuby": ["しろい", "くろい", "あおい", "あかい"],
+              "choices": [
+                "しろい",
+                "くろい",
+                "あおい",
+                "あかい"
+              ],
+              "choicesRuby": [
+                "しろい",
+                "くろい",
+                "あおい",
+                "あかい"
+              ],
               "answerIndex": 0,
               "answerSource": "official_key",
               "translation": "Xe của tôi là chiếc màu trắng kia.",
@@ -39,8 +49,18 @@
               "number": 2,
               "prompt": "[[最近]]、とても忙しいです。",
               "promptRuby": "[[{最近|さいきん}]]、とても{忙|いそが}しいです。",
-              "choices": ["さいしん", "すいきん", "さいきん", "すいしん"],
-              "choicesRuby": ["さいしん", "すいきん", "さいきん", "すいしん"],
+              "choices": [
+                "さいしん",
+                "すいきん",
+                "さいきん",
+                "すいしん"
+              ],
+              "choicesRuby": [
+                "さいしん",
+                "すいきん",
+                "さいきん",
+                "すいしん"
+              ],
               "answerIndex": 2,
               "answerSource": "official_key",
               "translation": "Dạo gần đây, tôi rất bận.",
@@ -51,11 +71,21 @@
               "number": 3,
               "prompt": "とてもきれいな[[色]]ですね。",
               "promptRuby": "とてもきれいな[[{色|いろ}]]ですね。",
-              "choices": ["いろ", "おと", "とり", "ほし"],
-              "choicesRuby": ["いろ", "おと", "とり", "ほし"],
+              "choices": [
+                "いろ",
+                "おと",
+                "とり",
+                "ほし"
+              ],
+              "choicesRuby": [
+                "いろ",
+                "おと",
+                "とり",
+                "ほし"
+              ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Màu sắc đẹp quá nhỉ.",
+              "translation": "Màu sắc rất đẹp nhỉ.",
               "explanation": "「色」（âm Hán Việt: SẮC）đọc là いろ, nghĩa là màu sắc. Các từ khác: おと (音 - âm thanh), とり (鳥 - chim), ほし (星 - ngôi sao)."
             },
             {
@@ -63,11 +93,21 @@
               "number": 4,
               "prompt": "少しお金が[[足りません]]でした。",
               "promptRuby": "{少|すこ}しお{金|かね}が[[{足|た}りません]]でした。",
-              "choices": ["あしりません", "たりません", "だりません", "あじりません"],
-              "choicesRuby": ["あしりません", "たりません", "だりません", "あじりません"],
+              "choices": [
+                "あしりません",
+                "たりません",
+                "だりません",
+                "あじりません"
+              ],
+              "choicesRuby": [
+                "あしりません",
+                "たりません",
+                "だりません",
+                "あじりません"
+              ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Đã bị thiếu một chút tiền.",
+              "translation": "Thiếu một chút tiền.",
               "explanation": "「足りません」là dạng phủ định lịch sự của động từ「足りる」（âm Hán Việt: TÚC）, đọc là たりません (không có biến âm đục thành だりません), nghĩa là không đủ, thiếu."
             },
             {
@@ -75,11 +115,21 @@
               "number": 5,
               "prompt": "あしたはちょっと[[都合]]が悪いです。",
               "promptRuby": "あしたはちょっと[[{都合|つごう}]]が{悪|わる}いです。",
-              "choices": ["つあい", "つごう", "とごう", "とあい"],
-              "choicesRuby": ["つあい", "つごう", "とごう", "とあい"],
+              "choices": [
+                "つあい",
+                "つごう",
+                "とごう",
+                "とあい"
+              ],
+              "choicesRuby": [
+                "つあい",
+                "つごう",
+                "とごう",
+                "とあい"
+              ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Ngày mai thì hơi bất tiện một chút.",
+              "translation": "Ngày mai hơi không tiện một chút.",
               "explanation": "「都合」（âm Hán Việt: ĐÔ HỢP）đọc là つごう, nghĩa là sự thuận tiện, lịch trình. Cụm「都合が悪い」nghĩa là không tiện, bận."
             },
             {
@@ -87,8 +137,18 @@
               "number": 6,
               "prompt": "わたしは８時に[[着きました]]。",
               "promptRuby": "わたしは８{時|じ}に[[{着|つ}きました]]。",
-              "choices": ["ききました", "ひきました", "おきました", "つきました"],
-              "choicesRuby": ["ききました", "ひきました", "おきました", "つきました"],
+              "choices": [
+                "ききました",
+                "ひきました",
+                "おきました",
+                "つきました"
+              ],
+              "choicesRuby": [
+                "ききました",
+                "ひきました",
+                "おきました",
+                "つきました"
+              ],
               "answerIndex": 3,
               "answerSource": "official_key",
               "translation": "Tôi đã đến lúc 8 giờ.",
@@ -99,8 +159,18 @@
               "number": 7,
               "prompt": "その[[糸]]をとってください。",
               "promptRuby": "その[[{糸|いと}]]をとってください。",
-              "choices": ["はり", "しお", "いと", "さら"],
-              "choicesRuby": ["はり", "しお", "いと", "さら"],
+              "choices": [
+                "はり",
+                "しお",
+                "いと",
+                "さら"
+              ],
+              "choicesRuby": [
+                "はり",
+                "しお",
+                "いと",
+                "さら"
+              ],
               "answerIndex": 2,
               "answerSource": "official_key",
               "translation": "Hãy lấy giúp tôi sợi chỉ đó.",
@@ -119,8 +189,18 @@
               "number": 8,
               "prompt": "たなかさんは友だちを[[まって]]います。",
               "promptRuby": "たなかさんは{友|とも}だちを[[まって]]います。",
-              "choices": ["侍って", "持って", "特って", "待って"],
-              "choicesRuby": ["{侍|じ}って", "{持|も}って", "{特|とく}って", "{待|ま}って"],
+              "choices": [
+                "侍って",
+                "持って",
+                "特って",
+                "待って"
+              ],
+              "choicesRuby": [
+                "{侍|じ}って",
+                "{持|も}って",
+                "{特|とく}って",
+                "{待|ま}って"
+              ],
               "answerIndex": 3,
               "answerSource": "official_key",
               "translation": "Anh Tanaka đang đợi bạn.",
@@ -131,8 +211,18 @@
               "number": 9,
               "prompt": "あそこにいるのはわたしの[[あに]]です。",
               "promptRuby": "あそこにいるのはわたしの[[あに]]です。",
-              "choices": ["姉", "兄", "弟", "妹"],
-              "choicesRuby": ["{姉|あね}", "{兄|あに}", "{弟|おとうと}", "{妹|いもうと}"],
+              "choices": [
+                "姉",
+                "兄",
+                "弟",
+                "妹"
+              ],
+              "choicesRuby": [
+                "{姉|あね}",
+                "{兄|あに}",
+                "{弟|おとうと}",
+                "{妹|いもうと}"
+              ],
               "answerIndex": 1,
               "answerSource": "official_key",
               "translation": "Người đang ở đằng kia là anh trai của tôi.",
@@ -143,8 +233,18 @@
               "number": 10,
               "prompt": "あしたは[[こうじょう]]を見学します。",
               "promptRuby": "あしたは[[こうじょう]]を{見学|けんがく}します。",
-              "choices": ["公場", "公湯", "工湯", "工場"],
-              "choicesRuby": ["{公|こう}{場|じょう}", "{公|こう}{湯|ゆ}", "{工|こう}{湯|ゆ}", "{工場|こうじょう}"],
+              "choices": [
+                "公場",
+                "公湯",
+                "工湯",
+                "工場"
+              ],
+              "choicesRuby": [
+                "{公|こう}{場|じょう}",
+                "{公|こう}{湯|ゆ}",
+                "{工|こう}{湯|ゆ}",
+                "{工場|こうじょう}"
+              ],
               "answerIndex": 3,
               "answerSource": "official_key",
               "translation": "Ngày mai tôi sẽ đi tham quan nhà máy.",
@@ -155,8 +255,18 @@
               "number": 11,
               "prompt": "前より少し[[よわく]]なりました。",
               "promptRuby": "{前|まえ}より{少|すこ}し[[よわく]]なりました。",
-              "choices": ["弱く", "強く", "軽く", "重く"],
-              "choicesRuby": ["{弱|よわ}く", "{強|つよ}く", "{軽|かる}く", "{重|おも}く"],
+              "choices": [
+                "弱く",
+                "強く",
+                "軽く",
+                "重く"
+              ],
+              "choicesRuby": [
+                "{弱|よわ}く",
+                "{強|つよ}く",
+                "{軽|かる}く",
+                "{重|おも}く"
+              ],
               "answerIndex": 0,
               "answerSource": "official_key",
               "translation": "Đã trở nên yếu hơn một chút so với trước đây.",
@@ -167,11 +277,21 @@
               "number": 12,
               "prompt": "わたしはアルバイトの[[けいけん]]がありません。",
               "promptRuby": "わたしはアルバイトの[[けいけん]]がありません。",
-              "choices": ["径験", "経検", "経験", "径検"],
-              "choicesRuby": ["{径|けい}{験|けん}", "{経|けい}{検|けん}", "{経験|けいけん}", "{径|けい}{検|けん}"],
+              "choices": [
+                "径験",
+                "経検",
+                "経験",
+                "径検"
+              ],
+              "choicesRuby": [
+                "{径|けい}{験|けん}",
+                "{経|けい}{検|けん}",
+                "{経験|けいけん}",
+                "{径|けい}{検|けん}"
+              ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Tôi chưa có kinh nghiệm làm thêm.",
+              "translation": "Tôi không có kinh nghiệm làm thêm.",
               "explanation": "けいけん (kinh nghiệm) viết là「経験」（âm Hán Việt: KINH NGHIỆM）. Chú ý bộ 糸 ở chữ「経」và bộ 馬 ở chữ「験」."
             }
           ]
@@ -187,8 +307,18 @@
               "number": 13,
               "prompt": "きのうつくったカレーを（　）であたためてたべました。",
               "promptRuby": "きのうつくったカレーを（　）であたためてたべました。",
-              "choices": ["レンジ", "エプロン", "ペットボトル", "メニュー"],
-              "choicesRuby": ["レンジ", "エプロン", "ペットボトル", "メニュー"],
+              "choices": [
+                "レンジ",
+                "エプロン",
+                "ペットボトル",
+                "メニュー"
+              ],
+              "choicesRuby": [
+                "レンジ",
+                "エプロン",
+                "ペットボトル",
+                "メニュー"
+              ],
               "answerIndex": 0,
               "answerSource": "official_key",
               "translation": "Tôi đã hâm nóng món cà ri làm từ hôm qua bằng lò vi sóng rồi ăn.",
@@ -199,8 +329,18 @@
               "number": 14,
               "prompt": "どこにりょこうに行くか、クラスのみんなに（　）を聞いて、決めました。",
               "promptRuby": "どこにりょこうに{行|い}くか、クラスのみんなに（　）を{聞|き}いて、{決|き}めました。",
-              "choices": ["そうだん", "さんせい", "しつもん", "いけん"],
-              "choicesRuby": ["そうだん", "さんせい", "しつもん", "いけん"],
+              "choices": [
+                "そうだん",
+                "さんせい",
+                "しつもん",
+                "いけん"
+              ],
+              "choicesRuby": [
+                "そうだん",
+                "さんせい",
+                "しつもん",
+                "いけん"
+              ],
               "answerIndex": 3,
               "answerSource": "official_key",
               "translation": "Sau khi hỏi ý kiến mọi người trong lớp xem nên đi du lịch ở đâu, chúng tôi đã quyết định.",
@@ -211,8 +351,18 @@
               "number": 15,
               "prompt": "先週買ったベッドが今日いえに（　）。",
               "promptRuby": "{先週|せんしゅう}{買|か}ったベッドが{今日|きょう}いえに（　）。",
-              "choices": ["むかいました", "うごきました", "とどきました", "よりました"],
-              "choicesRuby": ["むかいました", "うごきました", "とどきました", "よりました"],
+              "choices": [
+                "むかいました",
+                "うごきました",
+                "とどきました",
+                "よりました"
+              ],
+              "choicesRuby": [
+                "むかいました",
+                "うごきました",
+                "とどきました",
+                "よりました"
+              ],
               "answerIndex": 2,
               "answerSource": "official_key",
               "translation": "Chiếc giường mua tuần trước hôm nay đã được giao tới nhà.",
@@ -223,8 +373,18 @@
               "number": 16,
               "prompt": "１２時を（　）ので、ひるやすみにしましょう。",
               "promptRuby": "１２{時|じ}を（　）ので、ひるやすみにしましょう。",
-              "choices": ["わたった", "とおった", "すすんだ", "すぎた"],
-              "choicesRuby": ["わたった", "とおった", "すすんだ", "すぎた"],
+              "choices": [
+                "わたった",
+                "とおった",
+                "すすんだ",
+                "すぎた"
+              ],
+              "choicesRuby": [
+                "わたった",
+                "とおった",
+                "すすんだ",
+                "すぎた"
+              ],
               "answerIndex": 3,
               "answerSource": "official_key",
               "translation": "Vì đã quá 12 giờ rồi nên chúng ta nghỉ trưa thôi.",
@@ -235,11 +395,21 @@
               "number": 17,
               "prompt": "今日は人が少ないので、１０こあれば（　）です。",
               "promptRuby": "{今日|きょう}は{人|ひと}が{少|すく}ないので、１０こあれば（　）です。",
-              "choices": ["じゅう", "じゅうぶん", "だいじ", "ひつよう"],
-              "choicesRuby": ["じゅう", "じゅうぶん", "だいじ", "ひつよう"],
+              "choices": [
+                "じゅう",
+                "じゅうぶん",
+                "だいじ",
+                "ひつよう"
+              ],
+              "choicesRuby": [
+                "じゅう",
+                "じゅうぶん",
+                "だいじ",
+                "ひつよう"
+              ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Hôm nay ít người nên chỉ cần có 10 cái là đủ rồi.",
+              "translation": "Hôm nay ít người nên nếu có 10 cái là đủ.",
               "explanation": "「十分です」（じゅうぶんです - đủ, đầy đủ）phù hợp với ngữ cảnh ít người nên 10 cái là đủ. だいじ (quan trọng), ひつよう (cần thiết)."
             },
             {
@@ -247,8 +417,18 @@
               "number": 18,
               "prompt": "子どものころおとうととけんかしてよく父に（　）。",
               "promptRuby": "{子|こ}どものころおとうととけんかしてよく{父|ちち}に（　）。",
-              "choices": ["たのまれました", "ほめられました", "しかられました", "さそわれました"],
-              "choicesRuby": ["たのまれました", "ほめられました", "しかられました", "さそわれました"],
+              "choices": [
+                "たのまれました",
+                "ほめられました",
+                "しかられました",
+                "さそわれました"
+              ],
+              "choicesRuby": [
+                "たのまれました",
+                "ほめられました",
+                "しかられました",
+                "さそわれました"
+              ],
               "answerIndex": 2,
               "answerSource": "official_key",
               "translation": "Hồi nhỏ vì cãi nhau với em trai nên tôi thường bị bố mắng.",
@@ -259,8 +439,18 @@
               "number": 19,
               "prompt": "たくさん買い物をしたので、さいふに５００円しか（　）いません。",
               "promptRuby": "たくさん{買|か}い{物|もの}をしたので、さいふに５００{円|えん}しか（　）いません。",
-              "choices": ["ふりこんで", "のこって", "はらって", "ひきだして"],
-              "choicesRuby": ["ふりこんで", "のこって", "はらって", "ひきだして"],
+              "choices": [
+                "ふりこんで",
+                "のこって",
+                "はらって",
+                "ひきだして"
+              ],
+              "choicesRuby": [
+                "ふりこんで",
+                "のこって",
+                "はらって",
+                "ひきだして"
+              ],
               "answerIndex": 1,
               "answerSource": "official_key",
               "translation": "Vì đã mua sắm nhiều nên trong ví chỉ còn lại 500 yên thôi.",
@@ -271,8 +461,18 @@
               "number": 20,
               "prompt": "えさをやったり、さんぽにつれていったり、毎日犬の（　）をしています。",
               "promptRuby": "えさをやったり、さんぽにつれていったり、{毎日|まいにち}{犬|いぬ}の（　）をしています。",
-              "choices": ["せわ", "うんどう", "ようい", "しゅうかん"],
-              "choicesRuby": ["せわ", "うんどう", "ようい", "しゅうかん"],
+              "choices": [
+                "せわ",
+                "うんどう",
+                "ようい",
+                "しゅうかん"
+              ],
+              "choicesRuby": [
+                "せわ",
+                "うんどう",
+                "ようい",
+                "しゅうかん"
+              ],
               "answerIndex": 0,
               "answerSource": "official_key",
               "translation": "Cho ăn rồi dắt đi dạo, ngày nào tôi cũng chăm sóc cho chú chó.",
@@ -305,7 +505,7 @@
               ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Cái bàn này bị bẩn rồi nhỉ.",
+              "translation": "Cái bàn này bị bẩn nhỉ.",
               "explanation": "「汚れています」（よごれています - bị bẩn, dơ）gần nghĩa nhất với「きたないですね」（bẩn, dơ）. Các đáp án khác: ふるい (cũ), きれい (sạch/đẹp), あたらしい (mới)."
             },
             {
@@ -371,7 +571,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Có rất nhiều quy tắc.",
+              "translation": "Có nhiều quy tắc.",
               "explanation": "「きそく」（規則 - quy tắc, nội quy）đồng nghĩa với từ Katakana「ルール」(rule - quy tắc). Các từ khác: アイデア (ý tưởng), チャンス (cơ hội), アルバイト (việc làm thêm)."
             }
           ]
@@ -401,7 +601,7 @@
               ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "ねつ (cơn sốt) — Từ sáng đầu tôi đã đau và lại còn bị sốt nữa.",
+              "translation": "ねつ (cơn sốt) — Từ sáng tôi bị đau đầu và cũng có sốt nữa.",
               "explanation": "「熱がある」（ねつがある）chỉ triệu chứng cơ thể bị sốt, không dùng để tả thời tiết nóng ngoài trời, đồ ăn nóng hay cốc nước nóng (những trường hợp đó dùng あつい・あたたかい)."
             },
             {
@@ -492,8 +692,18 @@
               "number": 1,
               "prompt": "わたしはよく仕事（　）飛行機に乗ります。",
               "promptRuby": "わたしはよく{仕事|しごと}（　）{飛行機|ひこうき}に{乗|の}ります。",
-              "choices": ["と", "で", "が", "を"],
-              "choicesRuby": ["と", "で", "が", "を"],
+              "choices": [
+                "と",
+                "で",
+                "が",
+                "を"
+              ],
+              "choicesRuby": [
+                "と",
+                "で",
+                "が",
+                "を"
+              ],
               "answerIndex": 1,
               "answerSource": "official_key",
               "translation": "Tôi thường đi máy bay vì công việc.",
@@ -504,11 +714,21 @@
               "number": 2,
               "prompt": "今朝、いなかにいる母（　）荷物がとどきました。",
               "promptRuby": "{今朝|けさ}、いなかにいる{母|はは}（　）{荷物|にもつ}がとどきました。",
-              "choices": ["で", "と", "を", "から"],
-              "choicesRuby": ["で", "と", "を", "から"],
+              "choices": [
+                "で",
+                "と",
+                "を",
+                "から"
+              ],
+              "choicesRuby": [
+                "で",
+                "と",
+                "を",
+                "から"
+              ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "Sáng nay, hành lý/bưu kiện từ mẹ ở quê đã gửi tới.",
+              "translation": "Sáng nay, bưu kiện từ mẹ ở quê đã gửi tới.",
               "explanation": "Trợ từ「から」chỉ người gửi hoặc điểm xuất phát (母から届く = được gửi tới từ mẹ)."
             },
             {
@@ -516,8 +736,18 @@
               "number": 3,
               "prompt": "（教室で）\n先生「じゃあ、一人（　）じこしょうかいをしてください。」",
               "promptRuby": "（{教室|きょうしつ}で）\n{先生|せんせい}「じゃあ、{一人|ひとり}（　）じこしょうかいをしてください。」",
-              "choices": ["など", "ずつ", "しか", "も"],
-              "choicesRuby": ["など", "ずつ", "しか", "も"],
+              "choices": [
+                "など",
+                "ずつ",
+                "しか",
+                "も"
+              ],
+              "choicesRuby": [
+                "など",
+                "ずつ",
+                "しか",
+                "も"
+              ],
               "answerIndex": 1,
               "answerSource": "official_key",
               "translation": "(Trong lớp học)\nGiáo viên: \"Vậy thì, từng người một hãy tự giới thiệu bản thân nhé.\"",
@@ -528,8 +758,18 @@
               "number": 4,
               "prompt": "田中「山下さん、好きな食べ物はなんですか。」\n山下「ハンバーグです。１週間に３回ぐらい食べます。」\n田中「え、１週間に３回（　）食べるんですか。大好きなんですね。」",
               "promptRuby": "{田中|たなか}「{山下|やました}さん、{好|す}きな{食|た}べ{物|もの}はなんですか。」\n{山下|やました}「ハンバーグです。１{週間|しゅうかん}に３{回|かい}ぐらい{食|た}べます。」\n{田中|たなか}「え、１{週間|しゅうかん}に３{回|かい}（　）{食|た}べるんですか。{大好|だいす}きなんですね。」",
-              "choices": ["も", "で", "を", "が"],
-              "choicesRuby": ["も", "で", "を", "が"],
+              "choices": [
+                "も",
+                "で",
+                "を",
+                "が"
+              ],
+              "choicesRuby": [
+                "も",
+                "で",
+                "を",
+                "が"
+              ],
               "answerIndex": 0,
               "answerSource": "official_key",
               "translation": "Tanaka: \"Anh Yamashita, món ăn yêu thích của anh là gì?\"\nYamashita: \"Là bít tết băm. Tôi ăn khoảng 3 lần một tuần.\"\nTanaka: \"Ủa, anh ăn những 3 lần một tuần cơ à? Anh thích lắm nhỉ.\"",
@@ -540,11 +780,21 @@
               "number": 5,
               "prompt": "いっしょうけんめい勉強して、（　）外国の大学に行きたいです。",
               "promptRuby": "いっしょうけんめい{勉強|べんきょう}して、（　）{外国|がいこく}の{大学|だいがく}に{行|い}きたいです。",
-              "choices": ["すっかり", "たぶん", "やっと", "いつか"],
-              "choicesRuby": ["すっかり", "たぶん", "やっと", "いつか"],
+              "choices": [
+                "すっかり",
+                "たぶん",
+                "やっと",
+                "いつか"
+              ],
+              "choicesRuby": [
+                "すっかり",
+                "たぶん",
+                "やっと",
+                "いつか"
+              ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "Tôi muốn học hành chăm chỉ để một ngày nào đó được vào đại học ở nước ngoài.",
+              "translation": "Tôi học tập chăm chỉ và một ngày nào đó muốn đi đại học ở nước ngoài.",
               "explanation": "「いつか」nghĩa là một ngày nào đó trong tương lai, kết hợp tự nhiên với câu mong ước「〜たいです」. すっかり (hoàn toàn), たぶん (có lẽ), やっと (cuối cùng cũng - thường đi với việc đã đạt được)."
             },
             {
@@ -552,8 +802,18 @@
               "number": 6,
               "prompt": "青木「林さんはいつも会社まで（　）行っていますか。」\n林「バスと地下鉄で行っています。」",
               "promptRuby": "{青木|あおき}「{林|はやし}さんはいつも{会社|かいしゃ}まで（　）{行|い}っていますか。」\n{林|はやし}「バスと{地下鉄|ちかてつ}で{行|い}っています。」",
-              "choices": ["どれを", "どこに", "どうやって", "どのぐらい"],
-              "choicesRuby": ["どれを", "どこに", "どうやって", "どのぐらい"],
+              "choices": [
+                "どれを",
+                "どこに",
+                "どうやって",
+                "どのぐらい"
+              ],
+              "choicesRuby": [
+                "どれを",
+                "どこに",
+                "どうやって",
+                "どのぐらい"
+              ],
               "answerIndex": 2,
               "answerSource": "official_key",
               "translation": "Aoki: \"Chị Hayashi thường đi đến công ty bằng cách nào vậy?\"\nHayashi: \"Tôi đi bằng xe buýt và tàu điện ngầm.\"",
@@ -564,8 +824,18 @@
               "number": 7,
               "prompt": "毎日じゅぎょうは（　）ごろ終わります。",
               "promptRuby": "{毎日|まいにち}じゅぎょうは（　）ごろ{終|お}わります。",
-              "choices": ["３時", "３時に", "３時間", "３時間に"],
-              "choicesRuby": ["３{時|じ}", "３{時|じ}に", "３{時間|じかん}", "３{時間|じかん}に"],
+              "choices": [
+                "３時",
+                "３時に",
+                "３時間",
+                "３時間に"
+              ],
+              "choicesRuby": [
+                "３{時|じ}",
+                "３{時|じ}に",
+                "３{時間|じかん}",
+                "３{時間|じかん}に"
+              ],
               "answerIndex": 0,
               "answerSource": "official_key",
               "translation": "Hằng ngày tiết học kết thúc vào khoảng 3 giờ.",
@@ -576,11 +846,21 @@
               "number": 8,
               "prompt": "庭のさくらは去年より（　）さきました。",
               "promptRuby": "{庭|にわ}のさくらは{去年|きょねん}より（　）さきました。",
-              "choices": ["早く", "早い", "早くて", "早かった"],
-              "choicesRuby": ["{早|はや}く", "{早|はや}い", "{早|はや}くて", "{早|はや}かった"],
+              "choices": [
+                "早く",
+                "早い",
+                "早くて",
+                "早かった"
+              ],
+              "choicesRuby": [
+                "{早|はや}く",
+                "{早|はや}い",
+                "{早|はや}くて",
+                "{早|はや}かった"
+              ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Hoa anh đào trong vườn năm nay đã nở sớm hơn năm ngoái.",
+              "translation": "Hoa anh đào trong vườn đã nở sớm hơn năm ngoái.",
               "explanation": "Để bổ nghĩa cho động từ「さきました」(đã nở), tính từ đuôi い「早い」phải chia sang dạng phó từ「早く」(sớm)."
             },
             {
@@ -588,11 +868,21 @@
               "number": 9,
               "prompt": "わたしは本当に虫がきらいで、（　）いやです。",
               "promptRuby": "わたしは{本当|ほんとう}に{虫|むし}がきらいで、（　）いやです。",
-              "choices": ["見るし", "見るのに", "見るなら", "見るのも"],
-              "choicesRuby": ["{見|み}るし", "{見|み}るのに", "{見|み}るなら", "{見|み}るのも"],
+              "choices": [
+                "見るし",
+                "見るのに",
+                "見るなら",
+                "見るのも"
+              ],
+              "choicesRuby": [
+                "{見|み}るし",
+                "{見|み}るのに",
+                "{見|み}るなら",
+                "{見|み}るのも"
+              ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "Tôi thực sự ghét côn trùng, đến mức nhìn thôi cũng thấy ghê.",
+              "translation": "Tôi thực sự ghét côn trùng, đến cả việc nhìn cũng thấy khó chịu.",
               "explanation": "「Vる + のも + いやです」danh từ hóa động từ bằng の và dùng も nhấn mạnh: đến cả việc nhìn cũng thấy ghét/khó chịu."
             },
             {
@@ -600,11 +890,21 @@
               "number": 10,
               "prompt": "れいぞうこから変な音が（　）。こしょうしたのかもしれない。",
               "promptRuby": "れいぞうこから{変|へん}な{音|おと}が（　）。こしょうしたのかもしれない。",
-              "choices": ["いる", "ある", "する", "聞く"],
-              "choicesRuby": ["いる", "ある", "する", "{聞|き}く"],
+              "choices": [
+                "いる",
+                "ある",
+                "する",
+                "聞く"
+              ],
+              "choicesRuby": [
+                "いる",
+                "ある",
+                "する",
+                "{聞|き}く"
+              ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Có tiếng động lạ phát ra từ tủ lạnh. Có lẽ nó bị hỏng rồi cũng nên.",
+              "translation": "Có tiếng động lạ phát ra từ tủ lạnh. Có lẽ đã bị hỏng.",
               "explanation": "Cụm cố định「音がする」（おとがする）diễn tả có âm thanh/tiếng động phát ra (tương tự においがする = có mùi, あじがする = có vị)."
             },
             {
@@ -612,11 +912,21 @@
               "number": 11,
               "prompt": "花が好きなそぼのへやには、いつもいろいろな花が（　）。",
               "promptRuby": "{花|はな}が{好|す}きなそぼのへやには、いつもいろいろな{花|はな}が（　）。",
-              "choices": ["かざらせます", "かざります", "かざっておきます", "かざられています"],
-              "choicesRuby": ["かざらせます", "かざります", "かざっておきます", "かざられています"],
+              "choices": [
+                "かざらせます",
+                "かざります",
+                "かざっておきます",
+                "かざられています"
+              ],
+              "choicesRuby": [
+                "かざらせます",
+                "かざります",
+                "かざっておきます",
+                "かざられています"
+              ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "Trong phòng của bà tôi – người rất thích hoa – lúc nào cũng được trang trí nhiều loài hoa khác nhau.",
+              "translation": "Trong phòng của bà tôi — người thích hoa — lúc nào cũng được trang trí nhiều loại hoa khác nhau.",
               "explanation": "Chủ ngữ là「いろいろな花」(vật) đi với trợ từ が, nên cần thể bị động tiếp diễn「飾られています」(đang được trang trí/bày biện) để tả trạng thái."
             },
             {
@@ -646,11 +956,21 @@
               "number": 13,
               "prompt": "（台所で）\n弟「お姉ちゃん、何かてつだうよ。」\n姉「ありがとう。じゃあ、トマトを（　）？」\n弟「うん、わかった。」",
               "promptRuby": "（{台所|だいどころ}で）\n{弟|おとうと}「お{姉|ねえ}ちゃん、{何|なに}かてつだうよ。」\n{姉|あね}「ありがとう。じゃあ、トマトを（　）？」\n{弟|おとうと}「うん、わかった。」",
-              "choices": ["切ってある", "切ってもらえる", "切ってもいい", "切ったほうがいい"],
-              "choicesRuby": ["{切|き}ってある", "{切|き}ってもらえる", "{切|き}ってもいい", "{切|き}ったほうがいい"],
+              "choices": [
+                "切ってある",
+                "切ってもらえる",
+                "切ってもいい",
+                "切ったほうがいい"
+              ],
+              "choicesRuby": [
+                "{切|き}ってある",
+                "{切|き}ってもらえる",
+                "{切|き}ってもいい",
+                "{切|き}ったほうがいい"
+              ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "(Trong bếp)\nEm trai: \"Chị ơi, em phụ giúp một tay nhé.\"\nChị gái: \"Cảm ơn em. Vậy em cắt cà chua giúp chị được không?\"\nEm trai: \"Vâng, em hiểu rồi.\"",
+              "translation": "(Trong bếp)\nEm trai: \"Chị ơi, em giúp một việc gì đó nhé.\"\nChị gái: \"Cảm ơn em. Vậy em cắt cà chua giúp chị được không?\"\nEm trai: \"Ừ, em hiểu rồi.\"",
               "explanation": "「Vてもらえる？」là cách nhờ vả thân mật giữa người trong gia đình/bạn bè (cắt cà chua giúp chị được không?), phù hợp với câu đáp「うん、わかった」."
             }
           ]
@@ -666,8 +986,18 @@
               "number": 14,
               "prompt": "今日は、一年で ＿＿＿ ＿＿＿ [[★]] ＿＿＿ です。",
               "promptRuby": "{今日|きょう}は、{一年|いちねん}で ＿＿＿ ＿＿＿ [[★]] ＿＿＿ です。",
-              "choices": ["日", "が", "夜", "最も長い"],
-              "choicesRuby": ["{日|ひ}", "が", "{夜|よる}", "{最|もっと}も{長|なが}い"],
+              "choices": [
+                "日",
+                "が",
+                "夜",
+                "最も長い"
+              ],
+              "choicesRuby": [
+                "{日|ひ}",
+                "が",
+                "{夜|よる}",
+                "{最|もっと}も{長|なが}い"
+              ],
               "answerIndex": 3,
               "answerSource": "official_key",
               "translation": "Hôm nay là ngày có đêm dài nhất trong một năm.",
@@ -678,11 +1008,21 @@
               "number": 15,
               "prompt": "私は、日本に ＿＿＿ ＿＿＿ [[★]] ＿＿＿ 写真をたくさんとりたいです。",
               "promptRuby": "{私|わたし}は、{日本|にほん}に ＿＿＿ ＿＿＿ [[★]] ＿＿＿ {写真|しゃしん}をたくさんとりたいです。",
-              "choices": ["いろいろな町へ", "行って", "間に", "いる"],
-              "choicesRuby": ["いろいろな{町|まち}へ", "{行|い}って", "{間|あいだ}に", "いる"],
+              "choices": [
+                "いろいろな町へ",
+                "行って",
+                "間に",
+                "いる"
+              ],
+              "choicesRuby": [
+                "いろいろな{町|まち}へ",
+                "{行|い}って",
+                "{間|あいだ}に",
+                "いる"
+              ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Trong thời gian ở Nhật, tôi muốn đi đến nhiều thị trấn/thành phố khác nhau và chụp thật nhiều ảnh.",
+              "translation": "Trong thời gian ở Nhật, tôi muốn đi đến nhiều thị trấn/thành phố khác nhau và chụp nhiều ảnh.",
               "explanation": "Thứ tự đúng: 4 いる → 3 間に → 1 いろいろな町へ (★) → 2 行って (私は、日本にいる間にいろいろな町へ行って写真をたくさんとりたいです。). Cụm「日本にいる間に」(trong lúc ở Nhật) nối tiếp với hành động「いろいろな町へ行って」."
             },
             {
@@ -690,11 +1030,21 @@
               "number": 16,
               "prompt": "＿＿＿ ＿＿＿ [[★]] ＿＿＿ 、私は小さいとき、この絵本が大好きだったそうだ。",
               "promptRuby": "＿＿＿ ＿＿＿ [[★]] ＿＿＿ 、{私|わたし}は{小|ちい}さいとき、この{絵本|えほん}が{大好|だいす}きだったそうだ。",
-              "choices": ["によると", "話", "母", "の"],
-              "choicesRuby": ["によると", "{話|はなし}", "{母|はは}", "の"],
+              "choices": [
+                "によると",
+                "話",
+                "母",
+                "の"
+              ],
+              "choicesRuby": [
+                "によると",
+                "{話|はなし}",
+                "{母|はは}",
+                "の"
+              ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Theo lời mẹ kể thì hồi nhỏ tôi rất thích cuốn sách tranh này.",
+              "translation": "Theo câu chuyện của mẹ thì nghe nói hồi nhỏ tôi rất thích cuốn sách tranh này.",
               "explanation": "Thứ tự đúng: 3 母 → 4 の → 2 話 (★) → 1 によると (母の話によると、私は小さいとき、この絵本が大好きだったそうだ。). Mẫu truyền đạt「Nによると、〜そうだ」(theo như ... thì nghe nói rằng ...)."
             },
             {
@@ -702,11 +1052,21 @@
               "number": 17,
               "prompt": "今日、学校に木村さんは明るい青色のシャツを着て来た。 ＿＿＿ ＿＿＿ [[★]] ＿＿＿ のシャツがほしい。",
               "promptRuby": "{今日|きょう}、{学校|がっこう}に{木村|きむら}さんは{明|あか}るい{青色|あおいろ}のシャツを{着|き}て{来|き}た。 ＿＿＿ ＿＿＿ [[★]] ＿＿＿ のシャツがほしい。",
-              "choices": ["あんな色", "木村さんが", "着ていた", "私も"],
-              "choicesRuby": ["あんな{色|いろ}", "{木村|きむら}さんが", "{着|き}ていた", "{私|わたし}も"],
+              "choices": [
+                "あんな色",
+                "木村さんが",
+                "着ていた",
+                "私も"
+              ],
+              "choicesRuby": [
+                "あんな{色|いろ}",
+                "{木村|きむら}さんが",
+                "{着|き}ていた",
+                "{私|わたし}も"
+              ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Hôm nay đến trường anh Kimura mặc chiếc áo sơ mi màu xanh dương sáng. Tôi cũng muốn có chiếc áo màu như thế mà anh Kimura đã mặc.",
+              "translation": "Hôm nay đến trường anh Kimura mặc chiếc áo sơ mi màu xanh dương sáng. Tôi cũng muốn có chiếc áo có màu giống chiếc mà anh Kimura đã mặc.",
               "explanation": "Thứ tự đúng: 4 私も → 2 木村さんが → 3 着ていた (★) → 1 あんな色 (私も木村さんが着ていたあんな色のシャツがほしい。). Mệnh đề định ngữ「木村さんが着ていた」bổ nghĩa cho「あんな色のシャツ」."
             }
           ]
@@ -718,18 +1078,28 @@
           "instructionVi": "Điền gì vào các ô 18 đến 21? Hãy suy nghĩ ý nghĩa bài văn và chọn một đáp án đúng nhất từ 1, 2, 3, 4.\nBài văn dưới đây là bài tập làm văn của một du học sinh.",
           "passage": "国から持ってきた物\nダワドルジ ホラン\n私は、日本に来るとき、国からカメラを持ってきました。日本で写真をたくさんとりたいと[[　18　]]。\n最近よくとっているのは、町のけしきの写真です。日本の町と私の国の町は景色が全然違います。だから、とても面白いです。[[　19　]]、よく写真をとっています。私は、日本の町のけしきがすきです。\n海[[　20　]]ときどき写真を撮りに行きます。私の国には海がないので、日本で初めて海を見ました。国にいる時、ずっと海が見てみたいと思っていました。今は、いつでも海を見に行くことができて、うれしいです。\nもうすぐ夏休みです。国に帰って、日本で撮った写真を家族に[[　21　]]。家族が何と言うか楽しみです。",
           "passageRuby": "{国|くに}から{持|も}ってきた{物|もの}\nダワドルジ ホラン\n{私|わたし}は、{日本|にほん}に{来|く}るとき、{国|くに}からカメラを{持|も}ってきました。{日本|にほん}で{写真|しゃしん}をたくさんとりたいと[[　18　]]。\n{最近|さいきん}よくとっているのは、{町|まち}のけしきの{写真|しゃしん}です。{日本|にほん}の{町|まち}と{私|わたし}の{国|くに}の{町|まち}は{景色|けしき}が{全然|ぜんぜん}{違|ちが}います。だから、とても{面白|おもしろ}いです。[[　19　]]、よく{写真|しゃしん}をとっています。{私|わたし}は、{日本|にほん}の{町|まち}のけしきがすきです。\n{海|うみ}[[　20　]]ときどき{写真|しゃしん}を{撮|と}りに{行|い}きます。{私|わたし}の{国|くに}には{海|うみ}がないので、{日本|にほん}で{初|はじ}めて{海|うみ}を{見|み}ました。{国|くに}にいる{時|とき}、ずっと{海|うみ}が{見|み}てみたいと{思|おも}っていました。{今|いま}は、いつでも{海|うみ}を{見|み}に{行|い}くことができて、うれしいです。\nもうすぐ{夏休|なつやす}みです。{国|くに}に{帰|かえ}って、{日本|にほん}で{撮|と}った{写真|しゃしん}を{家族|かぞく}に[[　21　]]。{家族|かぞく}が{何|なん}と{言|い}うか{楽|たの}しみです。",
-          "passageTranslation": "Thứ mang từ quê hương sang\nDawadorj Horan\nKhi đến Nhật Bản, tôi đã mang theo máy ảnh từ nước mình. Là vì tôi đã nghĩ rằng mình muốn chụp thật nhiều ảnh ở Nhật.\nGần đây, ảnh tôi hay chụp là ảnh phong cảnh thị trấn. Thị trấn ở Nhật và thị trấn ở nước tôi có phong cảnh hoàn toàn khác nhau. Vì thế nên rất thú vị. Do đó, tôi thường xuyên chụp ảnh. Tôi thích phong cảnh thị trấn của Nhật Bản.\nTôi cũng thỉnh thoảng ra biển để chụp ảnh. Vì nước tôi không có biển nên ở Nhật tôi đã lần đầu tiên được thấy biển. Khi còn ở quê nhà, tôi đã luôn mong muốn được thử ngắm biển. Bây giờ có thể đi ngắm biển bất cứ lúc nào, tôi thấy rất vui.\nSắp đến kỳ nghỉ hè rồi. Tôi dự định sẽ về nước và cho gia đình xem những bức ảnh đã chụp ở Nhật. Tôi rất mong chờ xem gia đình mình sẽ nói gì.",
+          "passageTranslation": "Thứ mang từ nước mình đến\nDawadorj Horan\nKhi đến Nhật Bản, tôi đã mang theo máy ảnh từ nước mình. Là vì tôi đã nghĩ rằng (18) muốn chụp nhiều ảnh ở Nhật.\nGần đây, thứ tôi hay chụp là ảnh phong cảnh thị trấn. Thị trấn ở Nhật và thị trấn ở nước tôi có phong cảnh hoàn toàn khác nhau. Vì thế nên rất thú vị. Do đó (19), tôi hay chụp ảnh. Tôi thích phong cảnh thị trấn của Nhật Bản.\nTôi cũng (20) thỉnh thoảng đi ra biển chụp ảnh. Vì nước tôi không có biển nên ở Nhật tôi đã lần đầu tiên nhìn thấy biển. Khi ở nước mình, tôi đã luôn nghĩ rằng muốn thử nhìn thấy biển. Bây giờ có thể đi ngắm biển bất cứ lúc nào nên tôi vui.\nSắp đến kỳ nghỉ hè rồi. Tôi định sẽ về nước và cho gia đình xem (21) những bức ảnh đã chụp ở Nhật. Tôi mong chờ xem gia đình sẽ nói gì.",
           "questions": [
             {
               "id": "n4-2023-07-g-18",
               "number": 18,
               "prompt": "（18）日本で写真をたくさんとりたいと[[　18　]]。",
               "promptRuby": "（18）{日本|にほん}で{写真|しゃしん}をたくさんとりたいと[[　18　]]。",
-              "choices": ["思うからです", "思うことです", "思ったからです", "思ったことです"],
-              "choicesRuby": ["{思|おも}うからです", "{思|おも}うことです", "{思|おも}ったからです", "{思|おも}ったことです"],
+              "choices": [
+                "思うからです",
+                "思うことです",
+                "思ったからです",
+                "思ったことです"
+              ],
+              "choicesRuby": [
+                "{思|おも}うからです",
+                "{思|おも}うことです",
+                "{思|おも}ったからです",
+                "{思|おも}ったことです"
+              ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Là vì tôi đã nghĩ rằng mình muốn chụp thật nhiều ảnh ở Nhật.",
+              "translation": "Là vì tôi đã nghĩ rằng muốn chụp nhiều ảnh ở Nhật.",
               "explanation": "Giải thích lý do cho hành động ở câu trước (đã mang máy ảnh sang Nhật) nên dùng「〜からです」ở thì quá khứ「思ったからです」(vì lúc sang Nhật đã nghĩ như vậy)."
             },
             {
@@ -737,8 +1107,18 @@
               "number": 19,
               "prompt": "（19）だから、とても面白いです。[[　19　]]、よく写真をとっています。",
               "promptRuby": "（19）だから、とても{面白|おもしろ}いです。[[　19　]]、よく{写真|しゃしん}をとっています。",
-              "choices": ["それで", "けれども", "たとえば", "まず"],
-              "choicesRuby": ["それで", "けれども", "たとえば", "まず"],
+              "choices": [
+                "それで",
+                "けれども",
+                "たとえば",
+                "まず"
+              ],
+              "choicesRuby": [
+                "それで",
+                "けれども",
+                "たとえば",
+                "まず"
+              ],
               "answerIndex": 0,
               "answerSource": "official_key",
               "translation": "Vì thế nên rất thú vị. Do đó, tôi thường xuyên chụp ảnh.",
@@ -749,8 +1129,18 @@
               "number": 20,
               "prompt": "（20）海[[　20　]]ときどき写真を撮りに行きます。",
               "promptRuby": "（20）{海|うみ}[[　20　]]ときどき{写真|しゃしん}を{撮|と}りに{行|い}きます。",
-              "choices": ["では", "にも", "だけ", "なら"],
-              "choicesRuby": ["では", "にも", "だけ", "なら"],
+              "choices": [
+                "では",
+                "にも",
+                "だけ",
+                "なら"
+              ],
+              "choicesRuby": [
+                "では",
+                "にも",
+                "だけ",
+                "なら"
+              ],
               "answerIndex": 1,
               "answerSource": "official_key",
               "translation": "Tôi cũng thỉnh thoảng đi ra biển để chụp ảnh.",
@@ -761,8 +1151,18 @@
               "number": 21,
               "prompt": "（21）国に帰って、日本で撮った写真を家族に[[　21　]]。",
               "promptRuby": "（21）{国|くに}に{帰|かえ}って、{日本|にほん}で{撮|と}った{写真|しゃしん}を{家族|かぞく}に[[　21　]]。",
-              "choices": ["見せています", "見せてくれます", "見せるそうです", "見せようと思います"],
-              "choicesRuby": ["{見|み}せています", "{見|み}せてくれます", "{見|み}せるそうです", "{見|み}せようと{思|おも}います"],
+              "choices": [
+                "見せています",
+                "見せてくれます",
+                "見せるそうです",
+                "見せようと思います"
+              ],
+              "choicesRuby": [
+                "{見|み}せています",
+                "{見|み}せてくれます",
+                "{見|み}せるそうです",
+                "{見|み}せようと{思|おも}います"
+              ],
               "answerIndex": 3,
               "answerSource": "official_key",
               "translation": "Tôi dự định sẽ về nước và cho gia đình xem những bức ảnh đã chụp ở Nhật.",
@@ -777,7 +1177,7 @@
           "instructionVi": "Đọc đoạn văn từ (1) đến (3) dưới đây và trả lời câu hỏi. Chọn một đáp án đúng nhất từ 1, 2, 3, 4.",
           "passage": "（洋服の店で）\nリナさんがアルバイトに来た時、このメモとシャツが置いてありました。\n\nリナさん\n６日の午前中に、お客様の上田様が店に来ます。上田様が持ってくるシャツをこの新しいシャツと取り替えてください。買ったシャツのそでが汚れていたそうです。\nチェックしましたが、新しいシャツは大丈夫です。\nよろしくお願いします。\n９月５日 19：00\n山野",
           "passageRuby": "（{洋服|ようふく}の{店|みせ}で）\nリナさんがアルバイトに{来|き}た{時|とき}、このメモとシャツが{置|お}いてありました。\n\nリナさん\n{６日|むいか}の{午前中|ごぜんちゅう}に、お{客様|きゃくさま}の{上田様|うえださま}が{店|みせ}に{来|き}ます。{上田様|うえださま}が{持|も}ってくるシャツをこの{新|あたら}しいシャツと{取|と}り{替|か}えてください。{買|か}ったシャツのそでが{汚|よご}れていたそうです。\nチェックしましたが、{新|あたら}しいシャツは{大丈夫|だいじょうぶ}です。\nよろしくお{願|ねが}いします。\n{９月|くがつ}{５日|いつか} 19：00\n{山野|やまの}",
-          "passageTranslation": "(Tại cửa hàng quần áo)\nKhi Rina đến làm thêm, mảnh ghi chú này và một chiếc áo sơ mi được đặt sẵn ở đó.\n\nRina ơi,\nSáng ngày 6, khách hàng Ueda sẽ đến cửa hàng. Em hãy đổi chiếc áo sơ mi mới này lấy chiếc áo mà cô/chú Ueda mang tới nhé. Nghe nói tay áo của chiếc áo đã mua bị bẩn.\nAnh/chị đã kiểm tra rồi, chiếc áo mới này không có vấn đề gì.\nNhờ em nhé.\nNgày 5 tháng 9, 19:00\nYamano",
+          "passageTranslation": "(Tại cửa hàng quần áo)\nKhi Rina đến làm thêm, mảnh ghi chú này và một chiếc áo sơ mi được đặt sẵn ở đó.\n\nRina,\nSáng ngày 6, khách hàng Ueda sẽ đến cửa hàng. Bạn hãy đổi chiếc áo sơ mi mà quý khách Ueda mang tới lấy chiếc áo sơ mi mới này. Nghe nói tay áo của chiếc áo đã mua bị bẩn.\nTôi đã kiểm tra rồi, chiếc áo mới này không sao đâu.\nNhờ bạn giúp đỡ.\nNgày 5 tháng 9, 19:00\nYamano",
           "questions": [
             {
               "id": "n4-2023-07-g-22",
@@ -810,7 +1210,7 @@
           "instructionVi": "Đọc đoạn văn từ (1) đến (3) dưới đây và trả lời câu hỏi. Chọn một đáp án đúng nhất từ 1, 2, 3, 4.",
           "passage": "赤ちゃんは新聞で遊ぶのが大好きです。でも、すぐ口に入れてしまうので、親は困ります。それで、おもちゃの会社が「赤ちゃん新聞」というおもちゃを作りました。紙ではないので、口に入れても大丈夫だし、何回でも洗えて便利です。",
           "passageRuby": "{赤|あか}ちゃんは{新聞|しんぶん}で{遊|あそ}ぶのが{大好|だいす}きです。でも、すぐ{口|くち}に{入|い}れてしまうので、{親|おや}は{困|こま}ります。それで、おもちゃの{会社|かいしゃ}が「{赤|あか}ちゃん{新聞|しんぶん}」というおもちゃを{作|つく}りました。{紙|かみ}ではないので、{口|くち}に{入|い}れても{大丈夫|だいじょうぶ}だし、{何回|なんかい}でも{洗|あら}えて{便利|べんり}です。",
-          "passageTranslation": "Em bé rất thích chơi với báo giấy. Nhưng vì bé hay cho ngay vào miệng nên bố mẹ rất lo lắng. Vì vậy, một công ty đồ chơi đã làm ra món đồ chơi tên là \"Báo em bé\". Vì không làm bằng giấy nên dù bé có cho vào miệng cũng an toàn, lại có thể giặt bao nhiêu lần cũng được nên rất tiện lợi.",
+          "passageTranslation": "Em bé rất thích chơi với báo. Nhưng vì bé hay lỡ cho ngay vào miệng nên cha mẹ gặp khó khăn. Vì vậy, một công ty đồ chơi đã làm ra món đồ chơi tên là \"Báo em bé\". Vì không phải bằng giấy nên dù cho vào miệng cũng không sao, lại có thể giặt bao nhiêu lần cũng được nên tiện lợi.",
           "questions": [
             {
               "id": "n4-2023-07-g-23",
@@ -832,7 +1232,7 @@
               "answerIndex": 2,
               "answerSource": "official_key",
               "translation": "Nhận định nào đúng về \"Báo em bé\"?",
-              "explanation": "Đoạn văn nêu rõ「おもちゃの会社が…おもちゃを作りました。紙ではないので、口に入れても大丈夫だし…」(Công ty đồ chơi làm ra món đồ chơi này; vì không phải bằng giấy nên cho vào miệng cũng an toàn). Đáp án 2 sai vì công ty đồ chơi làm chứ không phải công ty báo chí; đáp án 4 sai vì không làm bằng giấy."
+              "explanation": "Đoạn văn nêu rõ「おもちゃの会社が…おもちゃを作りました。紙ではないので、口に入れても大丈夫だし…」(Công ty đồ chơi làm ra món đồ chơi này; vì không phải bằng giấy nên cho vào miệng cũng không sao). Đáp án 2 sai vì công ty đồ chơi làm chứ không phải công ty báo chí; đáp án 4 sai vì không làm bằng giấy."
             }
           ]
         },
@@ -843,7 +1243,7 @@
           "instructionVi": "Đọc đoạn văn từ (1) đến (3) dưới đây và trả lời câu hỏi. Chọn một đáp án đúng nhất từ 1, 2, 3, 4.",
           "passage": "これは、中西先生がリムさんに書いたメールです。\n\nリムさん\nこんばんは。\n送ってくれた卒業式のあいさつの文章ですが、とてもよかったですよ。\nリムさんはみんなの前でうまく話せるか心配だと言っていましたね。前川先生と高木先生も、「練習を見ましょうか。」と言っていたので、頼んでみましょうか。\n中西",
           "passageRuby": "これは、{中西先生|なかにしせんせい}がリムさんに{書|か}いたメールです。\n\nリムさん\nこんばんは。\n{送|おく}ってくれた{卒業式|そつぎょうしき}のあいさつの{文章|ぶんしょう}ですが、とてもよかったですよ。\nリムさんはみんなの{前|まえ}でうまく{話|はな}せるか{心配|しんぱい}だと{言|い}っていましたね。{前川先生|まえかわせんせい}と{高木先生|たかぎせんせい}も、「{練習|れんしゅう}を{見|み}ましょうか。」と{言|い}っていたので、{頼|たの}んでみましょうか。\n{中西|なかにし}",
-          "passageTranslation": "Đây là email thầy/cô Nakanishi viết cho bạn Lim.\n\nLim thân mến,\nChào buổi tối.\nBài phát biểu trong lễ tốt nghiệp mà em gửi cho thầy/cô rất hay đấy.\nEm đã nói là lo lắng không biết có phát biểu trôi chảy trước mọi người được không nhỉ. Thầy/cô Maekawa và Takagi cũng nói: \"Để chúng tôi xem em tập luyện nhé\", vậy chúng ta thử nhờ hai thầy/cô ấy xem sao nhé?\nNakanishi",
+          "passageTranslation": "Đây là email thầy/cô Nakanishi viết cho bạn Lim.\n\nEm Lim,\nChào buổi tối.\nBài phát biểu lễ tốt nghiệp mà em đã gửi cho thầy/cô rất tốt đấy.\nEm đã nói là lo lắng không biết có thể nói tốt trước mọi người không nhỉ. Thầy/cô Maekawa và thầy/cô Takagi cũng đã nói: \"Để chúng tôi xem buổi tập nhé?\", vậy chúng ta thử nhờ xem sao nhé?\nNakanishi",
           "questions": [
             {
               "id": "n4-2023-07-g-24",
@@ -876,7 +1276,7 @@
           "instructionVi": "Đọc đoạn văn sau và trả lời các câu hỏi. Hãy chọn một đáp án đúng nhất từ 1, 2, 3, 4.",
           "passage": "私は半年前、家族と一緒に住んでいた家を出て、アパートに①[[引っ越しました]]。大学を卒業して会社に入ったのですが、家から遠かったです。引っ越ししてから、週末、近所にある広い公園へ散歩に行くようになりました。季節の花を見たり、公園の中の喫茶店でお茶を飲んだりして、一人で楽しみます。\n先週、散歩をしているとき、音楽が聞こえてきました。最初は、公園の放送だと思いましたが、木の下で男の人がギターの練習をしている音でした。男の人のギターはとても上手でした。\n私は男の人のギターを聞いて、自分のバイオリンのことを思い出しました。私は子どものころから大学を卒業するまで、家でよくバイオリンを弾いていました。でも、今のアパートでは弾けません。大きい音を出したら、近所の人にうるさいと思われたからです。でも、公園なら、誰にも遠慮しなくても良さそうです。\n今日、私は公園にバイオリンを持って行って、弾いてみました。最初は、人がいる所で弾くのは、恥ずかしかったです。でも、だんだん慣れて、気にならなくなりました。たくさん弾けて、気持ちがよかったです。②[[いい場所]]が見つかりました。",
           "passageRuby": "{私|わたし}は{半年前|はんとしまえ}、{家族|かぞく}と{一緒|いっしょ}に{住|す}んでいた{家|いえ}を{出|で}て、アパートに①[[{引|ひ}っ{越|こ}しました]]。{大学|だいがく}を{卒業|そつぎょう}して{会社|かいしゃ}に{入|はい}ったのですが、{家|いえ}から{遠|とお}かったです。{引|ひ}っ{越|こ}ししてから、{週末|しゅうまつ}、{近所|きんじょ}にある{広|ひろ}い{公園|こうえん}へ{散歩|さんぽ}に{行|い}くようになりました。{季節|きせつ}の{花|はな}を{見|み}たり、{公園|こうえん}の{中|なか}の{喫茶店|きっさてん}でお{茶|ちゃ}を{飲|の}んだりして、{一人|ひとり}で{楽|たの}しみます。\n{先週|せんしゅう}、{散歩|さんぽ}をしているとき、{音楽|おんがく}が{聞|き}こえてきました。{最初|さいしょ}は、{公園|こうえん}の{放送|ほうそう}だと{思|おも}いましたが、{木|き}の{下|した}で{男|おとこ}の{人|ひと}がギターの{練習|れんしゅう}をしている{音|おと}でした。{男|おとこ}の{人|ひと}のギターはとても{上手|じょうず}でした。\n{私|わたし}は{男|おとこ}の{人|ひと}のギターを{聞|き}いて、{自分|じぶん}のバイオリンのことを{思|おも}い{出|だ}しました。{私|わたし}は{子|こ}どものころから{大学|だいがく}を{卒業|そつぎょう}するまで、{家|いえ}でよくバイオリンを{弾|ひ}いていました。でも、{今|いま}のアパートでは{弾|ひ}けません。{大|おお}きい{音|おと}を{出|だ}したら、{近所|きんじょ}の{人|ひと}にうるさいと{思|おも}われたからです。でも、{公園|こうえん}なら、{誰|だれ}にも{遠慮|えんりょ}しなくても{良|よ}さそうです。\n{今日|きょう}、{私|わたし}は{公園|こうえん}にバイオリンを{持|も}って{行|い}って、{弾|ひ}いてみました。{最初|さいしょ}は、{人|ひと}がいる{所|ところ}で{弾|ひ}くのは、{恥|は}ずかしかったです。でも、だんだん{慣|な}れて、{気|き}にならなくなりました。たくさん{弾|ひ}けて、{気持|きも}ちがよかったです。②[[いい{場所|ばしょ}]]が{見|み}つかりました。",
-          "passageTranslation": "Nửa năm trước, tôi rời khỏi ngôi nhà từng sống cùng gia đình và chuyển đến một căn hộ chung cư (①). Sau khi tốt nghiệp đại học, tôi đã vào làm ở một công ty, nhưng chỗ làm lại xa nhà. Kể từ khi chuyển nhà, vào cuối tuần tôi bắt đầu đi dạo đến một công viên rộng ở gần nhà. Tôi ngắm hoa theo mùa, uống trà ở quán cà phê trong công viên và tận hưởng thời gian một mình.\nTuần trước, khi đang đi dạo, tôi nghe thấy tiếng nhạc vang lên. Lúc đầu tôi tưởng đó là nhạc phát thanh của công viên, nhưng hóa ra là tiếng một người đàn ông đang tập guitar dưới gốc cây. Anh ấy chơi guitar rất giỏi.\nNghe tiếng đàn guitar của anh ấy, tôi chợt nhớ đến cây đàn violin của mình. Từ hồi nhỏ đến khi tốt nghiệp đại học, tôi thường xuyên chơi violin ở nhà. Thế nhưng, ở căn hộ hiện tại thì tôi không chơi được. Bởi vì nếu phát ra tiếng lớn, hàng xóm sẽ nghĩ là ồn ào. Nhưng nếu ở công viên, có vẻ như tôi không cần phải ngại bất kỳ ai.\nHôm nay, tôi mang đàn violin ra công viên và chơi thử. Ban đầu, chơi đàn ở nơi có người qua lại khiến tôi thấy ngượng. Nhưng dần dần tôi quen và không còn bận tâm nữa. Tôi đã chơi được rất nhiều và cảm thấy thật sảng khoái. Tôi đã tìm thấy một nơi tuyệt vời (②).",
+          "passageTranslation": "Nửa năm trước, tôi rời khỏi ngôi nhà từng sống cùng gia đình và chuyển đến một căn hộ (①). Sau khi tốt nghiệp đại học, tôi đã vào làm ở một công ty, nhưng xa nhà. Kể từ khi chuyển nhà, vào cuối tuần tôi hay đi dạo ở một công viên rộng gần nhà. Tôi ngắm hoa theo mùa, uống trà ở quán cà phê trong công viên và tận hưởng một mình.\nTuần trước, khi đang đi dạo, tôi nghe thấy tiếng nhạc vang lên. Lúc đầu tôi tưởng đó là phát thanh của công viên, nhưng là tiếng một người đàn ông đang tập guitar dưới gốc cây. Người đàn ông đó chơi guitar rất giỏi.\nNghe tiếng guitar của người đàn ông đó, tôi nhớ đến cây đàn violin của mình. Từ hồi nhỏ đến khi tốt nghiệp đại học, tôi thường chơi violin ở nhà. Thế nhưng, ở căn hộ hiện tại thì tôi không chơi được. Bởi vì khi tôi phát ra tiếng lớn, tôi đã bị hàng xóm nghĩ là ồn ào. Nhưng nếu ở công viên, có vẻ như tôi không cần phải ngại bất kỳ ai.\nHôm nay, tôi mang đàn violin ra công viên và chơi thử. Ban đầu, chơi đàn ở nơi có người khiến tôi thấy ngượng. Nhưng dần dần tôi quen và không còn bận tâm nữa. Tôi đã chơi được nhiều và cảm thấy dễ chịu. Tôi đã tìm thấy một nơi tốt (②).",
           "questions": [
             {
               "id": "n4-2023-07-g-25",
@@ -898,7 +1298,7 @@
               "answerIndex": 1,
               "answerSource": "official_key",
               "translation": "Tại sao \"tôi\" đã chuyển nhà (①)?",
-              "explanation": "Ngay câu thứ hai trong bài viết rõ:「大学を卒業して会社に入ったのですが、家から遠かったです。」(Tôi vào công ty làm nhưng từ nhà đến đó xa quá) → vì nhà xa công ty."
+              "explanation": "Ngay câu thứ hai trong bài viết rõ:「大学を卒業して会社に入ったのですが、家から遠かったです。」(Sau khi tốt nghiệp đại học, tôi vào công ty làm nhưng xa nhà) → vì nhà xa công ty."
             },
             {
               "id": "n4-2023-07-g-26",
@@ -941,7 +1341,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Bài viết có cụm \"địa điểm tuyệt vời\" (②), tại sao \"tôi\" lại nghĩ nơi đó tốt?",
+              "translation": "Bài viết có cụm \"nơi tốt\" (②), tại sao \"tôi\" lại nghĩ là tốt?",
               "explanation": "Ở đoạn 3 có giải thích: ở chung cư không chơi violin được vì sợ phiền hàng xóm, 「でも、公園なら、誰にも遠慮しなくても良さそうです。」(nhưng nếu ở công viên thì không cần ngại ai cả) → vì có thể chơi violin mà không phải e ngại ai."
             }
           ]
@@ -953,15 +1353,25 @@
           "instructionVi": "Xem tờ thông báo của công ty du lịch dưới đây và trả lời các câu hỏi. Hãy chọn một đáp án đúng nhất từ 1, 2, 3, 4.",
           "passage": "8月のみどり島一日旅行\n\nみどり島で、きれいな海を楽しみませんか。\nかわいい魚もたくさんいますよ。\n\n＜予定＞\n行き：西田駅か今中駅（8時）→今中港（9時）→みどり島（10時）\n帰り：みどり島（15時）→今中港（16時）→西田駅か今中駅（17時）\n出発駅は、西田駅か今中駅が選べます。\n\n＜料金＞\n・西田駅出発：おとな料金※１ 12,000円 ／ こども料金※２ 6,000円\n・今中駅出発：おとな料金※１ 10,000円 ／ こども料金※２ 5,000円\n※１ おとな：高校生以上の方\n※２ こども：小学生、中学生の方（小学生になっていないお子さんは、料金はかかりません。）\n\n＜予約について＞\n8/5（土）：◎できます\n8/6（日）：×できません\n8/12（土）：×できません\n8/13（日）：○もうすぐいっぱいになります\n8/19（土）：◎できます\n8/20（日）：◎できます\n8/26（土）：×できません\n8/27（日）：◎できます\n\nYuuki旅行 電話：081-666-7711",
           "passageRuby": "8{月|がつ}のみどり{島|じま}{一日旅行|いちにちりょこう}\n\nみどり{島|じま}で、きれいな{海|うみ}を{楽|たの}しみませんか。\nかわいい{魚|さかな}もたくさんいますよ。\n\n＜{予定|よてい}＞\n{行|い}き：{西田駅|にしだえき}か{今中駅|いまなかえき}（8{時|じ}）→{今中港|いまなかこう}（9{時|じ}）→みどり{島|じま}（10{時|じ}）\n{帰|かえ}り：みどり{島|じま}（15{時|じ}）→{今中港|いまなかこう}（16{時|じ}）→{西田駅|にしだえき}か{今中駅|いまなかえき}（17{時|じ}）\n{出発駅|しゅっぱつえき}は、{西田駅|にしだえき}か{今中駅|いまなかえき}が{選|えら}べます。\n\n＜{料金|りょうきん}＞\n・{西田駅|にしだえき}{出発|しゅっぱつ}：おとな{料金|りょうきん}※１ 12,000{円|えん} ／ こども{料金|りょうきん}※２ 6,000{円|えん}\n・{今中駅|いまなかえき}{出発|しゅっぱつ}：おとな{料金|りょうきん}※１ 10,000{円|えん} ／ こども{料金|りょうきん}※２ 5,000{円|えん}\n※１ おとな：{高校生|こうこうせい}{以上|いじょう}の{方|かた}\n※２ こども：{小学生|しょうがくせい}、{中学生|ちゅうがくせい}の{方|かた}（{小学生|しょうがくせい}になっていないお{子|こ}さんは、{料金|りょうきん}はかかりません。）\n\n＜{予約|よやく}について＞\n8/5（{土|ど}）：◎できます\n8/6（{日|にち}）：×できません\n8/12（{土|ど}）：×できません\n8/13（{日|にち}）：○もうすぐいっぱいになります\n8/19（{土|ど}）：◎できます\n8/20（{日|にち}）：◎できます\n8/26（{土|ど}）：×できません\n8/27（{日|にち}）：◎できます\n\nYuuki{旅行|りょこう} {電話|でんわ}：081-666-7711",
-          "passageTranslation": "Chuyến du lịch 1 ngày đảo Midori tháng 8\n\nBạn có muốn tận hưởng biển đẹp ở đảo Midori không?\nCũng có rất nhiều loài cá dễ thương đấy.\n\n<Lịch trình>\nChiều đi: Ga Nishida hoặc ga Imanaka (8 giờ) → Cảng Imanaka (9 giờ) → Đảo Midori (10 giờ)\nChiều về: Đảo Midori (15 giờ) → Cảng Imanaka (16 giờ) → Ga Nishida hoặc ga Imanaka (17 giờ)\nCó thể chọn ga xuất phát là ga Nishida hoặc ga Imanaka.\n\n<Giá vé>\n• Xuất phát ga Nishida: Người lớn ※1: 12,000 yên / Trẻ em ※2: 6,000 yên\n• Xuất phát ga Imanaka: Người lớn ※1: 10,000 yên / Trẻ em ※2: 5,000 yên\n※1 Người lớn: từ học sinh cấp 3 trở lên\n※2 Trẻ em: học sinh tiểu học, trung học cơ sở (trẻ chưa vào tiểu học được miễn phí).\n\n<Về việc đặt chỗ>\n8/5 (Thứ Bảy): ◎ Có thể đặt\n8/6 (Chủ Nhật): × Không thể đặt\n8/12 (Thứ Bảy): × Không thể đặt\n8/13 (Chủ Nhật): ○ Sắp kín chỗ\n8/19 (Thứ Bảy): ◎ Có thể đặt\n8/20 (Chủ Nhật): ◎ Có thể đặt\n8/26 (Thứ Bảy): × Không thể đặt\n8/27 (Chủ Nhật): ◎ Có thể đặt\n\nDu lịch Yuuki — Điện thoại: 081-666-7711",
+          "passageTranslation": "Chuyến du lịch 1 ngày đảo Midori tháng 8\n\nBạn có muốn tận hưởng biển đẹp ở đảo Midori không?\nCũng có nhiều cá dễ thương đấy.\n\n<Lịch trình>\nChiều đi: Ga Nishida hoặc ga Imanaka (8 giờ) → Cảng Imanaka (9 giờ) → Đảo Midori (10 giờ)\nChiều về: Đảo Midori (15 giờ) → Cảng Imanaka (16 giờ) → Ga Nishida hoặc ga Imanaka (17 giờ)\nCó thể chọn ga xuất phát là ga Nishida hoặc ga Imanaka.\n\n<Giá vé>\n• Xuất phát ga Nishida: Người lớn ※1: 12,000 yên / Trẻ em ※2: 6,000 yên\n• Xuất phát ga Imanaka: Người lớn ※1: 10,000 yên / Trẻ em ※2: 5,000 yên\n※1 Người lớn: từ học sinh cấp 3 trở lên\n※2 Trẻ em: học sinh tiểu học, trung học cơ sở (trẻ chưa vào tiểu học thì không mất phí).\n\n<Về việc đặt chỗ>\n8/5 (Thứ Bảy): ◎ Có thể đặt\n8/6 (Chủ Nhật): × Không thể đặt\n8/12 (Thứ Bảy): × Không thể đặt\n8/13 (Chủ Nhật): ○ Sắp kín chỗ\n8/19 (Thứ Bảy): ◎ Có thể đặt\n8/20 (Chủ Nhật): ◎ Có thể đặt\n8/26 (Thứ Bảy): × Không thể đặt\n8/27 (Chủ Nhật): ◎ Có thể đặt\n\nDu lịch Yuuki — Điện thoại: 081-666-7711",
           "questions": [
             {
               "id": "n4-2023-07-g-28",
               "number": 28,
               "prompt": "石川さんは「8月のみどり島一日旅行」に行きたいと思っています。石川さんは高校生で、出発は今中駅がいいです。石川さんの料金はいくらになりますか。",
               "promptRuby": "{石川|いしかわ}さんは「8{月|がつ}のみどり{島|じま}{一日旅行|いちにちりょこう}」に{行|い}きたいと{思|おも}っています。{石川|いしかわ}さんは{高校生|こうこうせい}で、{出発|しゅっぱつ}は{今中駅|いまなかえき}がいいです。{石川|いしかわ}さんの{料金|りょうきん}はいくらになりますか。",
-              "choices": ["5,000円", "6,000円", "10,000円", "12,000円"],
-              "choicesRuby": ["5,000{円|えん}", "6,000{円|えん}", "10,000{円|えん}", "12,000{円|えん}"],
+              "choices": [
+                "5,000円",
+                "6,000円",
+                "10,000円",
+                "12,000円"
+              ],
+              "choicesRuby": [
+                "5,000{円|えん}",
+                "6,000{円|えん}",
+                "10,000{円|えん}",
+                "12,000{円|えん}"
+              ],
               "answerIndex": 2,
               "answerSource": "official_key",
               "translation": "Ishikawa muốn tham gia \"Chuyến du lịch 1 ngày đảo Midori tháng 8\". Ishikawa là học sinh cấp 3 và muốn xuất phát từ ga Imanaka. Chi phí của Ishikawa là bao nhiêu?",
@@ -973,11 +1383,21 @@
               "number": 29,
               "prompt": "ロンさんは友達と3人で「8月のみどり島一日旅行」に行きたいと思っています。ロンさんは、友達の都合も聞いて、メモしました。3人がみんな空いている日で、予約ができるのはいつですか。\n\nロンさんのメモ\n8月の空いている日\nソニアさん：5日、12日、19日\nチョウさん：12日、13日、19日、20日\nロン：5日、12日、13日、19日",
               "promptRuby": "ロンさんは{友達|ともだち}と{3人|さんにん}で「8{月|がつ}のみどり{島|じま}{一日旅行|いちにちりょこう}」に{行|い}きたいと{思|おも}っています。ロンさんは、{友達|ともだち}の{都合|つごう}も{聞|き}いて、メモしました。{3人|さんにん}がみんな{空|あ}いている{日|ひ}で、{予約|よやく}ができるのはいつですか。\n\nロンさんのメモ\n8{月|がつ}の{空|あ}いている{日|ひ}\nソニアさん：{5日|いつか}、{12日|じゅうににち}、{19日|じゅうくにち}\nチョウさん：{12日|じゅうににち}、{13日|じゅうさんにち}、{19日|じゅうくにち}、{20日|はつか}\nロン：{5日|いつか}、{12日|じゅうににち}、{13日|じゅうさんにち}、{19日|じゅうくにち}",
-              "choices": ["5日と13日と19日", "12日", "12日と19日", "19日"],
-              "choicesRuby": ["{5日|いつか}と{13日|じゅうさんにち}と{19日|じゅうくにち}", "{12日|じゅうににち}", "{12日|じゅうににち}と{19日|じゅうくにち}", "{19日|じゅうくにち}"],
+              "choices": [
+                "5日と13日と19日",
+                "12日",
+                "12日と19日",
+                "19日"
+              ],
+              "choicesRuby": [
+                "{5日|いつか}と{13日|じゅうさんにち}と{19日|じゅうくにち}",
+                "{12日|じゅうににち}",
+                "{12日|じゅうににち}と{19日|じゅうくにち}",
+                "{19日|じゅうくにち}"
+              ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "Long muốn đi \"Chuyến du lịch 1 ngày đảo Midori tháng 8\" cùng 2 người bạn (tổng 3 người). Long đã hỏi lịch của bạn và ghi chú lại. Ngày mà cả 3 người đều rảnh và có thể đặt chỗ là ngày nào?\n\nGhi chú của Long (Ngày rảnh trong tháng 8):\nSonia: ngày 5, 12, 19\nChou: ngày 12, 13, 19, 20\nLong: ngày 5, 12, 13, 19",
+              "translation": "Long muốn cùng bạn (3 người) đi \"Chuyến du lịch 1 ngày đảo Midori tháng 8\". Long cũng đã hỏi lịch thuận tiện của bạn và ghi chú lại. Ngày mà cả 3 người đều trống và có thể đặt chỗ là khi nào?\n\nGhi chú của Long (Ngày trống trong tháng 8):\nSonia: ngày 5, 12, 19\nChou: ngày 12, 13, 19, 20\nLong: ngày 5, 12, 13, 19",
               "explanation": "Đối chiếu ghi chú: cả 3 người đều rảnh vào ngày 12 và ngày 19 (Sonia bận 13, 20; Chou bận 5). Xem bảng＜予約について＞: ngày 8/12（土）ghi「×できません」(không đặt được), còn ngày 8/19（土）ghi「◎できます」(đặt được) → chọn ngày 19.",
               "imageHint": "Bảng tình trạng đặt chỗ ＜予約について＞ trên tờ rơi trang 14: 8/5◎, 8/6×, 8/12×, 8/13○, 8/19◎, 8/20◎, 8/26×, 8/27◎."
             }

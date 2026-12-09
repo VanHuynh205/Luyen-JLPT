@@ -10,7 +10,8 @@ test.describe.configure({ mode: "default", timeout: 45_000 });
 
 const sceneScript = /\/(?:scene-three|DeskHeroCanvas)-[^/]+\.js$/;
 const fallback = 'svg:has([id="desk-wood-surface"])';
-const fallbackLayer = (page: Page) => page.locator(fallback).locator("xpath=../..");
+const fallbackLayer = (page: Page) =>
+  page.locator(fallback).locator("xpath=../..");
 
 async function trackWebGLProbes(page: Page) {
   await page.addInitScript(() => {
@@ -71,7 +72,9 @@ test("OS reduced motion overrides saved full effects and restores the scene when
   expect(sceneRequests).toEqual([]);
 
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await expect(fallbackLayer(page)).toHaveCSS("opacity", "0", { timeout: 15_000 });
+  await expect(fallbackLayer(page)).toHaveCSS("opacity", "0", {
+    timeout: 15_000,
+  });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.locator("canvas")).toHaveCount(0);
 });
@@ -116,7 +119,9 @@ for (const failure of ["webgl1-only", "renderer-init"] as const) {
     ).toBeVisible();
     await page.getByRole("link", { name: "Ôn JLPT" }).click();
     await studyLink.click();
-    await expect(page.getByRole("button", { name: /Nhấn để lật/ })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Nhấn để lật/ }),
+    ).toBeVisible();
     expect(pageErrors).toEqual([]);
   });
 }
@@ -161,7 +166,9 @@ test("sustained slow active frames switch the scene to the static fallback", asy
       });
   });
   await page.goto("/");
-  await expect(fallbackLayer(page)).toHaveCSS("opacity", "0", { timeout: 15_000 });
+  await expect(fallbackLayer(page)).toHaveCSS("opacity", "0", {
+    timeout: 15_000,
+  });
 
   await page.evaluate(() => {
     document.documentElement.dataset.slowFrames = "true";

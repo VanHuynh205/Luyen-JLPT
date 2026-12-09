@@ -130,7 +130,7 @@ describe("LocalReaderPage (FR-41 / SEC-E12-01 / Review Focus #2)", () => {
     expect(html).toContain('data-lookup-token="日本語"');
   });
 
-  it("renders annotated tokens with React JSX <ruby>, Adaptive Furigana, JLPT band, and PitchBadge", () => {
+  it("renders annotated tokens with React JSX <ruby>, Adaptive Furigana, transparent level badges, legend note, and no <rt> for unknown kanji", () => {
     const tokens: AnnotatedToken[] = [
       {
         token: {
@@ -141,7 +141,12 @@ describe("LocalReaderPage (FR-41 / SEC-E12-01 / Review Focus #2)", () => {
           hasKanji: true,
         },
         ruby: { base: "図書館", reading: "としょかん" },
-        jlptBand: "n4",
+        jlptBand: "curriculum",
+        levelBadge: {
+          kind: "curriculum",
+          lesson: 26,
+          label: "Bài 26 · Minna",
+        },
         pitch: [2],
       },
       {
@@ -154,12 +159,27 @@ describe("LocalReaderPage (FR-41 / SEC-E12-01 / Review Focus #2)", () => {
         },
         ruby: { base: "本", reading: "ほん" },
         jlptBand: "n5",
+        levelBadge: {
+          kind: "tanos-estimate",
+          level: "n5",
+          label: "N5 ước tính (Tanos)",
+        },
+      },
+      {
+        token: {
+          surface: "鬱",
+          readingHiragana: "",
+          baseForm: "鬱",
+          pos: "名詞",
+          hasKanji: true,
+        },
+        jlptBand: "none",
       },
     ];
 
     const htmlAlways = renderToStaticMarkup(
       <LocalReaderReadingView
-        text="図書館本"
+        text="図書館本鬱"
         annotatedTokens={tokens}
         fallbackReason={null}
         furiganaMode="always"
@@ -172,13 +192,29 @@ describe("LocalReaderPage (FR-41 / SEC-E12-01 / Review Focus #2)", () => {
 
     expect(htmlAlways).toContain("<ruby>図書館<rt>としょかん</rt></ruby>");
     expect(htmlAlways).toContain("<ruby>本<rt>ほん</rt></ruby>");
-    expect(htmlAlways).toContain('data-jlpt-band="n4"');
+    expect(htmlAlways).toContain('data-jlpt-band="curriculum"');
+    expect(htmlAlways).toContain('data-level-source="curriculum"');
+    expect(htmlAlways).toContain('title="Bài 26 · Minna"');
     expect(htmlAlways).toContain('data-jlpt-band="n5"');
+    expect(htmlAlways).toContain('data-level-source="tanos-estimate"');
+    expect(htmlAlways).toContain('title="N5 ước tính (Tanos)"');
+    expect(htmlAlways).toContain('data-level-source="none"');
     expect(htmlAlways).toContain("[2]");
+    // Legend separates neutral curriculum label vs Tanos estimate and notes Japan Foundation / JEES
+    expect(htmlAlways).toContain("Giáo trình đang học");
+    expect(htmlAlways).not.toContain("Giáo trình (Bài Minna)");
+    expect(htmlAlways).toContain("Ước tính JLPT (Tanos)");
+    expect(htmlAlways).toContain("Japan Foundation");
+    expect(htmlAlways).toContain("JEES");
+    expect(htmlAlways).toContain("2010");
+    // Unknown Kanji must not render <ruby> or <rt>
+    expect(htmlAlways).toContain('data-lookup-token="鬱"');
+    expect(htmlAlways).not.toContain("<ruby>鬱");
+    expect(htmlAlways).not.toContain("<rt></rt>");
 
     const htmlAdaptive = renderToStaticMarkup(
       <LocalReaderReadingView
-        text="図書館本"
+        text="図書館本鬱"
         annotatedTokens={tokens}
         fallbackReason={null}
         furiganaMode="adaptive"
@@ -212,7 +248,116 @@ describe("LocalReaderPage (FR-41 / SEC-E12-01 / Review Focus #2)", () => {
     });
 
     expect(loaded).not.toBeNull();
-    expect(loaded?.expectedSha256).toBe("b".repeat(64));
-    expect(loaded?.bytes).toEqual(payload);
+    expect(loaded).toEqual({
+      bytes: payload,
+      expectedSha256: "b".repeat(64),
+    });
+  });
+
+  it("loads installed wasm-bundle (lindera.wasm + dict.bin + optional compounds.json) as protocol v2", async () => {
+    const wasmBytes = new Uint8Array([
+      0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+    ]);
+    const dictBytes = new Uint8Array([1, 2, 3, 4]);
+    const compoundsBytes = new TextEncoder().encode("[]");
+
+    const loaded = await loadTokenizerPackFromStore({
+      getMeta: async () => ({
+        packId: "tokenizer-wasm",
+        version: "0.5.0",
+        sha256: "a".repeat(64),
+        entrySha256: {
+          "lindera.wasm": "1".repeat(64),
+          "dict.bin": "2".repeat(64),
+          "compounds.json": "3".repeat(64),
+        },
+        sizeBytes: 123,
+        installedAt: "2026-12-09T00:00:00Z",
+        storageBackend: "dexie",
+      }),
+      getEntryBlob: async (_id, key) => {
+        if (key === "lindera.wasm") {
+          return new Blob([wasmBytes], { type: "application/wasm" });
+        }
+        if (key === "dict.bin") {
+          return new Blob([dictBytes], { type: "application/octet-stream" });
+        }
+        if (key === "compounds.json") {
+          return new Blob([compoundsBytes], { type: "application/json" });
+        }
+        return null;
+      },
+    });
+
+    expect(loaded).toEqual({
+      protocolVersion: 2,
+      bundle: {
+        wasmBytes,
+        expectedWasmSha256: "1".repeat(64),
+        dictBytes,
+        expectedDictSha256: "2".repeat(64),
+        compoundsJsonBytes: compoundsBytes,
+        expectedCompoundsSha256: "3".repeat(64),
+      },
+    });
+  });
+
+  it("fails closed when meta.entrySha256 declares compounds.json but compounds.json blob is missing (F-10)", async () => {
+    const wasmBytes = new Uint8Array([
+      0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+    ]);
+    const dictBytes = new Uint8Array([1, 2, 3, 4]);
+
+    await expect(
+      loadTokenizerPackFromStore({
+        getMeta: async () => ({
+          packId: "tokenizer-wasm",
+          version: "0.5.0",
+          sha256: "a".repeat(64),
+          entrySha256: {
+            "lindera.wasm": "1".repeat(64),
+            "dict.bin": "2".repeat(64),
+            "compounds.json": "3".repeat(64),
+          },
+          sizeBytes: 123,
+          installedAt: "2026-12-09T00:00:00Z",
+          storageBackend: "dexie",
+        }),
+        getEntryBlob: async (_id, key) => {
+          if (key === "lindera.wasm") {
+            return new Blob([wasmBytes], { type: "application/wasm" });
+          }
+          if (key === "dict.bin") {
+            return new Blob([dictBytes], { type: "application/octet-stream" });
+          }
+          return null;
+        },
+      }),
+    ).rejects.toThrow(/compounds\.json/i);
+  });
+
+  it("fails closed when meta.entrySha256 declares lindera.wasm but wasm blob is missing while dict.bin exists (#127)", async () => {
+    const dictBytes = new Uint8Array([1, 2, 3, 4]);
+
+    await expect(
+      loadTokenizerPackFromStore({
+        getMeta: async () => ({
+          packId: "tokenizer-wasm",
+          version: "0.5.0",
+          sha256: "a".repeat(64),
+          entrySha256: {
+            "lindera.wasm": "1".repeat(64),
+            "dict.bin": "2".repeat(64),
+          },
+          sizeBytes: 123,
+          installedAt: "2026-12-09T00:00:00Z",
+          storageBackend: "dexie",
+        }),
+        getEntryBlob: async (_id, key) =>
+          key === "dict.bin"
+            ? new Blob([dictBytes], { type: "application/octet-stream" })
+            : null,
+      }),
+    ).rejects.toThrow(/lindera\.wasm/i);
   });
 });

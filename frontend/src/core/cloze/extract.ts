@@ -10,6 +10,8 @@ export interface ClozeCardPayload {
   targetReading?: string;
   hanViet?: string;
   meaningVi: string;
+  meaningEn?: string;
+  meaningLang?: "vi" | "en";
   sentenceTranslationVi?: string;
   sourceLabel: string;
   audioKey?: string;
@@ -20,6 +22,8 @@ export interface ExtractSentenceClozeParams {
   targetWord: string;
   offsetHint?: number;
   meaningVi: string;
+  meaningEn?: string;
+  meaningLang?: "vi" | "en";
   targetReading?: string;
   hanViet?: string;
   sentenceTranslationVi?: string;
@@ -199,6 +203,14 @@ export function extractSentenceCloze(
     clozeJa = truncateChars(sentenceJa || CLOZE_BLANK, MAX_CLOZE_CHARS);
   }
 
+  const isEnglishOnly = params.meaningLang === "en";
+  const resolvedMeaningVi = isEnglishOnly
+    ? ""
+    : truncateChars(params.meaningVi.trim(), 500);
+  const resolvedMeaningEn = params.meaningEn?.trim()
+    ? truncateChars(params.meaningEn.trim(), 500)
+    : undefined;
+
   return {
     sentenceJa,
     clozeJa,
@@ -209,7 +221,9 @@ export function extractSentenceCloze(
     ...(params.hanViet
       ? { hanViet: truncateChars(params.hanViet.trim(), 120) }
       : {}),
-    meaningVi: truncateChars(params.meaningVi.trim(), 500),
+    meaningVi: resolvedMeaningVi,
+    ...(resolvedMeaningEn ? { meaningEn: resolvedMeaningEn } : {}),
+    ...(params.meaningLang ? { meaningLang: params.meaningLang } : {}),
     ...(params.sentenceTranslationVi
       ? {
           sentenceTranslationVi: truncateChars(

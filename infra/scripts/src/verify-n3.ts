@@ -6,6 +6,7 @@ import {
   type PackTable,
   type ReadingPassage,
 } from "../../../frontend/src/core/content/types";
+import { normalizeN3WordType } from "./import-n3";
 import {
   auditFuriganaString,
   findUnannotatedKanji,
@@ -152,6 +153,64 @@ export function verifyN3AgainstDataset(
       }
       for (const id of actualIds) {
         if (!expectedIds.has(id)) errors.push(`${table}: unexpected ${id}`);
+      }
+
+      if (table === "vocabulary") {
+        const rawById = new Map<string, Record<string, unknown>>();
+        for (const row of raw) {
+          if (typeof row.id === "string" && row.id.trim()) {
+            rawById.set(`${prefix}${row.id}`, row);
+          }
+        }
+        for (const row of rows) {
+          if (typeof row.id !== "string") continue;
+          const src = rawById.get(row.id);
+          if (!src) continue;
+          const srcWordType = src.word_type;
+          if (srcWordType === undefined || srcWordType === null) {
+            if (
+              row.wordType !== undefined ||
+              row.wordTypeRaw !== undefined ||
+              row.wordTypeTags !== undefined
+            ) {
+              errors.push(
+                `vocabulary[${row.id}]: unexpected wordType fields without source word_type`,
+              );
+            }
+            continue;
+          }
+          if (typeof srcWordType !== "string") {
+            errors.push(`vocabulary[${row.id}]: invalid source word_type`);
+            continue;
+          }
+          try {
+            const expected = normalizeN3WordType(srcWordType);
+            if (row.wordType !== expected.wordType) {
+              errors.push(
+                `vocabulary[${row.id}]: wordType mismatch (expected "${expected.wordType}", got "${String(row.wordType)}")`,
+              );
+            }
+            if (row.wordTypeRaw !== expected.wordTypeRaw) {
+              errors.push(
+                `vocabulary[${row.id}]: wordTypeRaw mismatch (expected "${expected.wordTypeRaw}", got "${String(row.wordTypeRaw)}")`,
+              );
+            }
+            const actualTags = row.wordTypeTags;
+            const tagsMatch =
+              Array.isArray(actualTags) &&
+              actualTags.length === expected.wordTypeTags.length &&
+              actualTags.every((t, i) => t === expected.wordTypeTags[i]);
+            if (!tagsMatch) {
+              errors.push(
+                `vocabulary[${row.id}]: wordTypeTags mismatch (expected ${JSON.stringify(expected.wordTypeTags)}, got ${JSON.stringify(actualTags)})`,
+              );
+            }
+          } catch (error) {
+            errors.push(
+              `vocabulary[${row.id}]: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        }
       }
     } catch (error) {
       errors.push(`${table}/${source}: ${String(error)}`);

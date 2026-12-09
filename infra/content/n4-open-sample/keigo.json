@@ -1,0 +1,28 @@
+[
+ {
+  "id": "open-n4-keigo-01",
+  "plainJa": "食べる／飲む",
+  "plainKana": "たべる／のむ",
+  "sonkeigo": "召し上がる",
+  "sonkeigoMasu": "召し上がります",
+  "kenjogoI": "いただく",
+  "kenjogoII": "—",
+  "teineigo": "食べます／飲みます",
+  "recognition": "Dùng 召し上がる khi nói về việc ăn uống của bề trên, dùng いただく cho bản thân.",
+  "exampleJa": "どうぞお茶を召し上がってください。ありがとうございます、いただきます。",
+  "exampleVi": "Xin mời anh/chị dùng trà ạ. Cảm ơn, tôi xin phép dùng."
+ },
+ {
+  "id": "open-n4-keigo-02",
+  "plainJa": "見る",
+  "plainKana": "みる",
+  "sonkeigo": "ご覧になる",
+  "sonkeigoMasu": "ご覧になります",
+  "kenjogoI": "拝見する",
+  "kenjogoII": "—",
+  "teineigo": "見ます",
+  "recognition": "Dùng ご覧になる cho đối phương và 拝見する khi bản thân xem tài liệu của người khác.",
+  "exampleJa": "資料をご覧になりましたか。はい、先ほど拝見しました。",
+  "exampleVi": "Anh/chị đã xem tài liệu chưa ạ? Vâng, tôi đã xem lúc nãy rồi ạ."
+ }
+]

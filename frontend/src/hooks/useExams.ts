@@ -4,6 +4,7 @@ import {
   loadExamDocument,
   loadExamIndex,
 } from "@/adapters/content-pack/examSource";
+import { expectedBuildProfile } from "@/adapters/content-pack/packSource";
 import { type ExamAttemptInput, examStore } from "@/adapters/local-store/exams";
 import type { Level } from "@/core/content/types";
 import type { ExamAttemptRecord } from "@/core/exam/types";
@@ -19,9 +20,11 @@ function useExamScope() {
 }
 
 export function useExamIndex() {
-  const { level } = useContent();
+  const { level, pack, status } = useContent();
+  const profile = pack?.manifest.profile ?? expectedBuildProfile() ?? "default";
   return useQuery({
-    queryKey: ["exam-index", level],
+    queryKey: ["exam-index", profile, level],
+    enabled: status !== "loading",
     queryFn: async ({ signal }) => {
       const result = await loadExamIndex(level, undefined, signal);
       if (!result.ok) throw new ExamSourceHttpError(result.error);
@@ -32,14 +35,15 @@ export function useExamIndex() {
 }
 
 export function useExamDocument(examId: string | undefined) {
-  const { level } = useContent();
+  const { level, pack } = useContent();
+  const profile = pack?.manifest.profile ?? expectedBuildProfile() ?? "default";
   const indexQuery = useExamIndex();
   const entry = examId
     ? indexQuery.data?.exams.find((item) => item.id === examId)
     : undefined;
 
   return useQuery({
-    queryKey: ["exam-document", level, examId, entry?.sha256],
+    queryKey: ["exam-document", profile, level, examId, entry?.sha256],
     enabled: Boolean(examId && entry),
     queryFn: async ({ signal }) => {
       if (!entry) throw new Error("Exam entry not found");

@@ -10,9 +10,143 @@ import type {
   ExtensionPackStore,
   InstalledExtensionMeta,
 } from "@/core/extensions/types";
-import { validateExtensionsIndex } from "@/core/extensions/validate";
-import { Download, HardDrive, Lock, Trash2, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  MAX_EXTENSION_BYTES,
+  validateExtensionsIndex,
+} from "@/core/extensions/validate";
+import { Download, HardDrive, Lock, Trash2, Upload, X } from "lucide-react";
+import {
+  type ChangeEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
+type LocalTarCapableStore = ExtensionPackStore & {
+  installLocalTarPack?: (
+    packId: ExtensionPackId,
+    bytes: Uint8Array<ArrayBuffer>,
+  ) => Promise<InstalledExtensionMeta>;
+};
+
+type PackMutationKind = "import" | "remove" | "download";
+
+const packMutationQueues = new Map<ExtensionPackId, Promise<void>>();
+const activePackMutations = new Map<ExtensionPackId, PackMutationKind>();
+const pendingPackMutationCounts = new Map<ExtensionPackId, number>();
+const packMutationListeners = new Set<() => void>();
+let packMutationVersion = 0;
+
+function notifyPackMutationListeners(): void {
+  for (const listener of packMutationListeners) {
+    listener();
+  }
+}
+
+export function getPackMutationVersion(): number {
+  return packMutationVersion;
+}
+
+export function subscribePackMutations(listener: () => void): () => void {
+  packMutationListeners.add(listener);
+  return () => {
+    packMutationListeners.delete(listener);
+  };
+}
+
+export function hasActivePackMutation(): boolean {
+  return activePackMutations.size > 0;
+}
+
+export function enqueuePackMutation<T>(
+  packId: ExtensionPackId,
+  kind: PackMutationKind,
+  task: () => Promise<T>,
+): Promise<T> {
+  const nextCount = (pendingPackMutationCounts.get(packId) ?? 0) + 1;
+  pendingPackMutationCounts.set(packId, nextCount);
+  if (!activePackMutations.has(packId)) {
+    activePackMutations.set(packId, kind);
+  }
+  notifyPackMutationListeners();
+
+  const prev = packMutationQueues.get(packId) ?? Promise.resolve();
+  const run = prev
+    .catch(() => {})
+    .then(async () => {
+      activePackMutations.set(packId, kind);
+      notifyPackMutationListeners();
+      try {
+        return await task();
+      } finally {
+        const remaining = (pendingPackMutationCounts.get(packId) ?? 1) - 1;
+        if (remaining <= 0) {
+          pendingPackMutationCounts.delete(packId);
+          activePackMutations.delete(packId);
+        } else {
+          pendingPackMutationCounts.set(packId, remaining);
+        }
+        packMutationVersion += 1;
+        notifyPackMutationListeners();
+      }
+    });
+
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  packMutationQueues.set(packId, tail);
+  void tail.finally(() => {
+    if (packMutationQueues.get(packId) === tail) {
+      packMutationQueues.delete(packId);
+    }
+  });
+  return run;
+}
+
+export async function importLocalExamAudioTar(
+  file: Pick<File, "arrayBuffer" | "name"> & { size?: number },
+  store: LocalTarCapableStore,
+): Promise<InstalledExtensionMeta> {
+  const installLocalTarPack = store.installLocalTarPack;
+  if (!installLocalTarPack) {
+    throw new Error("Trình duyệt hiện chưa hỗ trợ nạp gói .tar cục bộ.");
+  }
+  if (typeof file.size === "number") {
+    if (file.size <= 0) {
+      throw new Error("Tệp .tar rỗng.");
+    }
+    if (file.size > MAX_EXTENSION_BYTES) {
+      throw new Error(
+        `Tệp .tar vượt quá giới hạn ${formatMegabytes(MAX_EXTENSION_BYTES)} MB.`,
+      );
+    }
+  }
+  return enqueuePackMutation("audio-n4-exams", "import", async () => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    return installLocalTarPack("audio-n4-exams", bytes);
+  });
+}
+
+function isLoopbackHttpUrl(rawUrl: string): boolean {
+  try {
+    const base =
+      typeof globalThis.location?.href === "string"
+        ? globalThis.location.href
+        : undefined;
+    const parsed = new URL(rawUrl, base);
+    return (
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "127.0.0.1" ||
+        parsed.hostname === "localhost" ||
+        parsed.hostname === "::1" ||
+        parsed.hostname === "[::1]")
+    );
+  } catch {
+    return false;
+  }
+}
 
 export function formatMegabytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0.0";
@@ -22,16 +156,24 @@ export function formatMegabytes(bytes: number): string {
 export function canDownloadExtensionPack(
   entry: ExtensionPackEntry,
   confirmedEmail: boolean,
+  allowLocalhost = isLocalhostRuntime(),
 ): boolean {
+  if (entry.id === "audio-n4-exams") {
+    return (
+      entry.access === "public" &&
+      allowLocalhost &&
+      isLoopbackHttpUrl(entry.url)
+    );
+  }
   return entry.access === "public" || confirmedEmail;
 }
 
-function deferredV040Note(packId: ExtensionPackId): string | null {
+function uninstalledFallbackNote(packId: ExtensionPackId): string | null {
   if (packId === "tokenizer-wasm") {
-    return "Đang chờ phát hành gói dữ liệu thật trong v0.4.0; trình tự đọc sẽ dùng chế độ đọc trực tiếp an toàn khi chưa có gói.";
+    return "Khi chưa cài gói, trình tự đọc dùng chế độ đọc trực tiếp an toàn.";
   }
   if (packId.startsWith("audio-n4-")) {
-    return "Đang chờ phát hành gói âm thanh thật cho v0.4.0; khi chưa cài gói, ứng dụng chỉ dùng giọng đọc nội bộ trên máy.";
+    return "Khi chưa cài gói, ứng dụng dùng giọng đọc nội bộ trên máy.";
   }
   return null;
 }
@@ -45,7 +187,10 @@ function deriveObjectPath(entry: ExtensionPackEntry): string {
   } catch {
     // Fall back to canonical pack object path.
   }
-  const ext = entry.format === "tar-opus" ? "tar" : "json";
+  const ext =
+    entry.format === "tar-opus" || entry.format === "wasm-bundle"
+      ? "tar"
+      : "json";
   return `${entry.level}/${entry.id}-${entry.version}.${ext}`;
 }
 
@@ -89,13 +234,22 @@ export function ExtensionPackManagerCard({
   const [downloadingId, setDownloadingId] = useState<ExtensionPackId | null>(
     null,
   );
+  const [removingId, setRemovingId] = useState<ExtensionPackId | null>(null);
+  const [importingLocalTar, setImportingLocalTar] = useState(false);
+  const [hasGlobalMutation, setHasGlobalMutation] = useState(() =>
+    hasActivePackMutation(),
+  );
   const [progressText, setProgressText] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
   const abortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
+  const refreshSeqRef = useRef(0);
+  const seenMutationVersionRef = useRef(getPackMutationVersion());
 
   const refreshLocalState = useCallback(async () => {
+    const reqId = ++refreshSeqRef.current;
     const [list, est] = await Promise.all([
       store.listInstalled().catch(() => []),
       store.estimateQuota().catch(() => ({
@@ -104,6 +258,7 @@ export function ExtensionPackManagerCard({
         persisted: false,
       })),
     ]);
+    if (!mountedRef.current || reqId !== refreshSeqRef.current) return;
     const nextMap: Record<string, InstalledExtensionMeta> = {};
     for (const meta of list) {
       nextMap[meta.packId] = meta;
@@ -111,6 +266,25 @@ export function ExtensionPackManagerCard({
     setInstalled(nextMap);
     setQuota(est);
   }, [store]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const syncMutationState = () => {
+      if (!mountedRef.current) return;
+      setHasGlobalMutation(hasActivePackMutation());
+      const latestVersion = getPackMutationVersion();
+      if (latestVersion !== seenMutationVersionRef.current) {
+        seenMutationVersionRef.current = latestVersion;
+        void refreshLocalState();
+      }
+    };
+    syncMutationState();
+    const unsubscribe = subscribePackMutations(syncMutationState);
+    return () => {
+      mountedRef.current = false;
+      unsubscribe();
+    };
+  }, [refreshLocalState]);
 
   useEffect(() => {
     let active = true;
@@ -151,7 +325,9 @@ export function ExtensionPackManagerCard({
   const handleDownload = async (entry: ExtensionPackEntry) => {
     if (!canDownloadExtensionPack(entry, isConfirmedEmail)) {
       setErrorMessage(
-        "Đăng nhập và xác nhận email để tải gói âm thanh riêng tư.",
+        entry.id === "audio-n4-exams"
+          ? "Gói audio-n4-exams chỉ hỗ trợ nạp cục bộ (.tar hoặc catalog localhost), không tải qua mạng hay signed URL."
+          : "Đăng nhập và xác nhận email để tải gói âm thanh riêng tư.",
       );
       return;
     }
@@ -165,38 +341,40 @@ export function ExtensionPackManagerCard({
     setStatusMessage("");
 
     try {
-      await store.installPack(entry, {
-        signal: controller.signal,
-        onProgress: (loaded, total) => {
-          const pct =
-            total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 0;
-          setProgressText(`Đang tải ${pct}% (${formatMegabytes(loaded)} MB)`);
-        },
-        resolveSignedUrl:
-          entry.access === "private-signed"
-            ? async () => {
-                if (!supabase || !session?.access_token) {
-                  throw new Error("AUTH_REQUIRED");
-                }
-                const { data, error } = await supabase.functions.invoke(
-                  "sign-audio-pack",
-                  {
-                    body: {
-                      packId: entry.id,
-                      objectPath: deriveObjectPath(entry),
+      await enqueuePackMutation(entry.id, "download", () =>
+        store.installPack(entry, {
+          signal: controller.signal,
+          onProgress: (loaded, total) => {
+            const pct =
+              total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 0;
+            setProgressText(`Đang tải ${pct}% (${formatMegabytes(loaded)} MB)`);
+          },
+          resolveSignedUrl:
+            entry.access === "private-signed" && entry.id !== "audio-n4-exams"
+              ? async () => {
+                  if (!supabase || !session?.access_token) {
+                    throw new Error("AUTH_REQUIRED");
+                  }
+                  const { data, error } = await supabase.functions.invoke(
+                    "sign-audio-pack",
+                    {
+                      body: {
+                        packId: entry.id,
+                        objectPath: deriveObjectPath(entry),
+                      },
+                      headers: {
+                        Authorization: `Bearer ${session.access_token}`,
+                      },
                     },
-                    headers: {
-                      Authorization: `Bearer ${session.access_token}`,
-                    },
-                  },
-                );
-                if (error || !data || typeof data.signedUrl !== "string") {
-                  throw new Error("SIGN_FAILED");
+                  );
+                  if (error || !data || typeof data.signedUrl !== "string") {
+                    throw new Error("SIGN_FAILED");
+                  }
+                  return data.signedUrl;
                 }
-                return data.signedUrl;
-              }
-            : undefined,
-      });
+              : undefined,
+        }),
+      );
       await refreshLocalState();
       setStatusMessage(`Đã tải và xác thực gói ${entry.id} thành công.`);
     } catch (error) {
@@ -228,13 +406,66 @@ export function ExtensionPackManagerCard({
     abortRef.current?.abort();
   };
 
+  const isMutating =
+    importingLocalTar ||
+    downloadingId !== null ||
+    removingId !== null ||
+    hasGlobalMutation;
+
   const handleRemove = async (packId: ExtensionPackId) => {
+    if (isMutating) return;
+    setRemovingId(packId);
     setErrorMessage("");
     setStatusMessage("");
-    await store.removePack(packId);
-    await refreshLocalState();
-    setStatusMessage(`Đã xóa gói ${packId} khỏi bộ nhớ máy.`);
+    try {
+      await enqueuePackMutation(packId, "remove", () =>
+        store.removePack(packId),
+      );
+      await refreshLocalState();
+      setStatusMessage(`Đã xóa gói ${packId} khỏi bộ nhớ máy.`);
+    } catch (error) {
+      await refreshLocalState().catch(() => {});
+      const detail = error instanceof Error ? error.message : "";
+      setErrorMessage(
+        detail
+          ? `Không thể xóa gói ${packId}: ${detail}`
+          : `Không thể xóa gói ${packId}. Hãy thử lại.`,
+      );
+    } finally {
+      setRemovingId(null);
+    }
   };
+
+  const handleImportLocalTar = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || isMutating) return;
+
+    setImportingLocalTar(true);
+    setErrorMessage("");
+    setStatusMessage("");
+    try {
+      await importLocalExamAudioTar(file, store as LocalTarCapableStore);
+      await refreshLocalState();
+      setStatusMessage(
+        `Đã nạp gói audio-n4-exams cục bộ (${file.name}) thành công.`,
+      );
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "";
+      setErrorMessage(
+        detail
+          ? `Không thể nạp tệp .tar: ${detail}`
+          : "Không thể nạp tệp .tar cục bộ. Hãy kiểm tra lại định dạng gói audio-n4-exams.",
+      );
+    } finally {
+      setImportingLocalTar(false);
+    }
+  };
+
+  const localExamAudioMeta = installed["audio-n4-exams"];
+  const supportsLocalTarImport =
+    typeof (store as LocalTarCapableStore).installLocalTarPack === "function";
+  const examInCatalog = packs.some((p) => p.id === "audio-n4-exams");
 
   return (
     <div
@@ -276,7 +507,7 @@ export function ExtensionPackManagerCard({
               entry,
               isConfirmedEmail,
             );
-            const deferredNote = deferredV040Note(entry.id);
+            const fallbackNote = uninstalledFallbackNote(entry.id);
 
             return (
               <li
@@ -292,11 +523,6 @@ export function ExtensionPackManagerCard({
                     <Badge variant="outline" className="text-xs tabular-nums">
                       v{entry.version} · {formatMegabytes(entry.sizeBytes)} MB
                     </Badge>
-                    {deferredNote && !meta && (
-                      <Badge variant="secondary" className="text-xs">
-                        Chờ gói dữ liệu v0.4.0
-                      </Badge>
-                    )}
                     {meta && (
                       <Badge
                         variant="default"
@@ -310,15 +536,17 @@ export function ExtensionPackManagerCard({
                   <p className="text-sm text-muted-foreground">
                     {entry.descriptionVi}
                   </p>
-                  {deferredNote && !meta && (
+                  {fallbackNote && !meta && (
                     <p className="text-xs text-muted-foreground">
-                      {deferredNote}
+                      {fallbackNote}
                     </p>
                   )}
                   {lockedByAuth && (
                     <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Lock className="size-3.5 shrink-0" aria-hidden="true" />
-                      Đăng nhập và xác nhận email để tải gói này.
+                      {entry.id === "audio-n4-exams"
+                        ? "Gói audio-n4-exams chỉ hỗ trợ nạp cục bộ từ tệp .tar trên máy."
+                        : "Đăng nhập và xác nhận email để tải gói này."}
                     </p>
                   )}
                   {isDownloading && progressText && (
@@ -346,6 +574,7 @@ export function ExtensionPackManagerCard({
                       type="button"
                       size="sm"
                       variant="outline"
+                      disabled={isMutating}
                       data-ocid={`account.extensions.remove.${entry.id}`}
                       className="min-h-11 rounded-md"
                       onClick={() => void handleRemove(entry.id)}
@@ -357,7 +586,7 @@ export function ExtensionPackManagerCard({
                     <Button
                       type="button"
                       size="sm"
-                      disabled={lockedByAuth || downloadingId !== null}
+                      disabled={lockedByAuth || isMutating}
                       data-ocid={`account.extensions.download.${entry.id}`}
                       className="min-h-11 rounded-md"
                       onClick={() => void handleDownload(entry)}
@@ -371,6 +600,63 @@ export function ExtensionPackManagerCard({
             );
           })}
         </ul>
+      )}
+
+      {supportsLocalTarImport && (
+        <div
+          data-ocid="account.extensions.local_tar.audio-n4-exams"
+          className="flex flex-col gap-3 rounded-lg border border-dashed border-border bg-muted/20 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-foreground">
+                Nạp gói audio đề thi cục bộ (audio-n4-exams)
+              </span>
+              {localExamAudioMeta && (
+                <Badge
+                  variant="default"
+                  data-ocid="account.extensions.local_tar.installed"
+                  className="text-xs"
+                >
+                  Đã nạp v{localExamAudioMeta.version}
+                </Badge>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Chọn tệp <code>.tar</code> cá nhân trên máy để phát nghe hiểu
+              Choukai ngoại tuyến (không tải qua mạng).
+            </p>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <label className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-background px-3 py-2 text-sm font-medium text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground">
+              <Upload className="size-4" aria-hidden="true" />
+              <span>{importingLocalTar ? "Đang nạp..." : "Chọn tệp .tar"}</span>
+              <input
+                type="file"
+                accept=".tar"
+                disabled={isMutating}
+                data-ocid="account.extensions.import_tar.audio-n4-exams"
+                className="sr-only"
+                onChange={(event) => void handleImportLocalTar(event)}
+              />
+            </label>
+            {localExamAudioMeta && !examInCatalog && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isMutating}
+                data-ocid="account.extensions.remove.audio-n4-exams"
+                className="min-h-11 rounded-md"
+                onClick={() => void handleRemove("audio-n4-exams")}
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+                Xóa gói
+              </Button>
+            )}
+          </div>
+        </div>
       )}
 
       <div

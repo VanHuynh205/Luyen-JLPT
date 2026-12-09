@@ -1,5 +1,8 @@
 import { extensionPackStore } from "@/adapters/extensions";
-import { createWasmTokenizerClient } from "@/adapters/worker-bridge/tokenizerClient";
+import {
+  type LoadedTokenizerPack,
+  createWasmTokenizerClient,
+} from "@/adapters/worker-bridge/tokenizerClient";
 import { PitchBadge } from "@/components/audio/PitchBadge";
 import { InteractiveJaText } from "@/components/lookup/InteractiveJaText";
 import {
@@ -59,6 +62,7 @@ const FURIGANA_OPTIONS: ReadonlyArray<{ value: FuriganaMode; label: string }> =
   ];
 
 const JLPT_BAND_CLASSES: Record<JlptBand, string> = {
+  curriculum: "border-b-2 border-sky-600/70 dark:border-sky-400/70",
   n5: "border-b-2 border-emerald-600/60 dark:border-emerald-400/60",
   n4: "border-b-2 border-primary/70",
   "n3-plus": "border-b-2 border-amber-600/70 dark:border-amber-400/70",
@@ -67,7 +71,7 @@ const JLPT_BAND_CLASSES: Record<JlptBand, string> = {
 
 const FALLBACK_MESSAGES: Record<TokenizerErrorCode, string> = {
   "pack-missing":
-    "Chế độ đọc trực tiếp đang bật. Văn bản gốc vẫn hiển thị đầy đủ để bạn chạm tra từ và tạo thẻ Cloze (gói tự động gắn Furigana tokenizer-wasm sẽ được mở sau bản v0.4.0).",
+    "Chế độ đọc trực tiếp đang bật. Văn bản gốc vẫn hiển thị đầy đủ để bạn chạm tra từ và tạo thẻ Cloze (cài gói mở rộng tokenizer-wasm trong mục Tài khoản để bật tự động gắn Furigana).",
   "wasm-unavailable":
     "Trình duyệt hoặc thiết bị hiện không đủ bộ nhớ để chạy WASM tokenizer-wasm. Đã chuyển sang chế độ đọc trực tiếp an toàn; bạn vẫn có thể chạm tra từ và tạo thẻ Cloze.",
   timeout:
@@ -156,29 +160,51 @@ export function LocalReaderReadingView({
         className="rounded-xl border bg-card p-6 shadow-subtle md:p-8"
       >
         {showJlptColors && useAnnotated && (
-          <div className="mb-4 flex flex-wrap items-center gap-3 border-b pb-3 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">Màu JLPT:</span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="inline-block h-1.5 w-4 rounded-full bg-emerald-600/70"
-              />
-              N5
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="inline-block h-1.5 w-4 rounded-full bg-primary/80"
-              />
-              N4
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="inline-block h-1.5 w-4 rounded-full bg-amber-600/80"
-              />
-              N3+
-            </span>
+          <div
+            data-ocid="local_reader.level_legend"
+            className="mb-4 space-y-1.5 border-b pb-3 text-xs text-muted-foreground"
+          >
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-medium text-foreground">
+                Giáo trình đang học:
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-1.5 w-4 rounded-full bg-sky-600/80"
+                />
+                Trong gói học
+              </span>
+              <span className="font-medium text-foreground">
+                Ước tính JLPT (Tanos):
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-1.5 w-4 rounded-full bg-emerald-600/70"
+                />
+                N5
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-1.5 w-4 rounded-full bg-primary/80"
+                />
+                N4
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-1.5 w-4 rounded-full bg-amber-600/80"
+                />
+                N3+
+              </span>
+            </div>
+            <p className="text-[11px] leading-relaxed">
+              Lưu ý: Japan Foundation &amp; JEES không công bố danh sách từ vựng
+              JLPT chính thức từ năm 2010; nhãn N5–N1 là ước tính tham khảo từ
+              nguồn Tanos.
+            </p>
           </div>
         )}
 
@@ -215,6 +241,8 @@ export function LocalReaderReadingView({
                 <span
                   key={tokenKey}
                   data-jlpt-band={item.jlptBand}
+                  data-level-source={item.levelBadge?.kind ?? "none"}
+                  title={item.levelBadge?.label}
                   className="inline-flex flex-wrap items-baseline gap-0.5 align-baseline"
                 >
                   <button
@@ -235,7 +263,7 @@ export function LocalReaderReadingView({
                       bandClass,
                     )}
                   >
-                    {item.ruby && !hideRuby ? (
+                    {item.ruby?.reading && !hideRuby ? (
                       <ruby>
                         {item.ruby.base}
                         <rt>{item.ruby.reading}</rt>
@@ -286,9 +314,52 @@ export async function loadTokenizerPackFromStore(
     typeof extensionPackStore,
     "getMeta" | "getEntryBlob"
   > = extensionPackStore,
-) {
+): Promise<LoadedTokenizerPack | null> {
   const meta = await store.getMeta("tokenizer-wasm");
   if (!meta) return null;
+
+  const [wasmBlob, dictBlob] = await Promise.all([
+    store.getEntryBlob("tokenizer-wasm", "lindera.wasm"),
+    store.getEntryBlob("tokenizer-wasm", "dict.bin"),
+  ]);
+  if (meta.entrySha256?.["lindera.wasm"] && (!wasmBlob || !dictBlob)) {
+    throw new Error(
+      "Missing lindera.wasm or dict.bin entry declared in tokenizer-wasm manifest",
+    );
+  }
+  if (wasmBlob && dictBlob) {
+    const compoundsBlob = await store.getEntryBlob(
+      "tokenizer-wasm",
+      "compounds.json",
+    );
+    const declaredCompoundsSha = meta.entrySha256?.["compounds.json"];
+    if (declaredCompoundsSha && !compoundsBlob) {
+      throw new Error(
+        "Missing compounds.json entry declared in tokenizer-wasm manifest",
+      );
+    }
+    const [wasmBuf, dictBuf, compoundsBuf] = await Promise.all([
+      wasmBlob.arrayBuffer(),
+      dictBlob.arrayBuffer(),
+      compoundsBlob ? compoundsBlob.arrayBuffer() : Promise.resolve(null),
+    ]);
+    return {
+      protocolVersion: 2,
+      bundle: {
+        wasmBytes: new Uint8Array(wasmBuf),
+        expectedWasmSha256: meta.entrySha256?.["lindera.wasm"] ?? "",
+        dictBytes: new Uint8Array(dictBuf),
+        expectedDictSha256: meta.entrySha256?.["dict.bin"] ?? "",
+        ...(compoundsBuf
+          ? {
+              compoundsJsonBytes: new Uint8Array(compoundsBuf),
+              expectedCompoundsSha256: declaredCompoundsSha ?? "",
+            }
+          : {}),
+      },
+    };
+  }
+
   const packBlob = await store.getEntryBlob("tokenizer-wasm", "pack.json");
   if (packBlob) {
     return {
@@ -296,10 +367,9 @@ export async function loadTokenizerPackFromStore(
       expectedSha256: meta.entrySha256?.["pack.json"] ?? meta.sha256,
     };
   }
-  const binBlob = await store.getEntryBlob("tokenizer-wasm", "dict.bin");
-  if (!binBlob) return null;
+  if (!dictBlob) return null;
   return {
-    bytes: new Uint8Array(await binBlob.arrayBuffer()),
+    bytes: new Uint8Array(await dictBlob.arrayBuffer()),
     expectedSha256: meta.entrySha256?.["dict.bin"] ?? meta.sha256,
   };
 }

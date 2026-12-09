@@ -225,7 +225,7 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Anh/chị Suzuki đang làm (chế tạo/nấu) cái gì vậy?",
+              "translation": "Anh/chị Suzuki đang làm cái gì vậy?",
               "explanation": "つくって là thể て của động từ 作る（つくる — TÁC: làm, tạo ra）. Các lựa chọn khác: 1 送って（おくって: gửi）, 2 使って（つかって: sử dụng）, 4 売って（うって: bán）. Chọn đáp án 3."
             },
             {
@@ -247,7 +247,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Vì tôi đã vận động (tập thể dục) nhiều nên bị mệt.",
+              "translation": "Vì đã vận động nhiều nên tôi bị mệt.",
               "explanation": "うんどう viết là 運動（VẬN ĐỘNG: tập thể dục, vận động）. Chú ý phân biệt 運（VẬN）với 連（LIÊN）, và 動（ĐỘNG）với 働（ĐỘNG trong 働く: làm việc）. Chọn đáp án 1."
             },
             {
@@ -484,7 +484,7 @@
           "id": "n4-2021-12-v-m4",
           "label": "問題4",
           "instructionJa": "＿＿＿のぶんとだいたいおなじいみのぶんがあります。1・2・3・4からいちばんいいものをひとつえらんでください。",
-          "instructionVi": "Có câu mang ý nghĩa gần giống nhất với câu gạch chân. Hãy chọn một đáp án đúng nhất từ 1, 2, 3, 4.",
+          "instructionVi": "Có câu có ý nghĩa gần giống với câu gạch chân. Hãy chọn một đáp án đúng nhất từ 1, 2, 3, 4.",
           "questions": [
             {
               "id": "n4-2021-12-v-21",
@@ -527,7 +527,7 @@
               ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "Anh/chị Mori đang cười tươi (mỉm cười).",
+              "translation": "Anh/chị Mori đang mỉm cười.",
               "explanation": "にこにこする là từ tượng hình chỉ vẻ mặt mỉm cười vui vẻ, đồng nghĩa với わらう（笑う: cười）. Các câu khác: 1 đang nghỉ ngơi, 2 đang chơi, 3 đang hát. Chọn đáp án 4."
             },
             {
@@ -667,7 +667,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Nuôi dưỡng, trồng trọt — Câu đúng (1): Bông hoa mẹ tôi trồng (chăm sóc) đã nở rất đẹp.",
+              "translation": "Nuôi dưỡng, trồng trọt — Câu đúng (1): Hoa mẹ tôi trồng đã nở đẹp.",
               "explanation": "そだてる（育てる: nuôi nấng, trồng, chăm sóc sinh vật lớn lên）dùng cho trẻ em, động vật, cây cối/hoa. Câu 1 dùng đúng. Các câu sai: 2 tiền phải dùng ためています (tiết kiệm), 3 món ăn ngon phải dùng 作りました (nấu), 4 tòa nhà phải dùng 建てている (xây dựng). Chọn đáp án 1."
             }
           ]
@@ -728,7 +728,7 @@
               ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Yamada: \"Anh John dự định ở Nhật bao lâu?\"\nJohn: \"Tiếc quá, tôi chỉ có thể ở lại một tuần thôi.\"",
+              "translation": "Yamada: \"Anh John dự định ở Nhật bao lâu?\"\nJohn: \"Đáng tiếc là tôi chỉ có thể ở lại một tuần thôi.\"",
               "explanation": "Cấu trúc Danh từ + しか + thể phủ định (いられません) mang nghĩa \"chỉ ... thôi\" (nhấn mạnh sự ít ỏi, tiếc nuối). だけ thường đi với câu khẳng định. Chọn đáp án 2."
             },
             {
@@ -794,7 +794,7 @@
               ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "A: \"Tối qua tại sao bạn không nghe điện thoại vậy?\"\nB: \"Xin lỗi nhé. Lúc đó mình đang tắm.\"",
+              "translation": "A: \"Tối qua tại sao bạn không nghe điện thoại vậy?\"\nB: \"Xin lỗi. Tôi đang tắm.\"",
               "explanation": "Người B giải thích lý do (đang tắm) nên người A phải hỏi lý do bằng どうして (tại sao). Các từ khác: 1 どう (như thế nào), 2 どうやって (bằng cách nào), 3 どんな (loại nào, như thế nào + N). Chọn đáp án 4."
             },
             {
@@ -816,7 +816,7 @@
               ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Bố tôi luôn luôn (nhất định) đọc báo trước bữa sáng.",
+              "translation": "Bố tôi luôn luôn đọc báo trước bữa sáng.",
               "explanation": "かならず（必ず: nhất định, bao giờ cũng）phù hợp để diễn tả thói quen đều đặn mỗi ngày. Các phó từ khác: 1 もうすぐ (sắp sửa), 3 なかなか (mãi mà không + phủ định / khá), 4 だんだん (dần dần). Chọn đáp án 2."
             },
             {
@@ -860,7 +860,7 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Chiếc máy tính này dù có sửa bao nhiêu lần đi nữa cũng lại nhanh chóng bị hỏng.",
+              "translation": "Chiếc máy tính này dù sửa bao nhiêu lần cũng lại hỏng ngay.",
               "explanation": "Cấu trúc 何回＋Vても mang nghĩa \"dù có làm bao nhiêu lần đi chăng nữa cũng...\" (何回なおしても: dù sửa bao nhiêu lần). Chọn đáp án 3."
             },
             {
@@ -882,7 +882,7 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Anh/chị Tanaka đã rất vui vì được thầy/cô giáo khen bài văn.",
+              "translation": "Anh/chị Tanaka đã vui mừng vì được thầy/cô giáo khen bài văn.",
               "explanation": "Chủ ngữ 田中さん là người nhận hành động khen từ 先生に, nên phải dùng thể bị động của ほめる là ほめられる → chia thể て chỉ nguyên nhân là ほめられて (được khen nên vui). Chọn đáp án 3."
             },
             {
@@ -926,7 +926,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "A: \"Xin lỗi. Bạn có thể cho mình biết số điện thoại di động của anh Yamada không?\"\nB: \"Được chứ. Là 090-11-1111.\"",
+              "translation": "A: \"Xin lỗi. Bạn có thể cho tôi biết số điện thoại di động của anh Yamada không?\"\nB: \"Được chứ. Là 090-11-1111.\"",
               "explanation": "Người B đáp lại bằng việc cung cấp số điện thoại, nên người A đang nhờ vả lịch sự: Vてくれませんか (bạn làm ... cho tôi được không?). Các đáp án 2, 3, 4 đều mang nghĩa người A là người chỉ cho người B. Chọn đáp án 1."
             },
             {
@@ -1066,7 +1066,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Tôi bình thường uống cà phê không cho đường, nhưng thỉnh thoảng cũng muốn uống cà phê ngọt.",
+              "translation": "Bình thường tôi uống cà phê không cho đường, nhưng thỉnh thoảng cũng muốn uống cà phê ngọt.",
               "explanation": "Thứ tự đúng là 2 → 4 → 1 → 3: 「私はいつもコーヒーは さとうを入れないで（2）飲むが（4）ときどき（1）あまい（3）コーヒーも飲みたくなる。」(Vないで + V: làm gì mà không...; 〜が: nhưng; あまいコーヒー: cà phê ngọt). Vị trí ★ là số 1 (ときどき). Chọn đáp án 1."
             }
           ]
@@ -1078,7 +1078,7 @@
           "instructionVi": "Điền từ nào vào các chỗ trống (18) đến (21)? Hãy suy nghĩ ý nghĩa của đoạn văn và chọn một đáp án đúng nhất từ 1, 2, 3, 4.",
           "passage": "留学生のイワンさんは作文を書いて、クラスのみんなの前で読みました。\n\n町の図書館\nスミルノフ イワン\n\nみなさんはこの町にある森図書館を知っていますか。私は先月初めて知りました。日本人の（18）のです。\n森図書館には大学の図書館にはないものがあります。（19）、ようふくのざっしや映画のざっしです。私が好きな旅行のざっしもあります。ざっしの日本語は難しいです。でも、写真を見て、日本のことを知ることができるので、楽しいです。\nいろいろなCDやDVDもあります。先週借りたDVDは京都をしょうかいするDVDです。古いお寺や大きい橋がきれいでした。私はまだ京都に行ったことがありません。DVDを見たあと、京都を（20）。\n森図書館には楽しめるものがたくさんあります。一度（21）。",
           "passageRuby": "{留学生|りゅうがくせい}のイワンさんは{作文|さくぶん}を{書|か}いて、クラスのみんなの{前|まえ}で{読|よ}みました。\n\n{町|まち}の{図書館|としょかん}\nスミルノフ イワン\n\nみなさんはこの{町|まち}にある{森|もり}{図書館|としょかん}を{知|し}っていますか。{私|わたし}は{先月|せんげつ}{初|はじ}めて{知|し}りました。{日本人|にほんじん}の（18）のです。\n{森|もり}{図書館|としょかん}には{大学|だいがく}の{図書館|としょかん}にはないものがあります。（19）、ようふくのざっしや{映画|えいが}のざっしです。{私|わたし}が{好|す}きな{旅行|りょこう}のざっしもあります。ざっしの{日本語|にほんご}は{難|むずか}しいです。でも、{写真|しゃしん}を{見|み}て、{日本|にほん}のことを{知|し}ることができるので、{楽|たの}しいです。\nいろいろなCDやDVDもあります。{先週|せんしゅう}{借|か}りたDVDは{京都|きょうと}をしょうかいするDVDです。{古|ふる}いお{寺|てら}や{大|おお}きい{橋|はし}がきれいでした。{私|わたし}はまだ{京都|きょうと}に{行|い}ったことがありません。DVDを{見|み}たあと、{京都|きょうと}を（20）。\n{森|もり}{図書館|としょかん}には{楽|たの}しめるものがたくさんあります。{一度|いちど}（21）。",
-          "passageTranslation": "Du học sinh Ivan đã viết một bài văn và đọc trước cả lớp.\n\nThư viện của thị trấn\nSmirnov Ivan\n\nMọi người có biết Thư viện Mori ở thị trấn này không? Tháng trước tôi mới biết đến nó lần đầu tiên. Là do (18) người Nhật.\nỞ Thư viện Mori có những thứ mà thư viện đại học không có. (19), đó là tạp chí quần áo hay tạp chí điện ảnh. Cũng có cả tạp chí du lịch mà tôi thích. Tiếng Nhật trong tạp chí thì khó. Nhưng vì có thể xem ảnh và biết thêm về Nhật Bản nên rất vui.\nCũng có nhiều loại CD và DVD nữa. Đĩa DVD tôi mượn tuần trước là đĩa DVD giới thiệu về Kyoto. Những ngôi chùa cổ và cây cầu lớn rất đẹp. Tôi vẫn chưa từng đi Kyoto. Sau khi xem DVD xong, tôi (20) Kyoto.\nỞ Thư viện Mori có rất nhiều thứ thú vị. Xin hãy (21) một lần.",
+          "passageTranslation": "Du học sinh Ivan đã viết một bài văn và đọc trước cả lớp.\n\nThư viện của thị trấn\nSmirnov Ivan\n\nMọi người có biết Thư viện Mori ở thị trấn này không? Tháng trước tôi mới biết đến nó lần đầu tiên. Là do người bạn người Nhật đã chỉ cho tôi biết (18).\nỞ Thư viện Mori có những thứ mà thư viện đại học không có. Ví dụ như (19), tạp chí quần áo hay tạp chí điện ảnh. Cũng có tạp chí du lịch mà tôi thích. Tiếng Nhật trong tạp chí thì khó. Nhưng vì có thể xem ảnh và biết về Nhật Bản nên vui.\nCũng có nhiều loại CD và DVD nữa. Đĩa DVD tôi mượn tuần trước là đĩa DVD giới thiệu về Kyoto. Những ngôi chùa cổ và cây cầu lớn đều đẹp. Tôi vẫn chưa từng đi Kyoto. Sau khi xem DVD xong, tôi thấy muốn đi du lịch Kyoto (20).\nỞ Thư viện Mori có nhiều thứ có thể tận hưởng. Xin hãy thử đến một lần (21).",
           "questions": [
             {
               "id": "n4-2021-12-g-18",
@@ -1143,7 +1143,7 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Chọn từ điền vào chỗ trống (20): Sau khi xem DVD, tôi trở nên muốn đi du lịch Kyoto.",
+              "translation": "Chọn từ điền vào chỗ trống (20): Sau khi xem DVD, tôi thấy muốn đi du lịch Kyoto.",
               "explanation": "Câu trước nói tác giả chưa từng đi Kyoto (まだ京都に行ったことがありません) và thấy chùa cổ, cầu lớn trong DVD rất đẹp → sau khi xem DVD thì \"nảy sinh mong muốn đi du lịch Kyoto\": 旅行したくなりました (Vたい → Vたくなりました). Các lựa chọn 1 (vừa mới đi), 2 (đã trở nên đi được/có thói quen đi), 4 (đang đi) đều mâu thuẫn với việc chưa từng đến Kyoto. Chọn đáp án 3."
             },
             {
@@ -1165,7 +1165,7 @@
               ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "Chọn từ điền vào chỗ trống (21): Xin mọi người hãy thử đến một lần nhé.",
+              "translation": "Chọn từ điền vào chỗ trống (21): Xin hãy thử đến một lần.",
               "explanation": "Bài văn được đọc trước cả lớp để giới thiệu Thư viện Mori. Câu kết bài khuyên/mời mọi người hãy thử ghé qua một lần: 一度行ってみてください (Vてみてください: hãy thử làm gì). Chọn đáp án 4."
             }
           ]
@@ -1177,7 +1177,7 @@
           "instructionVi": "Đọc đoạn văn sau và trả lời câu hỏi. Chọn một đáp án đúng nhất từ 1, 2, 3, 4.",
           "passage": "この紙が日本語学校にはってあります。\n\nバスケットボールをしませんか\n\n10月14日(日)の夜7時から9時まで、市の体育館でバスケットボールをしませんか。利用料金は2時間1,000円なので、10人集まれば、一人100円でできます。一緒にやりたい人は、今週中に私(ユン)のところに来て、クラスと名前を教えてください。\n\n10月1日(月)\nユン・ジホン(Aクラス)",
           "passageRuby": "この{紙|かみ}が{日本語|にほんご}{学校|がっこう}にはってあります。\n\nバスケットボールをしませんか\n\n10{月|がつ}14{日|にち}({日|にち})の{夜|よる}7{時|じ}から9{時|じ}まで、{市|し}の{体育館|たいいくかん}でバスケットボールをしませんか。{利用料金|りようりょうきん}は2{時間|じかん}1,000{円|えん}なので、10{人|にん}{集|あつ}まれば、{一人|ひとり}100{円|えん}でできます。{一緒|いっしょ}にやりたい{人|ひと}は、{今週中|こんしゅうちゅう}に{私|わたし}(ユン)のところに{来|き}て、クラスと{名前|なまえ}を{教|おし}えてください。\n\n10{月|がつ}1{日|にち}({月|げつ})\nユン・ジホン(Aクラス)",
-          "passageTranslation": "Tờ giấy này được dán ở trường tiếng Nhật.\n\nCùng chơi bóng rổ không?\n\nTừ 7 giờ đến 9 giờ tối Chủ nhật ngày 14/10, mọi người có muốn cùng chơi bóng rổ tại nhà thi đấu thành phố không? Phí sử dụng là 1.000 yên cho 2 tiếng, nên nếu tập hợp được 10 người thì mỗi người chỉ tốn 100 yên. Ai muốn chơi cùng thì trong tuần này hãy đến gặp tôi (Yun) để báo lớp và tên nhé.\n\nThứ Hai ngày 1/10\nYun Jihon (Lớp A)",
+          "passageTranslation": "Tờ giấy này được dán ở trường tiếng Nhật.\n\nCùng chơi bóng rổ không?\n\nTừ 7 giờ đến 9 giờ tối Chủ nhật ngày 14/10, mọi người có muốn cùng chơi bóng rổ tại nhà thi đấu thành phố không? Phí sử dụng là 1.000 yên cho 2 tiếng, nên nếu tập hợp được 10 người thì mỗi người có thể chơi với 100 yên. Ai muốn chơi cùng thì trong tuần này hãy đến chỗ tôi (Yun) và cho biết lớp cùng tên.\n\nThứ Hai ngày 1/10\nYun Jihon (Lớp A)",
           "questions": [
             {
               "id": "n4-2021-12-g-22",
@@ -1210,7 +1210,7 @@
           "instructionVi": "Đọc đoạn văn sau và trả lời câu hỏi. Chọn một đáp án đúng nhất từ 1, 2, 3, 4.",
           "passage": "私と妹はサッカークラブに入っています。毎日、授業のあとに練習があって、とても疲れますから、私は夜早く寝てしまいます。宿題をしないで学校に行ったこともあります。でも、妹は宿題が全部終わるまで寝ません。予習もします。すごいと思います。",
           "passageRuby": "{私|わたし}と{妹|いもうと}はサッカークラブに{入|はい}っています。{毎日|まいにち}、{授業|じゅぎょう}のあとに{練習|れんしゅう}があって、とても{疲|つか}れますから、{私|わたし}は{夜|よる}{早|はや}く{寝|ね}てしまいます。{宿題|しゅくだい}をしないで{学校|がっこう}に{行|い}ったこともあります。でも、{妹|いもうと}は{宿題|しゅくだい}が{全部|ぜんぶ}{終|お}わるまで{寝|ね}ません。{予習|よしゅう}もします。すごいと{思|おも}います。",
-          "passageTranslation": "Tôi và em gái đều tham gia câu lạc bộ bóng đá. Mỗi ngày sau giờ học đều có buổi tập nên rất mệt, vì vậy buổi tối tôi hay đi ngủ sớm. Cũng có lần tôi đi học mà không làm bài tập về nhà. Thế nhưng em gái tôi không bao giờ đi ngủ cho đến khi làm xong hết bài tập. Em ấy còn chuẩn bị bài trước nữa. Tôi thấy em ấy thật giỏi.",
+          "passageTranslation": "Tôi và em gái đều tham gia câu lạc bộ bóng đá. Mỗi ngày sau giờ học đều có buổi tập nên rất mệt, vì vậy buổi tối tôi lỡ đi ngủ sớm mất. Cũng có lần tôi đi học mà không làm bài tập về nhà. Thế nhưng em gái tôi không ngủ cho đến khi làm xong hết bài tập. Em ấy còn chuẩn bị bài trước nữa. Tôi nghĩ em ấy thật giỏi.",
           "questions": [
             {
               "id": "n4-2021-12-g-23",
@@ -1243,7 +1243,7 @@
           "instructionVi": "Đọc đoạn văn sau và trả lời câu hỏi. Chọn một đáp án đúng nhất từ 1, 2, 3, 4.",
           "passage": "友だちからメールがきました。\n\n田中さん\n\nこんにちは。\n仕事で日本へ2週間くらい行くことになりました。大阪に1週間いて、それから東京に行きます。\n新東京ホテルにとまるので、いっしょにおすしを食べませんか。\nご都合を教えてください。\n\nリン",
           "passageRuby": "{友|とも}だちからメールがきました。\n\n{田中|たなか}さん\n\nこんにちは。\n{仕事|しごと}で{日本|にほん}へ2{週間|しゅうかん}くらい{行|い}くことになりました。{大阪|おおさか}に1{週間|しゅうかん}いて、それから{東京|とうきょう}に{行|い}きます。\n{新東京|しんとうきょう}ホテルにとまるので、いっしょにおすしを{食|た}べませんか。\nご{都合|つごう}を{教|おし}えてください。\n\nリン",
-          "passageTranslation": "Có một email gửi đến từ người bạn.\n\nAnh/chị Tanaka,\n\nXin chào.\nVì công việc nên tôi sẽ sang Nhật khoảng 2 tuần. Tôi sẽ ở Osaka 1 tuần rồi sau đó đến Tokyo.\nTôi sẽ ở khách sạn Shin-Tokyo, chúng ta cùng đi ăn sushi nhé?\nHãy cho tôi biết lịch thuận tiện của anh/chị nhé.\n\nRin",
+          "passageTranslation": "Có một email gửi đến từ người bạn.\n\nAnh/chị Tanaka,\n\nXin chào.\nVì công việc nên tôi có lịch đi Nhật khoảng 2 tuần. Tôi sẽ ở Osaka 1 tuần rồi sau đó đi Tokyo.\nVì tôi sẽ ở khách sạn Shin-Tokyo nên chúng ta cùng ăn sushi không?\nXin hãy cho tôi biết lịch thuận tiện của anh/chị.\n\nRin",
           "questions": [
             {
               "id": "n4-2021-12-g-24",
@@ -1276,7 +1276,7 @@
           "instructionVi": "Đọc đoạn văn sau và trả lời các câu hỏi. Chọn một đáp án đúng nhất từ 1, 2, 3, 4.",
           "passage": "3歳になる私の娘は絵をかくのが大好きです。でも、私は絵が上手ではないので娘と一緒に絵をかいたことはありません。ですから、娘はいつも一人で絵をかいています。先週、母がうちに来たとき、娘と絵をかいて遊んでくれました。母と二人で絵をかいている娘は、いつもよりずっと楽しそうでした。\n私も娘と一緒に絵をかいてあげたほうがいいかもしれないと考えていたとき、テレビで面白いものを見ました。「絵封筒」です。「絵封筒」は、封筒にはった切手の周りに自分で絵をかいて作ります。テレビで見た絵封筒の中には、上手な絵ではなくても、とてもいいものがありました。鳥の絵の切手の周りに、木をかいたものです。簡単にかいたものでしたが、かわいいと思いました。\n絵封筒なら、私にもできるかもしれないと思いました。ちょうど、母に娘の写真を送ろうと思っていたので、私もやってみました。犬の絵の切手をはって、周りに草や太陽をかきました。けっこううまくできました。\n絵封筒みたいに、娘のかいている絵の周りに私が簡単に絵をかくやり方だったら、私でもできそうです。[[娘はきっと喜んでくれるでしょう]]。",
           "passageRuby": "3{歳|さい}になる{私|わたし}の{娘|むすめ}は{絵|え}をかくのが{大好|だいす}きです。でも、{私|わたし}は{絵|え}が{上手|じょうず}ではないので{娘|むすめ}と{一緒|いっしょ}に{絵|え}をかいたことはありません。ですから、{娘|むすめ}はいつも{一人|ひとり}で{絵|え}をかいています。{先週|せんしゅう}、{母|はは}がうちに{来|き}たとき、{娘|むすめ}と{絵|え}をかいて{遊|あそ}んでくれました。{母|はは}と{二人|ふたり}で{絵|え}をかいている{娘|むすめ}は、いつもよりずっと{楽|たの}しそうでした。\n{私|わたし}も{娘|むすめ}と{一緒|いっしょ}に{絵|え}をかいてあげたほうがいいかもしれないと{考|かんが}えていたとき、テレビで{面白|おもしろ}いものを{見|み}ました。「{絵封筒|えふうとう}」です。「{絵封筒|えふうとう}」は、{封筒|ふうとう}にはった{切手|きって}の{周|まわ}りに{自分|じぶん}で{絵|え}をかいて{作|つく}ります。テレビで{見|み}た{絵封筒|えふうとう}の{中|なか}には、{上手|じょうず}な{絵|え}ではなくても、とてもいいものがありました。{鳥|とり}の{絵|え}の{切手|きって}の{周|まわ}りに、{木|き}をかいたものです。{簡単|かんたん}にかいたものでしたが、かわいいと{思|おも}いました。\n{絵封筒|えふうとう}なら、{私|わたし}にもできるかもしれないと{思|おも}いました。ちょうど、{母|はは}に{娘|むすめ}の{写真|しゃしん}を{送|おく}ろうと{思|おも}っていたので、{私|わたし}もやってみました。{犬|いぬ}の{絵|え}の{切手|きって}をはって、{周|まわ}りに{草|くさ}や{太陽|たいよう}をかきました。けっこううまくできました。\n{絵封筒|えふうとう}みたいに、{娘|むすめ}のかいている{絵|え}の{周|まわ}りに{私|わたし}が{簡単|かんたん}に{絵|え}をかくやり{方|かた}だったら、{私|わたし}でもできそうです。[[{娘|むすめ}はきっと{喜|よろこ}んでくれるでしょう]]。",
-          "passageTranslation": "Con gái 3 tuổi của tôi rất thích vẽ tranh. Thế nhưng, vì tôi vẽ không giỏi nên chưa từng vẽ tranh cùng con gái bao giờ. Vì vậy, con gái tôi lúc nào cũng vẽ tranh một mình. Tuần trước, khi mẹ tôi đến nhà chơi, bà đã vẽ tranh chơi cùng cháu. Con gái tôi khi vẽ tranh cùng hai bà cháu trông vui hơn hẳn mọi khi.\nĐúng lúc tôi đang nghĩ có lẽ mình cũng nên vẽ tranh cùng con gái thì tôi thấy một thứ rất thú vị trên tivi. Đó là \"phong bì vẽ\" (efuutou). \"Phong bì vẽ\" được làm bằng cách tự vẽ tranh xung quanh con tem đã dán trên phong bì. Trong số những chiếc phong bì vẽ xem trên tivi, có những cái dù nét vẽ không khéo lắm nhưng vẫn rất đẹp. Đó là chiếc vẽ thêm cái cây xung quanh con tem hình con chim. Tuy vẽ rất đơn giản nhưng tôi thấy thật dễ thương.\nTôi nghĩ nếu là phong bì vẽ thì có lẽ mình cũng làm được. Đúng dịp định gửi ảnh con gái cho mẹ nên tôi đã thử làm xem sao. Tôi dán con tem hình chú chó rồi vẽ cỏ và mặt trời xung quanh. Trông cũng khá khéo.\nGiống như phong bì vẽ, nếu dùng cách tôi chỉ cần vẽ thêm vài nét đơn giản xung quanh bức tranh con gái đang vẽ thì có lẽ tôi cũng làm được. Chắc chắn con gái sẽ vui lắm đây.",
+          "passageTranslation": "Con gái sắp tròn 3 tuổi của tôi rất thích vẽ tranh. Thế nhưng, vì tôi vẽ không giỏi nên chưa từng vẽ tranh cùng con gái bao giờ. Vì vậy, con gái tôi lúc nào cũng vẽ tranh một mình. Tuần trước, khi mẹ tôi đến nhà, bà đã vẽ tranh chơi cùng cháu. Con gái tôi khi vẽ tranh hai người cùng mẹ tôi trông vui hơn hẳn mọi khi.\nĐúng lúc tôi đang nghĩ có lẽ mình cũng nên vẽ tranh cùng con gái thì tôi thấy một thứ thú vị trên tivi. Đó là \"phong bì vẽ\" (efuutou). \"Phong bì vẽ\" được làm bằng cách tự vẽ tranh xung quanh con tem đã dán trên phong bì. Trong số những chiếc phong bì vẽ xem trên tivi, có chiếc dù không phải tranh vẽ khéo nhưng vẫn rất hay. Đó là chiếc vẽ cây xung quanh con tem hình con chim. Tuy vẽ đơn giản nhưng tôi thấy dễ thương.\nTôi nghĩ nếu là phong bì vẽ thì có lẽ mình cũng làm được. Đúng dịp định gửi ảnh con gái cho mẹ nên tôi đã thử làm. Tôi dán con tem hình con chó rồi vẽ cỏ và mặt trời xung quanh. Đã làm được khá khéo.\nGiống như phong bì vẽ, nếu là cách tôi vẽ đơn giản xung quanh bức tranh con gái đang vẽ thì có vẻ ngay cả tôi cũng làm được. Chắc chắn con gái sẽ vui mừng thôi.",
           "questions": [
             {
               "id": "n4-2021-12-g-25",
@@ -1341,7 +1341,7 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Trong bài có câu \"Chắc chắn con gái sẽ vui lắm đây\", tại sao \"tôi\" nghĩ con gái sẽ vui?",
+              "translation": "Trong bài có viết \"Chắc chắn con gái sẽ vui mừng thôi\", tại sao \"tôi\" nghĩ con gái sẽ vui?",
               "explanation": "Ở đoạn 1, tác giả thấy con gái vẽ cùng người khác thì vui hơn hẳn mọi khi, và ở đoạn cuối tác giả tìm ra cách「娘のかいている絵の周りに私が簡単に絵をかくやり方だったら、私でもできそうです」(nếu vẽ thêm đơn giản xung quanh tranh của con thì từ nay tôi cũng có thể vẽ cùng con). Do đó chọn đáp án 3."
             }
           ]
@@ -1353,7 +1353,7 @@
           "instructionVi": "Xem thông báo lớp học máy tính và trả lời các câu hỏi bên dưới. Chọn một đáp án đúng nhất từ 1, 2, 3, 4.",
           "passage": "パソコン教室のお知らせ\n\n外国人のみなさんに、やさしい日本語でパソコンの使い方を説明します。\n月・日：9月8日(木)、15日(木)、22日(木)（全部で3回）\n時間：18:00〜20:00\n場所：山名中学校（コンピューター教室）\n料金：1500円（3回）\n\nどんな人がパソコン教室で勉強できますか？\n・日本語を100時間以上勉強したことがある人\n・3回全部出られる人\n※パソコンを持っていない人は、教室のパソコンが使えます。\n\nパソコン教室で勉強したい人は、どうしますか？\n・8月24日(水)までに電話で予約してください。\n・9月1日(木)18時から、山名中学校で説明会を行います。説明会に出られない人は、予約のときに言ってください。\n・料金は説明会のときに集めます。説明会に出られない人は、9月7日(水)までに払ってください。\n\n山名市世界のともだち会\n電話：094-5334-2987",
           "passageRuby": "パソコン{教室|きょうしつ}のお{知|し}らせ\n\n{外国人|がいこくじん}のみなさんに、やさしい{日本語|にほんご}でパソコンの{使|つか}い{方|かた}を{説明|せつめい}します。\n{月|つき}・{日|ひ}：9{月|がつ}8{日|にち}({木|もく})、15{日|にち}({木|もく})、22{日|にち}({木|もく})（{全部|ぜんぶ}で3{回|かい}）\n{時間|じかん}：18:00〜20:00\n{場所|ばしょ}：{山名|やまな}{中学校|ちゅうがっこう}（コンピューター{教室|きょうしつ}）\n{料金|りょうきん}：1500{円|えん}（3{回|かい}）\n\nどんな{人|ひと}がパソコン{教室|きょうしつ}で{勉強|べんきょう}できますか？\n・{日本語|にほんご}を100{時間|じかん}{以上|いじょう}{勉強|べんきょう}したことがある{人|ひと}\n・3{回|かい}{全部|ぜんぶ}{出|で}られる{人|ひと}\n※パソコンを{持|も}っていない{人|ひと}は、{教室|きょうしつ}のパソコンが{使|つか}えます。\n\nパソコン{教室|きょうしつ}で{勉強|べんきょう}したい{人|ひと}は、どうしますか？\n・8{月|がつ}24{日|にち}({水|すい})までに{電話|でんわ}で{予約|よやく}してください。\n・9{月|がつ}1{日|にち}({木|もく})18{時|じ}から、{山名|やまな}{中学校|ちゅうがっこう}で{説明会|せつめいかい}を{行|おこな}います。{説明会|せつめいかい}に{出|で}られない{人|ひと}は、{予約|よやく}のときに{言|い}ってください。\n・{料金|りょうきん}は{説明会|せつめいかい}のときに{集|あつ}めます。{説明会|せつめいかい}に{出|で}られない{人|ひと}は、9{月|がつ}7{日|にち}({水|すい})までに{払|はら}ってください。\n\n{山名市|やまなし}{世界|せかい}のともだち{会|かい}\n{電話|でんわ}：094-5334-2987",
-          "passageTranslation": "Thông báo Lớp học Máy tính\n\nHướng dẫn cách sử dụng máy tính cho các bạn người nước ngoài bằng tiếng Nhật đơn giản.\nNgày tháng: Thứ Năm 8/9, Thứ Năm 15/9, Thứ Năm 22/9 (tổng cộng 3 buổi)\nThời gian: 18:00–20:00\nĐịa điểm: Trường THCS Yamana (Phòng máy tính)\nHọc phí: 1.500 yên (3 buổi)\n\nNhững ai có thể học tại lớp máy tính?\n・Người đã từng học tiếng Nhật từ 100 giờ trở lên\n・Người có thể tham gia đầy đủ cả 3 buổi\n※Người không có máy tính riêng có thể dùng máy tính của lớp học.\n\nNgười muốn học tại lớp máy tính cần làm gì?\n・Hãy gọi điện đăng ký trước ngày Thứ Tư 24/8.\n・Buổi giới thiệu (hướng dẫn) sẽ diễn ra từ 18:00 Thứ Năm ngày 1/9 tại trường THCS Yamana. Ai không thể dự buổi giới thiệu thì hãy báo lúc gọi điện đăng ký.\n・Học phí sẽ thu vào buổi giới thiệu. Người không thể dự buổi giới thiệu hãy đóng trước ngày Thứ Tư 7/9.\n\nHội Bạn bè Thế giới Thành phố Yamana\nĐiện thoại: 094-5334-2987",
+          "passageTranslation": "Thông báo Lớp học Máy tính\n\nHướng dẫn cách sử dụng máy tính cho các bạn người nước ngoài bằng tiếng Nhật đơn giản.\nNgày tháng: Thứ Năm 8/9, Thứ Năm 15/9, Thứ Năm 22/9 (tổng cộng 3 buổi)\nThời gian: 18:00–20:00\nĐịa điểm: Trường THCS Yamana (Phòng máy tính)\nHọc phí: 1.500 yên (3 buổi)\n\nNhững ai có thể học tại lớp máy tính?\n・Người đã từng học tiếng Nhật từ 100 giờ trở lên\n・Người có thể tham gia đầy đủ cả 3 buổi\n※Người không có máy tính riêng có thể dùng máy tính của lớp học.\n\nNgười muốn học tại lớp máy tính cần làm gì?\n・Hãy gọi điện đăng ký chậm nhất là Thứ Tư ngày 24/8.\n・Buổi giới thiệu (hướng dẫn) sẽ diễn ra từ 18:00 Thứ Năm ngày 1/9 tại trường THCS Yamana. Ai không thể dự buổi giới thiệu thì hãy nói lúc đăng ký.\n・Học phí sẽ thu vào buổi giới thiệu. Người không thể dự buổi giới thiệu hãy đóng chậm nhất là Thứ Tư ngày 7/9.\n\nHội Bạn bè Thế giới Thành phố Yamana\nĐiện thoại: 094-5334-2987",
           "questions": [
             {
               "id": "n4-2021-12-g-28",
@@ -1374,7 +1374,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Trong 4 người dưới đây, ai có thể theo học tại lớp học máy tính?\n・Jem: 150 giờ tiếng Nhật / Ngày bận: không / Máy tính cá nhân: không có\n・Mario: 50 giờ tiếng Nhật / Ngày bận: không / Máy tính cá nhân: có\n・Sonia: 200 giờ tiếng Nhật / Ngày bận: ngày 15 / Máy tính cá nhân: có\n・Rina: 120 giờ tiếng Nhật / Ngày bận: ngày 22 / Máy tính cá nhân: có",
+              "translation": "Trong 4 người dưới đây, ai có thể học tại lớp học máy tính?\n・Jem: Thời gian học tiếng Nhật: 150 giờ / Ngày không thể đến lớp: không có / Máy tính cá nhân: không có\n・Mario: Thời gian học tiếng Nhật: 50 giờ / Ngày không thể đến lớp: không có / Máy tính cá nhân: có\n・Sonia: Thời gian học tiếng Nhật: 200 giờ / Ngày không thể đến lớp: ngày 15 / Máy tính cá nhân: có\n・Rina: Thời gian học tiếng Nhật: 120 giờ / Ngày không thể đến lớp: ngày 22 / Máy tính cá nhân: có",
               "explanation": "Điều kiện tham gia: (1) Đã học tiếng Nhật từ 100 giờ trở lên → loại Mario (chỉ 50 giờ); (2) Tham gia đủ cả 3 buổi ngày 8, 15, 22/9 → loại Sonia (bận ngày 15) và Rina (bận ngày 22). Không có máy tính cá nhân vẫn dùng được máy tính của phòng học, nên chỉ có Jem đáp ứng đủ điều kiện. Chọn đáp án 1."
             },
             {
@@ -1396,8 +1396,8 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Jane muốn học ở lớp máy tính nhưng không thể tham dự buổi giới thiệu ngày 1/9. Jane cần đóng tiền trước ngày nào?",
-              "explanation": "Trong phần hướng dẫn đăng ký ghi rõ: 「説明会に出られない人は、9月7日(水)までに払ってください」(Người không thể tham dự buổi giới thiệu hãy đóng tiền trước Thứ Tư ngày 7/9). Lưu ý 8/24 là hạn gọi điện đăng ký, 9/1 là ngày buổi giới thiệu, 9/8 là buổi học đầu tiên. Chọn đáp án 3."
+              "translation": "Jane muốn học ở lớp máy tính nhưng không thể tham dự buổi giới thiệu ngày 1/9. Jane cần đóng tiền chậm nhất là ngày nào?",
+              "explanation": "Trong phần hướng dẫn đăng ký ghi rõ: 「説明会に出られない人は、9月7日(水)までに払ってください」(Người không thể tham dự buổi giới thiệu hãy đóng tiền chậm nhất là Thứ Tư ngày 7/9). Lưu ý 8/24 là hạn gọi điện đăng ký, 9/1 là ngày buổi giới thiệu, 9/8 là buổi học đầu tiên. Chọn đáp án 3."
             }
           ]
         }
@@ -1466,7 +1466,7 @@
               "imageHint": "Minh họa 4 đôi xăng-đan: (1) Màu trắng có sọc đen, cỡ M; (2) Màu trắng có sọc đen, cỡ L; (3) Màu đen, cỡ M; (4) Màu đen, cỡ L.",
               "script": "息子「もしもし、今駅前の靴屋にいるんだけど、前にお母さんが欲しいって言っていたサンダルが千円も安くなってるよ。」\n母「え？本当？買って来て。白いのと黒いのと、両方ある？」\n息子「うん。どっちがいい？」\n母「白い方が黒い線が入っていてかっこいいけど、汚れやすいから、黒にする。」\n息子「わかった。MとLがあるよ。」\n母「大きいほうにして。そのサンダルは、前に店ではいたら、Mは少し小さかったんだ。」\n息子「分かった。」",
               "scriptRuby": "{息子|むすこ}「もしもし、{今|いま}{駅前|えきまえ}の{靴屋|くつや}にいるんだけど、{前|まえ}にお{母|かあ}さんが{欲|ほ}しいって{言|い}っていたサンダルが{千円|せんえん}も{安|やす}くなってるよ。」\n{母|はは}「え？{本当|ほんとう}？{買|か}って{来|き}て。{白|しろ}いのと{黒|くろ}いのと、{両方|りょうほう}ある？」\n{息子|むすこ}「うん。どっちがいい？」\n{母|はは}「{白|しろ}い{方|ほう}が{黒|くろ}い{線|せん}が{入|はい}っていてかっこいいけど、{汚|よご}れやすいから、{黒|くろ}にする。」\n{息子|むすこ}「わかった。MとLがあるよ。」\n{母|はは}「{大|おお}きいほうにして。そのサンダルは、{前|まえ}に{店|みせ}ではいたら、Mは{少|すこ}し{小|ちい}さかったんだ。」\n{息子|むすこ}「{分|わ}かった。」",
-              "scriptTranslation": "Con trai: \"A lô, con đang ở tiệm giày trước ga đây, đôi xăng-đan trước mẹ bảo thích đang giảm hẳn 1.000 yên đấy.\"\nMẹ: \"Ồ thật à? Mua giúp mẹ nhé. Có cả màu trắng và màu đen không?\"\nCon trai: \"Vâng. Mẹ thích màu nào?\"\nMẹ: \"Màu trắng có sọc đen trông đẹp hơn nhưng dễ bẩn nên lấy màu đen đi.\"\nCon trai: \"Vâng. Có cỡ M và L ạ.\"\nMẹ: \"Lấy cỡ lớn hơn nhé. Trước mẹ đi thử ở cửa hàng thì cỡ M hơi nhỏ.\"\nCon trai: \"Con hiểu rồi.\""
+              "scriptTranslation": "Con trai: \"A lô, con đang ở tiệm giày trước ga đây, đôi xăng-đan trước mẹ nói là muốn đang giảm hẳn 1.000 yên đấy.\"\nMẹ: \"Ồ thật à? Mua giúp mẹ nhé. Có cả màu trắng và màu đen không?\"\nCon trai: \"Vâng. Cái nào tốt hơn ạ?\"\nMẹ: \"Cái màu trắng có sọc đen trông đẹp nhưng dễ bẩn nên mẹ chọn màu đen.\"\nCon trai: \"Vâng. Có cỡ M và L ạ.\"\nMẹ: \"Chọn cỡ lớn hơn nhé. Đôi xăng-đan đó trước đây mẹ đi thử ở cửa hàng thì cỡ M hơi nhỏ một chút.\"\nCon trai: \"Con hiểu rồi.\""
             },
             {
               "id": "n4-2021-12-l-03",
@@ -1492,7 +1492,7 @@
               "imageHint": "Minh họa 4 hành động của người phụ nữ: (1) Đẩy xe siêu thị đựng các chai đồ uống; (2) Hút bụi dọn phòng; (3) Nấu ăn trên bếp; (4) Rửa bát đĩa ở bồn rửa.",
               "script": "女「明日のパーティー、何か手伝うことはない？部屋は片付けてある？」\n男「大丈夫。明日の朝掃除するつもりだから。」\n女「じゃあ、何か買って行こうか。」\n男「うん。食べ物はたくさんあるから、じゃ、飲み物をお願い。」\n女「わかった。他には？料理は手伝わなくて大丈夫？」\n男「うん。料理は簡単なものだから。」",
               "scriptRuby": "{女|おんな}「{明日|あした}のパーティー、{何|なに}か{手伝|てつだ}うことはない？{部屋|へや}は{片付|かたづ}けてある？」\n{男|おとこ}「{大丈夫|だいじょうぶ}。{明日|あした}の{朝|あさ}{掃除|そうじ}するつもりだから。」\n{女|おんな}「じゃあ、{何|なに}か{買|か}って{行|い}こうか。」\n{男|おとこ}「うん。{食|た}べ{物|もの}はたくさんあるから、じゃ、{飲|の}み{物|もの}をお{願|ねが}い。」\n{女|おんな}「わかった。{他|ほか}には？{料理|りょうり}は{手伝|てつだ}わなくて{大丈夫|だいじょうぶ}？」\n{男|おとこ}「うん。{料理|りょうり}は{簡単|かんたん}なものだから。」",
-              "scriptTranslation": "Nữ: \"Bữa tiệc ngày mai có việc gì cần mình giúp không? Phòng đã dọn chưa?\"\nNam: \"Không sao, sáng mai mình định tự dọn rồi.\"\nNữ: \"Vậy mình mua gì mang sang nhé?\"\nNam: \"Ừ. Đồ ăn có nhiều rồi nên nhờ cậu mua đồ uống nhé.\"\nNữ: \"Được rồi. Còn gì nữa không? Nấu ăn không cần mình phụ thật à?\"\nNam: \"Ừ, toàn món đơn giản thôi mà.\""
+              "scriptTranslation": "Nữ: \"Bữa tiệc ngày mai có việc gì cần mình giúp không? Phòng đã dọn sẵn chưa?\"\nNam: \"Không sao. Vì sáng mai mình định dọn dẹp.\"\nNữ: \"Vậy mình mua gì mang sang nhé?\"\nNam: \"Ừ. Đồ ăn có nhiều rồi nên nhờ cậu đồ uống nhé.\"\nNữ: \"Hiểu rồi. Còn gì nữa không? Nấu ăn không cần mình phụ có sao không?\"\nNam: \"Ừ, vì món ăn chỉ là đồ đơn giản thôi.\""
             },
             {
               "id": "n4-2021-12-l-04",
@@ -1518,7 +1518,7 @@
               "imageHint": "Minh họa 4 cảnh: (1) Người phụ nữ chọn áo trượt tuyết trên giá treo; (2) Mượn dụng cụ trượt tuyết ở quầy; (3) Thanh toán tiền ở quầy lễ tân; (4) Gửi hành lý ở quầy lễ tân.",
               "script": "女「予約した森田です。」\n男「すみません。まだ掃除中で、お部屋に案内できるまで、1時間ぐらいかかってしまいます。」\n女「じゃあその間にホテルのスキー教室で習えますか。」\n男「はい。スキーの服と道具はありますか。」\n女「両方借りられますか。」\n男「はい、隣の部屋に服がありますから、好きなのを選んで、着て行ってください。スキー教室はホテルの裏です。道具は教室で借りられます。料金は他の料金と一緒に帰りにお願いします。」\n女「分かりました。」\n男「あ、荷物はこちらに置いていきますか。」\n女「自分の車に入れておくので、大丈夫です。」",
               "scriptRuby": "{女|おんな}「{予約|よやく}した{森田|もりた}です。」\n{男|おとこ}「すみません。まだ{掃除中|そうじちゅう}で、お{部屋|へや}に{案内|あんない}できるまで、1{時間|じかん}ぐらいかかってしまいます。」\n{女|おんな}「じゃあその{間|あいだ}にホテルのスキー{教室|きょうしつ}で{習|なら}えますか。」\n{男|おとこ}「はい。スキーの{服|ふく}と{道具|どうぐ}はありますか。」\n{女|おんな}「{両方|りょうほう}{借|か}りられますか。」\n{男|おとこ}「はい、{隣|となり}の{部屋|へや}に{服|ふく}がありますから、{好|す}きなのを{選|えら}んで、{着|き}て{行|い}ってください。スキー{教室|きょうしつ}はホテルの{裏|うら}です。{道具|どうぐ}は{教室|きょうしつ}で{借|か}りられます。{料金|りょうきん}は{他|ほか}の{料金|りょうきん}と{一緒|いっしょ}に{帰|かえ}りにお{願|ねが}いします。」\n{女|おんな}「{分|わ}かりました。」\n{男|おとこ}「あ、{荷物|にもつ}はこちらに{置|お}いていきますか。」\n{女|おんな}「{自分|じぶん}の{車|くるま}に{入|い}れておくので、{大丈夫|だいじょうぶ}です。」",
-              "scriptTranslation": "Nữ: \"Tôi là Morita, người đã đặt phòng.\"\nNam: \"Xin lỗi chị, phòng vẫn đang dọn nên phải mất khoảng 1 tiếng nữa mới nhận phòng được ạ.\"\nNữ: \"Vậy trong lúc đó tôi có thể học ở lớp trượt tuyết của khách sạn không?\"\nNam: \"Dạ được. Chị có đồ và dụng cụ trượt tuyết chưa ạ?\"\nNữ: \"Tôi có thể thuê cả hai không?\"\nNam: \"Vâng, phòng bên cạnh có quần áo trượt tuyết, chị hãy chọn bộ mình thích rồi mặc đi nhé. Lớp học ở phía sau khách sạn, dụng cụ có thể mượn tại lớp. Phí sẽ thanh toán cùng các khoản khác khi trả phòng ạ.\"\nNữ: \"Tôi hiểu rồi.\"\nNam: \"À, chị có gửi hành lý ở đây không?\"\nNữ: \"Tôi để trong xe của mình nên không cần đâu.\""
+              "scriptTranslation": "Nữ: \"Tôi là Morita, người đã đặt phòng.\"\nNam: \"Xin lỗi chị, phòng vẫn đang dọn nên phải mất khoảng 1 tiếng mới có thể dẫn chị vào phòng ạ.\"\nNữ: \"Vậy trong lúc đó tôi có thể học ở lớp trượt tuyết của khách sạn không?\"\nNam: \"Dạ được. Chị có đồ và dụng cụ trượt tuyết chưa ạ?\"\nNữ: \"Tôi có thể thuê cả hai không?\"\nNam: \"Vâng, phòng bên cạnh có quần áo trượt tuyết, chị hãy chọn bộ mình thích rồi mặc đi nhé. Lớp học trượt tuyết ở phía sau khách sạn, dụng cụ có thể mượn tại lớp. Phí xin thanh toán cùng các khoản khác khi về ạ.\"\nNữ: \"Tôi hiểu rồi.\"\nNam: \"À, hành lý chị có để lại ở đây rồi đi không ạ?\"\nNữ: \"Tôi sẽ để sẵn trong xe của mình nên không sao đâu.\""
             },
             {
               "id": "n4-2021-12-l-05",
@@ -1543,7 +1543,7 @@
               "explanation": "Nam sinh quên từ điển ở nhà, không muốn dùng từ điển cũ ở thư viện nên định về nhà (loại 1, 2). Tuy nhiên nữ sinh bảo bạn Yang có quyển giống hệt và đang ở phòng học (教室にいると思う), nam sinh liền đồng ý「あ、そうか。聞いてみるよ」(À thế à, để mình đi hỏi thử). Còn văn phòng (事務所) là nơi nộp bài sau khi sửa xong. Vậy ngay bây giờ cậu ấy đến phòng học (きょうしつ). Chọn đáp án 3.",
               "script": "男「宿題の作文、出した？」\n女「私はもう出したよ。」\n男「速いね。作文を出す前に直したいところがあるんだけど、辞書家に忘れて来たんだ。持っている？」\n女「私も持っていないな、きっと図書館にあるよ。」\n男「そうか。でも、図書館のは古いよ。いつもの辞書がいいから、やっぱり家へ帰ろう。」\n女「あ、楊さんも同じのを持ってるから、借りられると思うよ。次の授業があるから、教室にいると思う。」\n男「あ、そうか。聞いてみるよ。それから、作文はどこに出すの？」\n女「事務所だよ。」\n男「ありがとう。」",
               "scriptRuby": "{男|おとこ}「{宿題|しゅくだい}の{作文|さくぶん}、{出|だ}した？」\n{女|おんな}「{私|わたし}はもう{出|だ}したよ。」\n{男|おとこ}「{速|はや}いね。{作文|さくぶん}を{出|だ}す{前|まえ}に{直|なお}したいところがあるんだけど、{辞書|じしょ}{家|いえ}に{忘|わす}れて{来|き}たんだ。{持|も}っている？」\n{女|おんな}「{私|わたし}も{持|も}っていないな、きっと{図書館|としょかん}にあるよ。」\n{男|おとこ}「そうか。でも、{図書館|としょかん}のは{古|ふる}いよ。いつもの{辞書|じしょ}がいいから、やっぱり{家|いえ}へ{帰|かえ}ろう。」\n{女|おんな}「あ、{楊|よう}さんも{同|おな}じのを{持|も}ってるから、{借|か}りられると{思|おも}うよ。{次|つぎ}の{授業|じゅぎょう}があるから、{教室|きょうしつ}にいると{思|おも}う。」\n{男|おとこ}「あ、そうか。{聞|き}いてみるよ。それから、{作文|さくぶん}はどこに{出|だ}すの？」\n{女|おんな}「{事務所|じむしょ}だよ。」\n{男|おとこ}「ありがとう。」",
-              "scriptTranslation": "Nam: \"Cậu đã nộp bài tập viết văn chưa?\"\nNữ: \"Mình nộp rồi.\"\nNam: \"Nhanh thế. Trước khi nộp mình muốn sửa vài chỗ nhưng lại quên từ điển ở nhà mất rồi. Cậu có mang không?\"\nNữ: \"Mình cũng không mang, chắc ở thư viện có đấy.\"\nNam: \"Thế à. Nhưng từ điển thư viện cũ lắm. Mình thích dùng quyển quen dùng cơ, hay là về nhà lấy vậy.\"\nNữ: \"À, bạn Yang cũng có quyển giống thế nên chắc mượn được đấy. Vì sắp có tiết tiếp theo nên chắc bạn ấy đang ở phòng học.\"\nNam: \"À thế à, để mình qua hỏi thử. Thế bài văn nộp ở đâu nhỉ?\"\nNữ: \"Ở văn phòng ấy.\"\nNam: \"Cảm ơn nhé.\""
+              "scriptTranslation": "Nam: \"Cậu đã nộp bài tập viết văn chưa?\"\nNữ: \"Mình nộp rồi.\"\nNam: \"Nhanh thế. Trước khi nộp mình muốn sửa chỗ cần sửa nhưng lại quên từ điển ở nhà mất rồi. Cậu có mang không?\"\nNữ: \"Mình cũng không mang, chắc ở thư viện có đấy.\"\nNam: \"Thế à. Nhưng từ điển thư viện cũ đấy. Mình thích dùng quyển quen dùng nên thôi vẫn về nhà vậy.\"\nNữ: \"À, bạn Yang cũng có quyển giống thế nên mình nghĩ mượn được đấy. Vì có tiết tiếp theo nên mình nghĩ bạn ấy đang ở phòng học.\"\nNam: \"À thế à, mình sẽ hỏi thử. Ngoài ra, bài văn nộp ở đâu vậy?\"\nNữ: \"Ở văn phòng ấy.\"\nNam: \"Cảm ơn nhé.\""
             },
             {
               "id": "n4-2021-12-l-06",
@@ -1569,7 +1569,7 @@
               "imageHint": "Minh họa phòng họp với 4 đồ vật được đánh số: (1) Gạt tàn thuốc trên bàn; (2) Các chiếc cốc đặt trên khay trên tủ; (3) Lọ hoa trên bàn; (4) Máy tính xách tay trên bàn.",
               "script": "女「この部屋、会議で使うから、いらないもの、片付けてくれる？」\n男「はい、あのう、灰皿はどうしましょうか。」\n女「ああ、置いたままでいいわ。」\n男「はい、このコップは？」\n女「それはテーブルの上に並べて。」\n男「はい。」\n女「今日は花がいらないから。」\n男「じゃ、花瓶は使いませんね。パソコンはどうしましょう。」\n女「うん。使うから、出しておいて。」",
               "scriptRuby": "{女|おんな}「この{部屋|へや}、{会議|かいぎ}で{使|つか}うから、いらないもの、{片付|かたづ}けてくれる？」\n{男|おとこ}「はい、あのう、{灰皿|はいざら}はどうしましょうか。」\n{女|おんな}「ああ、{置|お}いたままでいいわ。」\n{男|おとこ}「はい、このコップは？」\n{女|おんな}「それはテーブルの{上|うえ}に{並|なら}べて。」\n{男|おとこ}「はい。」\n{女|おんな}「{今日|きょう}は{花|はな}がいらないから。」\n{男|おとこ}「じゃ、{花瓶|かびん}は{使|つか}いませんね。パソコンはどうしましょう。」\n{女|おんな}「うん。{使|つか}うから、{出|だ}しておいて。」",
-              "scriptTranslation": "Nữ: \"Phòng này sẽ dùng để họp, anh dọn giúp tôi những thứ không cần thiết nhé?\"\nNam: \"Vâng, ờ... gạt tàn thuốc thì sao ạ?\"\nNữ: \"À, cứ để nguyên đấy cũng được.\"\nNam: \"Vâng, còn mấy cái cốc này thì sao ạ?\"\nNữ: \"Cái đó xếp lên bàn giúp tôi.\"\nNam: \"Vâng.\"\nNữ: \"Hôm nay không cần hoa đâu.\"\nNam: \"Vậy bình hoa sẽ không dùng đến nhỉ. Còn máy tính thì sao ạ?\"\nNữ: \"Ừ, có dùng nên cứ để sẵn ra nhé.\""
+              "scriptTranslation": "Nữ: \"Phòng này sẽ dùng để họp, anh dọn giúp tôi những thứ không cần thiết nhé?\"\nNam: \"Vâng, ờ... gạt tàn thuốc thì sao ạ?\"\nNữ: \"À, cứ để nguyên đấy cũng được.\"\nNam: \"Vâng, còn cái cốc này thì sao ạ?\"\nNữ: \"Cái đó hãy xếp lên trên bàn.\"\nNam: \"Vâng.\"\nNữ: \"Hôm nay không cần hoa đâu.\"\nNam: \"Vậy bình hoa sẽ không dùng đến nhỉ. Còn máy tính thì sao ạ?\"\nNữ: \"Ừ, có dùng nên cứ để sẵn ra nhé.\""
             },
             {
               "id": "n4-2021-12-l-07",
@@ -1594,7 +1594,7 @@
               "explanation": "Giáo viên nói: (1) 1 quyển vở để chép bảng (黒板をうつすのに一冊必要), (2) 1 quyển vở viết tập làm văn (作文のノートを一冊用意してください). Còn vở luyện chữ Hán là do nhà trường chuẩn bị phát (学校が用意して、皆さんに渡します) nên không tính vào phần học sinh tự chuẩn bị. Tổng cộng học sinh tự chuẩn bị 1 + 1 = 2 quyển (2さつ). Chọn đáp án 2.",
               "script": "先生「授業は来週から始まります。教科書は日本語1と漢字1というのを使います。ノートは黒板をうつすのに一冊必要です。他に毎週作文をノートに書いて出してもらうので、作文のノートを一冊用意してください。漢字の練習に使うノートは、学校が用意して、皆さんに渡します。漢字のノートは一年で三冊使いますが、来週は初めの一冊だけ渡します。」",
               "scriptRuby": "{先生|せんせい}「{授業|じゅぎょう}は{来週|らいしゅう}から{始|はじ}まります。{教科書|きょうかしょ}は{日本語|にほんご}1と{漢字|かんじ}1というのを{使|つか}います。ノートは{黒板|こくばん}をうつすのに{一冊|いっさつ}{必要|ひつよう}です。{他|ほか}に{毎週|まいしゅう}{作文|さくぶん}をノートに{書|か}いて{出|だ}してもらうので、{作文|さくぶん}のノートを{一冊|いっさつ}{用意|ようい}してください。{漢字|かんじ}の{練習|れんしゅう}に{使|つか}うノートは、{学校|がっこう}が{用意|ようい}して、{皆|みな}さんに{渡|わた}します。{漢字|かんじ}のノートは{一年|いちねん}で{三冊|さんさつ}{使|つか}いますが、{来週|らいしゅう}は{初|はじ}めの{一冊|いっさつ}だけ{渡|わた}します。」",
-              "scriptTranslation": "Giáo viên: \"Lớp học sẽ bắt đầu từ tuần sau. Giáo trình dùng quyển Tiếng Nhật 1 và Kanji 1. Về vở, cần 1 quyển để chép bảng. Ngoài ra, hằng tuần các em sẽ viết bài văn vào vở để nộp nên hãy chuẩn bị thêm 1 quyển vở tập làm văn. Vở dùng để luyện Kanji sẽ do nhà trường chuẩn bị và phát cho các em. Vở Kanji một năm dùng 3 quyển nhưng tuần sau sẽ chỉ phát quyển đầu tiên thôi.\""
+              "scriptTranslation": "Giáo viên: \"Lớp học sẽ bắt đầu từ tuần sau. Giáo trình dùng quyển Tiếng Nhật 1 và Kanji 1. Về vở, cần 1 quyển để chép bảng. Ngoài ra, hằng tuần các em sẽ viết bài văn vào vở để nộp nên hãy chuẩn bị 1 quyển vở tập làm văn. Vở dùng để luyện Kanji sẽ do nhà trường chuẩn bị và phát cho mọi người. Vở Kanji một năm dùng 3 quyển nhưng tuần sau sẽ chỉ phát quyển đầu tiên thôi.\""
             },
             {
               "id": "n4-2021-12-l-08",
@@ -1619,7 +1619,7 @@
               "explanation": "Nữ sinh (Tanaka) nói buổi trưa có tiết ở đại học nên chỉ làm được đến 1 giờ chiều (一時までなら、大丈夫です). Người quản lý đổi ca cho Yamamoto làm từ 1 giờ chiều, còn nhờ Tanaka làm từ 6 giờ sáng: 「それで、田中さんに朝六時からお願いしたいんだけど」. Vậy Tanaka làm từ 6 giờ sáng đến 1 giờ chiều (午前6時から 午後1時まで). Chọn đáp án 2.",
               "script": "男「田中さん、悪いんだけど、明日もアルバイトに来られる？朝は六時から十時までは山本君は来てくれるんだけど、十時から入れる人がいないんだよ。夕方五時までなんだけど、どう？」\n女「あー、昼から大学の授業があるんです。でも、一時までなら、大丈夫です。」\n男「一時まで、じゃ、山本君に午後来てもらおう。明日は午後でも大丈夫だと言っていたから、一時に来てもらうよ。それで、田中さんに朝六時からお願いしたいんだけど。」\n女「分かりました。頑張って、五時に起きます。」",
               "scriptRuby": "{男|おとこ}「{田中|たなか}さん、{悪|わる}いんだけど、{明日|あした}もアルバイトに{来|こ}られる？{朝|あさ}は{六時|ろくじ}から{十時|じゅうじ}までは{山本君|やまもとくん}は{来|き}てくれるんだけど、{十時|じゅうじ}から{入|はい}れる{人|ひと}がいないんだよ。{夕方|ゆうがた}{五時|ごじ}までなんだけど、どう？」\n{女|おんな}「あー、{昼|ひる}から{大学|だいがく}の{授業|じゅぎょう}があるんです。でも、{一時|いちじ}までなら、{大丈夫|だいじょうぶ}です。」\n{男|おとこ}「{一時|いちじ}まで、じゃ、{山本君|やまもとくん}に{午後|ごご}{来|き}てもらおう。{明日|あした}は{午後|ごご}でも{大丈夫|だいじょうぶ}だと{言|い}っていたから、{一時|いちじ}に{来|き}てもらうよ。それで、{田中|たなか}さんに{朝|あさ}{六時|ろくじ}からお{願|ねが}いしたいんだけど。」\n{女|おんな}「{分|わ}かりました。{頑張|がんば}って、{五時|ごじ}に{起|お}きます。」",
-              "scriptTranslation": "Nam: \"Tanaka này, phiền em chút, ngày mai em có đi làm thêm được không? Từ 6 giờ đến 10 giờ sáng có Yamamoto rồi, nhưng từ 10 giờ đến 5 giờ chiều thì không có ai vào ca. Em thấy sao?\"\nNữ: \"À, chiều em có tiết ở trường đại học ạ. Nhưng nếu đến 1 giờ thì em làm được.\"\nNam: \"Đến 1 giờ à, vậy để anh bảo Yamamoto đến vào buổi chiều. Hôm trước cậu ấy bảo buổi chiều cũng được, nên anh nhờ cậu ấy đến lúc 1 giờ. Còn Tanaka thì anh nhờ em làm từ 6 giờ sáng nhé.\"\nNữ: \"Em hiểu rồi ạ. Em sẽ cố gắng dậy lúc 5 giờ.\""
+              "scriptTranslation": "Nam: \"Tanaka này, phiền em chút, ngày mai em cũng có thể đi làm thêm không? Sáng từ 6 giờ đến 10 giờ có Yamamoto đến giúp nhưng từ 10 giờ không có ai vào ca. Là đến 5 giờ chiều, em thấy sao?\"\nNữ: \"À, từ trưa em có tiết ở trường đại học ạ. Nhưng nếu đến 1 giờ thì em làm được.\"\nNam: \"Đến 1 giờ à, vậy để anh nhờ Yamamoto đến vào buổi chiều. Vì cậu ấy đã nói ngày mai buổi chiều cũng được, nên anh sẽ nhờ cậu ấy đến lúc 1 giờ. Và vì thế, anh muốn nhờ Tanaka làm từ 6 giờ sáng.\"\nNữ: \"Em hiểu rồi ạ. Em sẽ cố gắng dậy lúc 5 giờ.\""
             }
           ]
         },
@@ -1677,7 +1677,7 @@
               "explanation": "Nam sinh thông báo: 「前の日に体育館の準備を手伝ってくれる人はいませんか。…時間がある人は四時に来て、手伝ってください」(Có ai giúp chuẩn bị nhà thi đấu vào ngày hôm trước không... ai rảnh thì 4 giờ đến giúp nhé). Vậy cậu ấy nhờ việc chuẩn bị địa điểm thi đấu (かいじょうのじゅんびをすること). Chọn đáp án 1.",
               "script": "男「来週の土曜日、うちの大学の体育館で試合がありますが、前の日に体育館の準備を手伝ってくれる人はいませんか。いつもは練習で体育館を午後六時から借りていますが、金曜は四時から借りられるので、時間がある人は四時に来て、手伝ってください。試合に出る人も出ない人もよろしくお願いします。」",
               "scriptRuby": "{男|おとこ}「{来週|らいしゅう}の{土曜日|どようび}、うちの{大学|だいがく}の{体育館|たいいくかん}で{試合|しあい}がありますが、{前|まえ}の{日|ひ}に{体育館|たいいくかん}の{準備|じゅんび}を{手伝|てつだ}ってくれる{人|ひと}はいませんか。いつもは{練習|れんしゅう}で{体育館|たいいくかん}を{午後|ごご}{六時|ろくじ}から{借|か}りていますが、{金曜|きんよう}は{四時|よじ}から{借|か}りられるので、{時間|じかん}がある{人|ひと}は{四時|よじ}に{来|き}て、{手伝|てつだ}ってください。{試合|しあい}に{出|で}る{人|ひと}も{出|で}ない{人|ひと}もよろしくお{願|ねが}いします。」",
-              "scriptTranslation": "Nam: \"Thứ Bảy tuần sau có trận đấu ở nhà thi đấu trường mình, có ai giúp chuẩn bị nhà thi đấu vào ngày hôm trước được không? Bình thường chúng ta mượn nhà thi đấu từ 6 giờ chiều để tập, nhưng thứ Sáu mượn được từ 4 giờ nên ai có thời gian thì 4 giờ đến phụ giúp nhé. Cả người thi đấu lẫn người không thi đấu đều mong mọi người giúp đỡ.\""
+              "scriptTranslation": "Nam: \"Thứ Bảy tuần sau có trận đấu ở nhà thi đấu trường đại học mình, có ai giúp chuẩn bị nhà thi đấu vào ngày hôm trước được không? Bình thường chúng ta mượn nhà thi đấu từ 6 giờ chiều để tập, nhưng thứ Sáu mượn được từ 4 giờ nên ai có thời gian thì 4 giờ đến phụ giúp nhé. Cả người thi đấu lẫn người không thi đấu đều mong mọi người giúp đỡ.\""
             },
             {
               "id": "n4-2021-12-l-11",
@@ -1702,7 +1702,7 @@
               "explanation": "Người phụ nữ phủ nhận việc không thích sushi (1) và không khỏe trong người (2), cũng không phải ăn kiêng (4), mà giải thích: 「今日時間がなくて、お昼ご飯二時ごろだったの」(Hôm nay không có thời gian nên khoảng 2 giờ mới ăn trưa → ăn trưa muộn). Chọn đáp án 3.",
               "script": "男「あれ？あまり食べてないね。どうしたの？お寿司好きじゃないの？」\n女「ううん、そんなことはないけど……」\n男「じゃあ、どこか具合でも悪いの？」\n女「ううん。今日時間がなくて、お昼ご飯二時ごろだったの。」\n男「なんだ、ダイエットしてるのかと思ったよ。」",
               "scriptRuby": "{男|おとこ}「あれ？あまり{食|た}べてないね。どうしたの？お{寿司|すし}{好|す}きじゃないの？」\n{女|おんな}「ううん、そんなことはないけど……」\n{男|おとこ}「じゃあ、どこか{具合|ぐあい}でも{悪|わる}いの？」\n{女|おんな}「ううん。{今日|きょう}{時間|じかん}がなくて、お{昼|ひる}ご{飯|はん}{二時|にじ}ごろだったの。」\n{男|おとこ}「なんだ、ダイエットしてるのかと{思|おも}ったよ。」",
-              "scriptTranslation": "Nam: \"Ơ? Em ăn ít thế. Sao vậy? Không thích sushi à?\"\nNữ: \"Không phải thế đâu...\"\nNam: \"Thế em thấy không khỏe ở đâu à?\"\nNữ: \"Không. Hôm nay không có thời gian nên tầm 2 giờ em mới ăn trưa.\"\nNam: \"Ra vậy, anh cứ tưởng em đang ăn kiêng.\""
+              "scriptTranslation": "Nam: \"Ơ? Em không ăn mấy nhỉ. Sao vậy? Không thích sushi à?\"\nNữ: \"Không phải thế đâu...\"\nNam: \"Thế em thấy không khỏe ở đâu à?\"\nNữ: \"Không. Hôm nay không có thời gian nên tầm 2 giờ em mới ăn trưa.\"\nNam: \"Ra vậy, anh cứ tưởng em đang ăn kiêng.\""
             },
             {
               "id": "n4-2021-12-l-12",
@@ -1727,7 +1727,7 @@
               "explanation": "Nữ sinh (Takahashi) nói: 「南町は近いから、歩いて行けるんだけど、昨日は雪だったから、兄に車を借りたんだ」(Minamimachi gần nên đi bộ được, nhưng hôm qua có tuyết nên mình mượn ô tô của anh trai), và bạn nam cũng thấy cô ấy lái ô tô (車を運転しているのを見た). Bình thường cô ấy đi xe đạp (loại 4). Chọn đáp án 2.",
               "script": "男「高橋さん、おはよう。」\n女「おはよう、昨日は今年初めての雪が降ったね。」\n男「うん。昨日南町のバス停の近くで高橋さんに似ている人が車を運転しているのを見たんだ。夕方ごろ南町にいた？」\n女「うん。母に買い物を頼まれて、行ったよ。南町は近いから、歩いて行けるんだけど、昨日は雪だったから、兄に車を借りたんだ。」\n男「高橋さん、いつも自転車に乗っていて、車には乗らないと思っていたから、珍しいと思ったんだ。」",
               "scriptRuby": "{男|おとこ}「{高橋|たかはし}さん、おはよう。」\n{女|おんな}「おはよう、{昨日|きのう}は{今年|ことし}{初|はじ}めての{雪|ゆき}が{降|ふ}ったね。」\n{男|おとこ}「うん。{昨日|きのう}{南町|みなみまち}のバス{停|てい}の{近|ちか}くで{高橋|たかはし}さんに{似|に}ている{人|ひと}が{車|くるま}を{運転|うんてん}しているのを{見|み}たんだ。{夕方|ゆうがた}ごろ{南町|みなみまち}にいた？」\n{女|おんな}「うん。{母|はは}に{買|か}い{物|もの}を{頼|たの}まれて、{行|い}ったよ。{南町|みなみまち}は{近|ちか}いから、{歩|ある}いて{行|い}けるんだけど、{昨日|きのう}は{雪|ゆき}だったから、{兄|あに}に{車|くるま}を{借|か}りたんだ。」\n{男|おとこ}「{高橋|たかはし}さん、いつも{自転車|じてんしゃ}に{乗|の}っていて、{車|くるま}には{乗|の}らないと{思|おも}っていたから、{珍|めずら}しいと{思|おも}ったんだ。」",
-              "scriptTranslation": "Nam: \"Chào buổi sáng Takahashi.\"\nNữ: \"Chào buổi sáng, hôm qua tuyết rơi lần đầu trong năm nay nhỉ.\"\nNam: \"Ừ. Hôm qua gần trạm xe buýt Minamimachi mình thấy một người giống cậu đang lái ô tô. Chiều tối qua cậu có ở Minamimachi không?\"\nNữ: \"Có. Mẹ nhờ đi mua đồ nên mình tới đó. Minamimachi gần, đi bộ cũng được, nhưng hôm qua có tuyết nên mình mượn ô tô của anh trai.\"\nNam: \"Mình thấy cậu toàn đi xe đạp, tưởng cậu không đi ô tô nên thấy lạ.\""
+              "scriptTranslation": "Nam: \"Chào buổi sáng Takahashi.\"\nNữ: \"Chào buổi sáng, hôm qua tuyết rơi lần đầu trong năm nay nhỉ.\"\nNam: \"Ừ. Hôm qua gần trạm xe buýt Minamimachi mình thấy một người giống cậu đang lái ô tô. Chiều tối qua cậu có ở Minamimachi không?\"\nNữ: \"Có. Mẹ nhờ đi mua đồ nên mình tới đó. Minamimachi gần, đi bộ cũng được, nhưng hôm qua có tuyết nên mình mượn ô tô của anh trai.\"\nNam: \"Mình thấy cậu lúc nào cũng đi xe đạp, tưởng cậu không đi ô tô nên thấy lạ.\""
             },
             {
               "id": "n4-2021-12-l-13",
@@ -1752,7 +1752,7 @@
               "explanation": "Trưởng phòng nói: Thứ Hai nghỉ (月曜は休み), Thứ Ba có mặt (火曜はいるよ), Thứ Tư đi Kyoto nhưng vẫn ở văn phòng đến 6 giờ tối (夕方六時まではいるから), còn Thứ Sáu về đến nơi đã tối nên không ghé văn phòng mà về thẳng nhà (オフィスに寄らないで、家に帰るよ). Vậy trưởng phòng có mặt vào Thứ Ba và Thứ Tư (火ようびと水ようび). Chọn đáp án 1.",
               "script": "女「課長。社員旅行について、係のみんなと課長に相談したいことがあるんです。来週は京都の工場にいらっしゃったりして、忙しいと思いますが、何曜日にオフィスにいらっしゃいますか。」\n課長「来週は、えっと、月曜は休みだけど、火曜はいるよ。水曜は京都に行くけど、夕方六時まではいるから、大丈夫だよ。」\n女「金曜日に京都から戻ると伺いましたが、あのう、何時ごろでしょうか。」\n課長「あ……こっちにつくのは夜だから、その日はオフィスに寄らないで、家に帰るよ。」\n女「そうですか、じゃあ、皆と相談して、また連絡します。」",
               "scriptRuby": "{女|おんな}「{課長|かちょう}。{社員旅行|しゃいんりょこう}について、{係|かかり}のみんなと{課長|かちょう}に{相談|そうだん}したいことがあるんです。{来週|らいしゅう}は{京都|きょうと}の{工場|こうじょう}にいらっしゃったりして、{忙|いそが}しいと{思|おも}いますが、{何曜日|なんようび}にオフィスにいらっしゃいますか。」\n{課長|かちょう}「{来週|らいしゅう}は、えっと、{月曜|げつよう}は{休|やす}みだけど、{火曜|かよう}はいるよ。{水曜|すいよう}は{京都|きょうと}に{行|い}くけど、{夕方|ゆうがた}{六時|ろくじ}まではいるから、{大丈夫|だいじょうぶ}だよ。」\n{女|おんな}「{金曜日|きんようび}に{京都|きょうと}から{戻|もど}ると{伺|うかが}いましたが、あのう、{何時|なんじ}ごろでしょうか。」\n{課長|かちょう}「あ……こっちにつくのは{夜|よる}だから、その{日|ひ}はオフィスに{寄|よ}らないで、{家|いえ}に{帰|かえ}るよ。」\n{女|おんな}「そうですか、じゃあ、{皆|みな}と{相談|そうだん}して、また{連絡|れんらく}します。」",
-              "scriptTranslation": "Nữ: \"Thưa trưởng phòng, về chuyến du lịch công ty, em và mọi người trong tổ có chuyện muốn bàn với anh ạ. Tuần sau anh đi công tác nhà máy Kyoto nên chắc bận, không biết thứ mấy anh có ở văn phòng ạ?\"\nTrưởng phòng: \"Tuần sau à... Thứ Hai anh nghỉ, Thứ Ba có ở đây. Thứ Tư đi Kyoto nhưng đến 6 giờ chiều anh vẫn ở văn phòng nên không sao đâu.\"\nNữ: \"Em nghe nói Thứ Sáu anh từ Kyoto về, khoảng mấy giờ vậy ạ?\"\nTrưởng phòng: \"À... về đến đây cũng tối rồi nên hôm đó anh không ghé văn phòng mà về thẳng nhà luôn.\"\nNữ: \"Dạ vâng, vậy em sẽ bàn với mọi người rồi báo lại anh sau ạ.\""
+              "scriptTranslation": "Nữ: \"Thưa trưởng phòng. Về chuyến du lịch công ty, em và mọi người trong tổ có chuyện muốn bàn với anh ạ. Tuần sau anh đi nhà máy Kyoto và nhiều việc khác nên em nghĩ anh bận, nhưng thứ mấy anh có mặt ở văn phòng ạ?\"\nTrưởng phòng: \"Tuần sau à... Thứ Hai anh nghỉ, Thứ Ba có ở đây. Thứ Tư đi Kyoto nhưng đến 6 giờ chiều anh vẫn ở văn phòng nên không sao đâu.\"\nNữ: \"Em nghe nói Thứ Sáu anh từ Kyoto về, khoảng mấy giờ vậy ạ?\"\nTrưởng phòng: \"À... về đến bên này là buổi tối nên hôm đó anh không ghé văn phòng mà về nhà.\"\nNữ: \"Dạ vâng, vậy em sẽ bàn với mọi người rồi liên lạc lại sau ạ.\""
             },
             {
               "id": "n4-2021-12-l-14",
@@ -1777,7 +1777,7 @@
               "explanation": "Phát thanh viên nói: 「明日金曜日は一日中青い空が見られるでしょう」(Ngày mai thứ Sáu sẽ thấy bầu trời xanh suốt cả ngày → cả ngày trời nắng: 一日中はれ). Sáng nắng chiều mưa là ngày kia thứ Bảy (明後日土曜日), sáng mưa chiều nắng là Chủ nhật. Chọn đáp án 2.",
               "script": "アナウンサー「天気予報です。今日は雨が降って、昨日より寒い一日でしたが、雨は今晩には止むでしょう。明日金曜日は一日中青い空が見られるでしょう。晴れの天気は明後日土曜日の午前中までで、午後からは雨が降るでしょう。雨は日曜日の午前まで続きますが、午後は晴れるでしょう。」",
               "scriptRuby": "アナウンサー「{天気予報|てんきよほう}です。{今日|きょう}は{雨|あめ}が{降|ふ}って、{昨日|きのう}より{寒|さむ}い{一日|いちにち}でしたが、{雨|あめ}は{今晩|こんばん}には{止|や}むでしょう。{明日|あした}{金曜日|きんようび}は{一日中|いちにちじゅう}{青|あお}い{空|そら}が{見|み}られるでしょう。{晴|は}れの{天気|てんき}は{明後日|あさって}{土曜日|どようび}の{午前中|ごぜんちゅう}までで、{午後|ごご}からは{雨|あめ}が{降|ふ}るでしょう。{雨|あめ}は{日曜日|にちようび}の{午前|ごぜん}まで{続|つづ}きますが、{午後|ごご}は{晴|は}れるでしょう。」",
-              "scriptTranslation": "Phát thanh viên: \"Sau đây là dự báo thời tiết. Hôm nay trời mưa và lạnh hơn hôm qua, nhưng mưa sẽ tạnh vào tối nay. Ngày mai thứ Sáu sẽ có bầu trời trong xanh suốt cả ngày. Trời nắng sẽ kéo dài đến hết buổi sáng ngày kia thứ Bảy, từ buổi chiều sẽ có mưa. Mưa tiếp tục đến sáng Chủ nhật, còn buổi chiều trời sẽ nắng trở lại.\""
+              "scriptTranslation": "Phát thanh viên: \"Dự báo thời tiết. Hôm nay trời mưa và lạnh hơn hôm qua, nhưng mưa sẽ tạnh vào tối nay. Ngày mai thứ Sáu sẽ có thể thấy bầu trời xanh suốt cả ngày. Trời nắng sẽ kéo dài đến hết buổi sáng ngày kia thứ Bảy, từ buổi chiều sẽ có mưa. Mưa tiếp tục đến sáng Chủ nhật, còn buổi chiều sẽ nắng.\""
             },
             {
               "id": "n4-2021-12-l-15",
@@ -1802,7 +1802,7 @@
               "explanation": "Người phụ nữ trả lời rõ ràng: 「いえいえ、習い始めたのは大学生になってからです」(Không đâu, tôi bắt đầu học từ khi lên đại học). Hồi tiểu học chỉ mới có hứng thú qua anime (1), hồi cấp hai muốn đọc manga (2), hồi cấp ba ôn thi để vào đại học có dạy tiếng Nhật (3). Chọn đáp án 4.",
               "script": "男「あんさんはどうして日本語を習い始めたんですか。」\n女「小学生の時、日本のアニメを見て、日本語に興味を持ったんです。」\n男「え？小学生の時から、日本語を勉強してたんですか。」\n女「いえいえ、習い始めたのは大学生になってからです。中学生の時から日本語で漫画を読みたいと、ずっと思ってたんですけど。」\n男「そうですか、ずっと……」\n女「はい、でもなかなか機会がなくて、それで、高校生の時は日本語が勉強できる大学に入りたくて、一生懸命勉強しました。」",
               "scriptRuby": "{男|おとこ}「あんさんはどうして{日本語|にほんご}を{習|なら}い{始|はじ}めたんですか。」\n{女|おんな}「{小学生|しょうがくせい}の{時|とき}、{日本|にほん}のアニメを{見|み}て、{日本語|にほんご}に{興味|きょうみ}を{持|も}ったんです。」\n{男|おとこ}「え？{小学生|しょうがくせい}の{時|とき}から、{日本語|にほんご}を{勉強|べんきょう}してたんですか。」\n{女|おんな}「いえいえ、{習|なら}い{始|はじ}めたのは{大学生|だいがくせい}になってからです。{中学生|ちゅうがくせい}の{時|とき}から{日本語|にほんご}で{漫画|まんが}を{読|よ}みたいと、ずっと{思|おも}ってたんですけど。」\n{男|おとこ}「そうですか、ずっと……」\n{女|おんな}「はい、でもなかなか{機会|きかい}がなくて、それで、{高校生|こうこうせい}の{時|とき}は{日本語|にほんご}が{勉強|べんきょう}できる{大学|だいがく}に{入|はい}りたくて、{一生懸命|いっしょうけんめい}{勉強|べんきょう}しました。」",
-              "scriptTranslation": "Nam: \"An, sao bạn lại bắt đầu học tiếng Nhật vậy?\"\nNữ: \"Hồi tiểu học mình xem anime Nhật nên có hứng thú với tiếng Nhật.\"\nNam: \"Ồ, bạn học tiếng Nhật từ hồi tiểu học cơ à?\"\nNữ: \"Không đâu, mình mới bắt đầu học từ khi lên đại học. Dù từ hồi cấp hai mình đã luôn muốn đọc truyện tranh bằng tiếng Nhật rồi.\"\nNam: \"Vậy à, suốt từ đó...\"\nNữ: \"Ừ, nhưng mãi không có cơ hội, nên hồi cấp ba mình đã học chăm chỉ vì muốn đỗ vào trường đại học có thể học tiếng Nhật.\""
+              "scriptTranslation": "Nam: \"An, sao bạn lại bắt đầu học tiếng Nhật vậy?\"\nNữ: \"Hồi tiểu học tôi xem anime Nhật nên có hứng thú với tiếng Nhật.\"\nNam: \"Ồ, bạn đã học tiếng Nhật từ hồi tiểu học à?\"\nNữ: \"Không đâu, tôi bắt đầu học từ khi lên đại học. Dù từ hồi cấp hai tôi đã luôn muốn đọc truyện tranh bằng tiếng Nhật.\"\nNam: \"Vậy à, suốt từ đó...\"\nNữ: \"Vâng, nhưng mãi không có cơ hội, nên hồi cấp ba tôi đã học chăm chỉ vì muốn vào trường đại học có thể học tiếng Nhật.\""
             }
           ]
         },
@@ -1829,12 +1829,12 @@
               ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Bạn vừa nấu món ăn xong và muốn hỏi bạn mình xem có ngon không. Bạn sẽ nói gì?",
+              "translation": "Bạn đã nấu ăn. Bạn muốn hỏi bạn mình xem có ngon không. Bạn sẽ nói gì?",
               "explanation": "Muốn mời bạn nếm thử xem có ngon không thì dùng mẫu câu Vてみる (làm thử): 「ちょっと食べてみて」(Ăn thử một chút đi). Câu 1 (Cậu định ăn cái này à?) và câu 3 (Mình rất muốn xem đấy) không hợp tình huống. Chọn đáp án 2.",
               "imageHint": "Tranh minh họa trong bếp: Người đàn ông đeo tạp dề (có mũi tên chỉ vào) đang múc thức ăn từ nồi trên bếp ra đĩa nhỏ mời người phụ nữ đứng đối diện nếm thử.",
               "script": "状況：料理を作りました。友達に美味しいかどうか聞きたいです。何と言いますか。\n1 これを食べるつもり？\n2 ちょっと食べてみて。\n3 ぜひ見たいんだよ。",
               "scriptRuby": "{状況|じょうきょう}：{料理|りょうり}を{作|つく}りました。{友達|ともだち}に{美味|おい}しいかどうか{聞|き}きたいです。{何|なん}と{言|い}いますか。\n1 これを{食|た}べるつもり？\n2 ちょっと{食|た}べてみて。\n3 ぜひ{見|み}たいんだよ。",
-              "scriptTranslation": "Tình huống: Bạn đã nấu ăn. Bạn muốn hỏi bạn mình xem món ăn có ngon không. Bạn sẽ nói gì?\n1. Cậu định ăn cái này à?\n2. Ăn thử một chút đi.\n3. Mình rất muốn xem đấy."
+              "scriptTranslation": "Tình huống: Bạn đã nấu ăn. Bạn muốn hỏi bạn mình xem món ăn có ngon không. Bạn sẽ nói gì?\n1. Cậu định ăn cái này à?\n2. Ăn thử một chút đi.\n3. Mình nhất định muốn xem đấy."
             },
             {
               "id": "n4-2021-12-l-17",
@@ -1853,12 +1853,12 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Bạn đã lỡ gọi nhầm số điện thoại. Bạn sẽ nói gì?",
+              "translation": "Bạn đã lỡ gọi điện đến số điện thoại khác. Bạn sẽ nói gì?",
               "explanation": "Khi mình là người gọi nhầm số, cách xin lỗi tự nhiên nhất là 「すみません、間違えました」(Xin lỗi, tôi gọi nhầm số rồi). Câu 1 là câu người nghe máy nói khi người khác gọi nhầm, câu 2 là yêu cầu đối phương gọi lại. Chọn đáp án 3.",
               "imageHint": "Tranh minh họa: Người phụ nữ (có mũi tên chỉ vào) đứng bên bàn nghe điện thoại bàn với vẻ mặt bối rối, áy náy vì gọi nhầm số.",
               "script": "状況：違う電話番号に電話してしまいました。何と言いますか。\n1 すみません、違いますよ。\n2 すみません、もう一度かけてください。\n3 すみません、間違えました。",
               "scriptRuby": "{状況|じょうきょう}：{違|ちが}う{電話番号|でんわばんごう}に{電話|でんわ}してしまいました。{何|なん}と{言|い}いますか。\n1 すみません、{違|ちが}いますよ。\n2 すみません、もう{一度|いちど}かけてください。\n3 すみません、{間違|まちが}えました。",
-              "scriptTranslation": "Tình huống: Bạn đã gọi nhầm sang số điện thoại khác. Bạn sẽ nói gì?\n1. Xin lỗi, nhầm số rồi đấy.\n2. Xin lỗi, hãy gọi lại một lần nữa.\n3. Xin lỗi, tôi gọi nhầm rồi."
+              "scriptTranslation": "Tình huống: Bạn đã gọi nhầm sang số điện thoại khác. Bạn sẽ nói gì?\n1. Xin lỗi, sai rồi đấy.\n2. Xin lỗi, hãy gọi lại một lần nữa.\n3. Xin lỗi, tôi nhầm rồi."
             },
             {
               "id": "n4-2021-12-l-18",
@@ -1877,12 +1877,12 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Bạn của bạn đang phát biểu trước lớp nhưng giọng nhỏ quá không nghe rõ. Bạn sẽ nói gì với người bạn đó?",
+              "translation": "Bạn của bạn đang nói chuyện trước lớp. Giọng nhỏ nên không nghe thấy. Bạn sẽ nói gì với người bạn đó?",
               "explanation": "Nhờ bạn nói to hơn một chút một cách lịch sự dùng Vてもらえませんか: 「もう少し大きい声で話してもらえませんか」(Bạn có thể nói to hơn một chút được không?). Câu 2 ngược nghĩa (giọng hơi to), câu 3 là câu người thuyết trình hỏi khán giả. Chọn đáp án 1.",
               "imageHint": "Tranh minh họa lớp học: Một nam sinh đứng trên bục giảng chỉ vào biểu đồ thuyết trình, một nữ sinh ngồi hàng ghế cuối (có mũi tên chỉ vào) giơ tay lên phát biểu.",
               "script": "状況：友達が教室の前で話しています。声が小さくて聞こえません。友達に何と言いますか。\n1 もう少し大きい声で話してもらえませんか。\n2 すみません、声が少し大きいと思います。\n3 声が聞こえますか。",
               "scriptRuby": "{状況|じょうきょう}：{友達|ともだち}が{教室|きょうしつ}の{前|まえ}で{話|はな}しています。{声|こえ}が{小|ちい}さくて{聞|き}こえません。{友達|ともだち}に{何|なん}と{言|い}いますか。\n1 もう{少|すこ}し{大|おお}きい{声|こえ}で{話|はな}してもらえませんか。\n2 すみません、{声|こえ}が{少|すこ}し{大|おお}きいと{思|おも}います。\n3 {声|こえ}が{聞|き}こえますか。",
-              "scriptTranslation": "Tình huống: Bạn của bạn đang nói chuyện trước lớp. Giọng nhỏ quá nên bạn không nghe thấy. Bạn sẽ nói gì với bạn ấy?\n1. Bạn có thể nói giọng to hơn một chút được không?\n2. Xin lỗi, mình nghĩ giọng hơi to một chút.\n3. Bạn có nghe thấy giọng không?"
+              "scriptTranslation": "Tình huống: Bạn của bạn đang nói chuyện trước lớp. Giọng nhỏ nên bạn không nghe thấy. Bạn sẽ nói gì với bạn ấy?\n1. Bạn có thể nói giọng to hơn một chút được không?\n2. Xin lỗi, mình nghĩ giọng hơi to một chút.\n3. Bạn có nghe thấy giọng không?"
             },
             {
               "id": "n4-2021-12-l-19",
@@ -1925,12 +1925,12 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Ở quán cà phê. Vì có chỗ ngồi rộng vừa trống nên bạn muốn chuyển sang chỗ rộng đó. Bạn sẽ nói gì với nhân viên quán?",
-              "explanation": "Khi muốn xin phép nhân viên quán chuyển chỗ ngồi, dùng cách nói nhã nhặn 「〜たいんですが……」(Tôi muốn chuyển sang bàn đằng kia thì có được không ạ...): 「あのう、あっちに移りたいんですが……」。Câu 1 là rủ nhân viên đi cùng, câu 2 là bảo nhân viên ngồi. Chọn đáp án 3.",
+              "translation": "Ở quán cà phê. Vì có chỗ ngồi rộng trống nên bạn muốn sang chỗ ngồi rộng đó. Bạn sẽ nói gì với nhân viên quán?",
+              "explanation": "Khi muốn xin phép nhân viên quán chuyển chỗ ngồi, dùng cách nói nhã nhặn 「〜たいんですが……」(Tôi muốn chuyển sang đằng kia...): 「あのう、あっちに移りたいんですが……」。Câu 1 là rủ nhân viên đi cùng, câu 2 là bảo nhân viên ngồi. Chọn đáp án 3.",
               "imageHint": "Tranh minh họa trong quán cà phê: Một cặp nam nữ ngồi ở bàn nhỏ; người đàn ông (có mũi tên chỉ vào) giơ tay gọi nhân viên phục vụ đang đi ngang qua, phía sau có bàn ghế sofa rộng hơn.",
               "script": "状況：喫茶店です。広い席があいたので、広い席に行きたいです。店の人に何と言いますか。\n1 あのう、向こうに行きませんか。\n2 あのう、あちらの席に座ってください。\n3 あのう、あっちに移りたいんですが……。",
               "scriptRuby": "{状況|じょうきょう}：{喫茶店|きっさてん}です。{広|ひろ}い{席|せき}があいたので、{広|ひろ}い{席|せき}に{行|い}きたいです。{店|みせ}の{人|ひと}に{何|なん}と{言|い}いますか。\n1 あのう、{向|む}こうに{行|い}きませんか。\n2 あのう、あちらの{席|せき}に{座|すわ}ってください。\n3 あのう、あっちに{移|うつ}りたいんですが……。",
-              "scriptTranslation": "Tình huống: Ở quán cà phê. Có một bàn rộng vừa trống nên bạn muốn sang chỗ rộng đó ngồi. Bạn sẽ nói gì với nhân viên quán?\n1. Xin lỗi, anh có muốn sang đằng kia cùng không?\n2. Xin lỗi, hãy ngồi vào bàn đằng kia.\n3. Xin lỗi, chúng tôi muốn chuyển sang bàn đằng kia có được không ạ..."
+              "scriptTranslation": "Tình huống: Ở quán cà phê. Vì có chỗ ngồi rộng trống nên bạn muốn sang chỗ ngồi rộng đó. Bạn sẽ nói gì với nhân viên quán?\n1. Xin lỗi, anh/chị có muốn đi sang đằng kia không?\n2. Xin lỗi, hãy ngồi vào chỗ đằng kia.\n3. Xin lỗi, tôi muốn chuyển sang đằng kia..."
             }
           ]
         },
@@ -1957,11 +1957,11 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Câu đáp lại phù hợp nhất cho câu \"Cũng khuya rồi nên hôm nay tôi xin phép về đây\" là câu nào?",
+              "translation": "Câu đáp lại phù hợp nhất cho câu \"Vì trời đã khuya rồi nên hôm nay tôi xin phép về\" là câu nào?",
               "explanation": "Khi khách chào ra về (そろそろ失礼します), chủ nhà tiễn khách sẽ đáp: 「ぜひまた来てくださいね」(Nhất định lần sau lại đến chơi nhé). Câu 2 là lời khách nói khi bước vào nhà người khác, câu 3 là lời chủ nhà chào khi khách mới đến. Chọn đáp án 1.",
               "script": "「もう夜遅いですから、今日はそろそろ失礼します。」\n1 ぜひまた来てくださいね。\n2 お邪魔します。\n3 ああ、いらっしゃい。",
               "scriptRuby": "「もう{夜遅|よるおそ}いですから、{今日|きょう}はそろそろ{失礼|しつれい}します。」\n1 ぜひまた{来|き}てくださいね。\n2 お{邪魔|じゃま}します。\n3 ああ、いらっしゃい。",
-              "scriptTranslation": "\"Trời cũng khuya rồi nên hôm nay tôi xin phép về đây ạ.\"\n1. Nhất định lần sau lại đến chơi nhé.\n2. Xin phép làm phiền ạ.\n3. À, mời vào chơi."
+              "scriptTranslation": "\"Vì trời đã khuya rồi nên hôm nay tôi xin phép về ạ.\"\n1. Nhất định hãy lại đến nhé.\n2. Xin phép làm phiền ạ.\n3. À, mời vào."
             },
             {
               "id": "n4-2021-12-l-22",
@@ -1984,7 +1984,7 @@
               "explanation": "Câu hỏi hỏi cảm nhận về quyển sách đã mượn, nên đáp án tự nhiên là 2「まだ全部読んでいないんだ」(Mình vẫn chưa đọc hết). Câu 1 lạc đề sang nhận xét thầy giáo, câu 3 là bẫy phát âm giữa 面白くなかった (không thú vị) và 白くなかった (không trắng). Chọn đáp án 2.",
               "script": "「先週先生に借りた本は面白かった？」\n1 面白い先生だったよ。\n2 まだ全部読んでいないんだ。\n3 あまり白くなかった。",
               "scriptRuby": "「{先週|せんしゅう}{先生|せんせい}に{借|か}りた{本|ほん}は{面白|おもしろ}かった？」\n1 {面白|おもしろ}い{先生|せんせい}だったよ。\n2 まだ{全部|ぜんぶ}{読|よ}んでいないんだ。\n3 あまり{白|しろ}くなかった。",
-              "scriptTranslation": "\"Quyển sách tuần trước cậu mượn của thầy có hay không?\"\n1. Thầy giáo rất thú vị đấy.\n2. Mình vẫn chưa đọc hết nữa.\n3. Không trắng lắm."
+              "scriptTranslation": "\"Quyển sách tuần trước cậu mượn của thầy có hay không?\"\n1. Là thầy giáo thú vị đấy.\n2. Mình vẫn chưa đọc hết.\n3. Không trắng lắm."
             },
             {
               "id": "n4-2021-12-l-23",
@@ -2007,7 +2007,7 @@
               "explanation": "Câu hỏi kinh nghiệm (Vたことがありますか: đã từng... chưa?). Cách trả lời phù hợp là 3「いいえ、初めてです」(Chưa, đây là lần đầu tiên). Câu 1 nhầm 前に (trước đây) với vị trí phía trước; câu 2 (Tôi vừa mới tới) không trả lời câu hỏi kinh nghiệm. Chọn đáp án 3.",
               "script": "「前にこのレストランに来たことがありますか。」\n1 レストランの前にありました。\n2 今来たところです。\n3 いいえ、初めてです。",
               "scriptRuby": "「{前|まえ}にこのレストランに{来|き}たことがありますか。」\n1 レストランの{前|まえ}にありました。\n2 {今|いま}{来|き}たところです。\n3 いいえ、{初|はじ}めてです。",
-              "scriptTranslation": "\"Trước đây anh/chị đã từng đến nhà hàng này chưa?\"\n1. Nó ở phía trước nhà hàng.\n2. Tôi vừa mới đến thôi.\n3. Chưa, đây là lần đầu tiên ạ."
+              "scriptTranslation": "\"Trước đây bạn đã từng đến nhà hàng này chưa?\"\n1. Nó ở phía trước nhà hàng.\n2. Tôi vừa mới đến thôi.\n3. Chưa, đây là lần đầu tiên ạ."
             },
             {
               "id": "n4-2021-12-l-24",
@@ -2026,11 +2026,11 @@
               ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Câu đáp lại phù hợp nhất cho câu \"Hayashi này, lúc nào gặp khó khăn thì cứ nói nhé\" là câu nào?",
-              "explanation": "Khi bạn bè ngỏ ý sẵn sàng giúp đỡ khi gặp khó khăn, cách đáp lại tự nhiên là 2「うん、相談するね」(Ừ, mình sẽ hỏi ý kiến/nhờ cậu nhé). Câu 1 (Vất vả quá nhỉ) và câu 3 (Tốt hơn là đừng nói nhiều à?) đều không phù hợp. Chọn đáp án 2.",
+              "translation": "Câu đáp lại phù hợp nhất cho câu \"Hayashi này, lúc gặp khó khăn thì bất cứ chuyện gì cũng cứ nói nhé\" là câu nào?",
+              "explanation": "Khi bạn bè ngỏ ý sẵn sàng giúp đỡ khi gặp khó khăn, cách đáp lại tự nhiên là 2「うん、相談するね」(Ừ, mình sẽ hỏi ý kiến/trao đổi với cậu nhé). Câu 1 (Vất vả quá nhỉ) và câu 3 (Tốt hơn là đừng nói nhiều à?) đều không phù hợp. Chọn đáp án 2.",
               "script": "「林さん、困ったときは何でも言ってね。」\n1 大変だったね。\n2 うん、相談するね。\n3 あんまり言わないほうがいい？",
               "scriptRuby": "「{林|はやし}さん、{困|こま}ったときは{何|なん}でも{言|い}ってね。」\n1 {大変|たいへん}だったね。\n2 うん、{相談|そうだん}するね。\n3 あんまり{言|い}わないほうがいい？",
-              "scriptTranslation": "\"Hayashi này, lúc nào gặp khó khăn thì cứ nói nhé.\"\n1. Vất vả quá nhỉ.\n2. Ừ, lúc đó mình sẽ bàn với cậu nhé.\n3. Tốt hơn là không nên nói nhiều à?"
+              "scriptTranslation": "\"Hayashi này, lúc gặp khó khăn thì bất cứ chuyện gì cũng cứ nói nhé.\"\n1. Vất vả quá nhỉ.\n2. Ừ, mình sẽ trao đổi với cậu nhé.\n3. Tốt hơn là không nên nói nhiều à?"
             },
             {
               "id": "n4-2021-12-l-25",
@@ -2095,11 +2095,11 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Câu đáp lại phù hợp nhất cho câu \"Tanaka mang nhiều đồ quá nhỉ. Để mình xách giúp một túi nhé?\" là câu nào?",
+              "translation": "Câu đáp lại phù hợp nhất cho câu \"Tanaka đang cầm nhiều hành lý nhỉ. Tôi cầm giúp một cái nhé?\" là câu nào?",
               "explanation": "Khi người khác đề nghị xách giúp đồ (一つ持とうか), có thể cảm ơn/nhờ hoặc từ chối khéo như đáp án 1「一人で持てるので、大丈夫です」(Tôi tự xách một mình được nên không sao đâu ạ). Câu 2 (Vậy để tôi xách một cái) bị ngược vai, câu 3 (Bạn không xách giúp tôi được à?) mâu thuẫn với lời đề nghị giúp. Chọn đáp án 1.",
               "script": "「田中さん、荷物をいっぱい持っているね。一つ持とうか。」\n1 一人で持てるので、大丈夫です。\n2 じゃ、一つ持ちましょう。\n3 持ってもらえないんですか。",
               "scriptRuby": "「{田中|たなか}さん、{荷物|にもつ}をいっぱい{持|も}っているね。{一|ひと}つ{持|も}とうか。」\n1 {一人|ひとり}で{持|も}てるので、{大丈夫|だいじょうぶ}です。\n2 じゃ、{一|ひと}つ{持|も}ちましょう。\n3 {持|も}ってもらえないんですか。",
-              "scriptTranslation": "\"Tanaka mang nhiều hành lý quá nhỉ. Để tôi xách giúp một cái nhé?\"\n1. Tôi tự xách một mình được nên không sao đâu ạ.\n2. Vậy tôi xách một cái nhé.\n3. Bạn không thể xách giúp tôi được à?"
+              "scriptTranslation": "\"Tanaka đang cầm nhiều hành lý nhỉ. Tôi cầm giúp một cái nhé?\"\n1. Tôi tự cầm một mình được nên không sao đâu ạ.\n2. Vậy tôi cầm một cái nhé.\n3. Bạn không thể cầm giúp tôi được à?"
             },
             {
               "id": "n4-2021-12-l-28",
@@ -2118,11 +2118,11 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Câu đáp lại phù hợp nhất cho câu \"Từ hôm qua máy tính của tôi bị hỏng rồi\" là câu nào?",
-              "explanation": "Nghe đối phương than máy tính bị hỏng, câu đáp lại quan tâm và hợp lý là đề nghị cho mượn máy cũ: 3「私の古いのを使いますか」(Bạn có muốn dùng tạm chiếc máy cũ của tôi không?). Câu 1 dùng でも (nhưng) sai logic, câu 2 (Sửa nhanh được là tốt rồi) sai vì máy vẫn đang hỏng. Chọn đáp án 3.",
+              "translation": "Câu đáp lại phù hợp nhất cho câu \"Từ hôm qua máy tính bị hỏng\" là câu nào?",
+              "explanation": "Nghe đối phương nói máy tính bị hỏng, câu đáp lại quan tâm và hợp lý là đề nghị cho mượn máy cũ: 3「私の古いのを使いますか」(Bạn có dùng chiếc cũ của tôi không?). Câu 1 dùng でも (nhưng) sai logic, câu 2 (Sửa nhanh được là tốt rồi) sai vì máy vẫn đang hỏng. Chọn đáp án 3.",
               "script": "「昨日からコンピューターが壊れているんです。」\n1 でもまだインターネットは使えませんよ。\n2 早く直って良かったですね。\n3 私の古いのを使いますか。",
               "scriptRuby": "「{昨日|きのう}からコンピューターが{壊|こわ}れているんです。」\n1 でもまだインターネットは{使|つか}えませんよ。\n2 {早|はや}く{直|なお}って{良|よ}かったですね。\n3 {私|わたし}の{古|ふる}いのを{使|つか}いますか。",
-              "scriptTranslation": "\"Từ hôm qua máy tính của tôi bị hỏng mất rồi.\"\n1. Nhưng vẫn chưa dùng được internet đâu.\n2. Sửa xong sớm thật là may quá.\n3. Bạn có muốn dùng tạm chiếc máy cũ của tôi không?"
+              "scriptTranslation": "\"Từ hôm qua máy tính bị hỏng.\"\n1. Nhưng vẫn chưa dùng được internet đâu.\n2. Sửa xong sớm thật tốt nhỉ.\n3. Bạn có dùng chiếc cũ của tôi không?"
             }
           ]
         }

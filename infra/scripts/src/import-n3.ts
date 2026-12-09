@@ -28,6 +28,61 @@ const VOCAB_SECTIONS: readonly VocabSection[] = [
   "ghi tay",
 ];
 
+export const CANONICAL_N3_WORD_TYPE_TAGS = [
+  "danh từ",
+  "động từ する",
+  "tự động từ",
+  "tha động từ",
+  "động từ",
+  "tính từ い",
+  "tính từ な",
+  "phó từ",
+  "liên từ",
+  "liên thể từ",
+] as const;
+
+export type CanonicalN3WordTypeTag =
+  (typeof CANONICAL_N3_WORD_TYPE_TAGS)[number];
+
+export interface NormalizedWordType {
+  wordType: string;
+  wordTypeRaw: string;
+  wordTypeTags: CanonicalN3WordTypeTag[];
+}
+
+const WORD_TYPE_ALIASES: ReadonlyMap<string, CanonicalN3WordTypeTag> = new Map([
+  ...CANONICAL_N3_WORD_TYPE_TAGS.map((tag) => [tag, tag] as const),
+  ["danh từ (katakana)", "danh từ"],
+  ["động từ (tự động từ)", "tự động từ"],
+  ["động từ (tha động từ)", "tha động từ"],
+  ["động từ (nhóm 3)", "động từ する"],
+  ["tính từ đuôi い", "tính từ い"],
+  ["tính từ đuôi な", "tính từ な"],
+]);
+
+export function normalizeN3WordType(raw: string): NormalizedWordType {
+  if (!raw.trim()) {
+    throw new Error("empty word_type");
+  }
+  const seen = new Set<CanonicalN3WordTypeTag>();
+  for (const part of raw.split("/")) {
+    const key = part.trim().toLowerCase().replace(/\s+/g, " ");
+    const canonical = WORD_TYPE_ALIASES.get(key);
+    if (!canonical) {
+      throw new Error(`unknown word_type tag "${part.trim() || raw}"`);
+    }
+    seen.add(canonical);
+  }
+  const wordTypeTags = CANONICAL_N3_WORD_TYPE_TAGS.filter((tag) =>
+    seen.has(tag),
+  );
+  return {
+    wordType: wordTypeTags.join(" / "),
+    wordTypeRaw: raw,
+    wordTypeTags,
+  };
+}
+
 type RawRow = Record<string, unknown>;
 
 function isPlainObject(value: unknown): value is RawRow {
@@ -216,8 +271,19 @@ function parseVocabulary(jsonlDir: string, seenIds: Set<string>): VocabWord[] {
     if (context !== undefined) entry.context = context;
     const note = optString(file, line, row, "note_vi", "note");
     if (note !== undefined) entry.note = note;
-    const wordType = optString(file, line, row, "word_type");
-    if (wordType !== undefined) entry.wordType = wordType;
+    const rawWordType = optString(file, line, row, "word_type");
+    if (rawWordType !== undefined) {
+      try {
+        const normalized = normalizeN3WordType(rawWordType);
+        entry.wordType = normalized.wordType;
+        entry.wordTypeRaw = normalized.wordTypeRaw;
+        entry.wordTypeTags = normalized.wordTypeTags;
+      } catch (error) {
+        throw new Error(
+          `${file}:${line}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
     return entry;
   });
 }

@@ -18,3 +18,7 @@ graphify-out/
 .wrangler/
 /infra/de_jlptn4/
 /infra/de_jlptn4_2/
+/infra/dataset_n3/
+/infra/content/n3/
+/infra/extensions-dist/personal/
+/frontend/.vite-dist-inventory.json

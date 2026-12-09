@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { N4_FIXTURE, isPersonalStudy } from "./packProfile";
 
 function isExternalUrl(urlString: string): boolean {
   try {
@@ -29,7 +30,11 @@ test.describe("Epic 12: Offline Local Reader, Quick Lookup & N3 Isolation", () =
     await context.setOffline(true);
 
     const textarea = page.locator('[data-ocid="local_reader.textarea"]');
-    await textarea.fill("<script>alert(1)</script>今日は図書館へ行きます。");
+    const sampleText = isPersonalStudy
+      ? "<script>alert(1)</script>今日は図書館へ行きます。"
+      : "<script>alert(1)</script>今日は運動と準備をします。";
+    const expectedToken = isPersonalStudy ? "図" : "運動";
+    await textarea.fill(sampleText);
 
     const readingPanel = page.locator(
       '[data-ocid="local_reader.reading_panel"]',
@@ -45,14 +50,16 @@ test.describe("Epic 12: Offline Local Reader, Quick Lookup & N3 Isolation", () =
     await expect(fallbackNotice).toBeVisible();
     await expect(fallbackNotice).toContainText("tokenizer-wasm");
 
-    // Tap a kanji token in 図書館 (InteractiveJaText splits 図 + 書館 in N4 fallback mode) -> WordLookupHost opens -> 1-tap Tạo thẻ Cloze succeeds offline
-    const targetToken = readingPanel.locator('[data-lookup-token="図"]');
+    // Tap an in-pack kanji token -> WordLookupHost opens -> 1-tap Tạo thẻ Cloze succeeds offline
+    const targetToken = readingPanel.locator(
+      `[data-lookup-token="${expectedToken}"]`,
+    );
     await expect(targetToken).toBeVisible();
     await targetToken.click();
 
     const lookupHost = page.locator('[data-ocid="word_lookup.host"]');
     await expect(lookupHost).toBeVisible();
-    await expect(lookupHost).toContainText("図");
+    await expect(lookupHost).toContainText(expectedToken);
 
     const clozeBtn = lookupHost.locator(
       '[data-ocid="word_lookup.create_cloze_button"]',
@@ -100,13 +107,13 @@ test.describe("Epic 12: Offline Local Reader, Quick Lookup & N3 Isolation", () =
     const input = page.locator('[data-ocid="quick_lookup.input"]');
     await expect(input).toHaveValue("食べる");
 
-    // Go offline and verify Minna N4 search + 13-form conjugation work with 0 external requests
+    // Go offline and verify N4 search + 13-form conjugation work with 0 external requests
     await context.setOffline(true);
-    await input.fill("見ます");
+    await input.fill(N4_FIXTURE.verbVocabWord);
 
     const results = page.locator('[data-ocid="quick_lookup.results"] li');
     await expect(results.first()).toBeVisible();
-    await expect(results.first()).toContainText("見ます");
+    await expect(results.first()).toContainText(N4_FIXTURE.verbVocabWord);
     await expect(results.first()).toContainText("Từ vựng");
 
     const conjugateBtn = results
@@ -115,12 +122,12 @@ test.describe("Epic 12: Offline Local Reader, Quick Lookup & N3 Isolation", () =
     await expect(conjugateBtn).toBeVisible();
     await conjugateBtn.click();
 
-    await expect(
-      page.locator('[data-ocid="quick_lookup.page"]'),
-    ).toContainText("Thể từ điển");
-    await expect(
-      page.locator('[data-ocid="quick_lookup.page"]'),
-    ).toContainText("Thể て");
+    await expect(page.locator('[data-ocid="quick_lookup.page"]')).toContainText(
+      "Thể từ điển",
+    );
+    await expect(page.locator('[data-ocid="quick_lookup.page"]')).toContainText(
+      "Thể て",
+    );
 
     await context.setOffline(false);
     expect(externalRequests).toEqual([]);
@@ -134,7 +141,9 @@ test.describe("Epic 12: Offline Local Reader, Quick Lookup & N3 Isolation", () =
     const indexJson = (await indexRes.json()) as {
       levels?: Array<{ level: string }>;
     };
-    const hasN3 = Boolean(indexJson.levels?.some((item) => item.level === "n3"));
+    const hasN3 = Boolean(
+      indexJson.levels?.some((item) => item.level === "n3"),
+    );
     test.skip(!hasN3, "N3 pack is not published in default build");
 
     await page.goto("/tu-vung");
@@ -142,18 +151,25 @@ test.describe("Epic 12: Offline Local Reader, Quick Lookup & N3 Isolation", () =
     const n3Btn = page.getByRole("button", { name: "N3", exact: true });
     await expect(n4Btn).toHaveAttribute("aria-pressed", "true");
 
-    // Record a vocabulary review on N4
+    // Verify N4 vocabulary pack is active
     const position = page.locator('[data-ocid="vocabulary.position"]');
-    await expect(position).toContainText("/ 1182");
+    const card = page.locator('[data-ocid="flashcard.card"]');
+    await expect(position).toContainText(`/ ${N4_FIXTURE.vocabTotal}`);
+    await expect(card).toContainText(N4_FIXTURE.firstVocabWord);
 
     // Switch to N3 and verify pack switches cleanly
     await n3Btn.click();
     await expect(n3Btn).toHaveAttribute("aria-pressed", "true");
-    await expect(position).not.toContainText("/ 1182");
+    if (isPersonalStudy) {
+      await expect(position).not.toContainText("/ 1182");
+    } else {
+      await expect(card).toContainText("確認");
+    }
 
     // Switch back to N4 and verify N4 pack and state remain intact
     await n4Btn.click();
     await expect(n4Btn).toHaveAttribute("aria-pressed", "true");
-    await expect(position).toContainText("/ 1182");
+    await expect(position).toContainText(`/ ${N4_FIXTURE.vocabTotal}`);
+    await expect(card).toContainText(N4_FIXTURE.firstVocabWord);
   });
 });

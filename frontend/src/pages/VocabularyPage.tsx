@@ -16,9 +16,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { type CardStatus, Flashcard } from "@/components/vocabulary/Flashcard";
 import { FsrsRatingBar } from "@/components/vocabulary/FsrsRatingBar";
+import {
+  type PitchEntry,
+  normalizePitchLookupKey,
+  parsePitchEntry,
+} from "@/core/audio/pitch";
 import type { VocabSection } from "@/core/content/types";
 import type { DictEntry, DictPack } from "@/core/dictionary/types";
 import { validateDictPack } from "@/core/dictionary/validate";
+import type { ExtensionPackId } from "@/core/extensions/types";
 import { GUEST_OWNER } from "@/core/progress";
 import { createEmptyCard, previewIntervals } from "@/core/srs/fsrs";
 import type { SrsRating } from "@/core/srs/types";
@@ -84,6 +90,9 @@ export default function VocabularyPage() {
   const [order, setOrder] = useState<string[] | null>(null);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const [pitchPackEntries, setPitchPackEntries] = useState<
+    ReadonlyMap<string, PitchEntry>
+  >(() => new Map());
   const [dictEntries, setDictEntries] = useState<readonly DictEntry[]>([]);
   const filterKey = `vocabFilter:${manifest.level}`;
   const userChangedFilterRef = useRef(false);
@@ -104,6 +113,50 @@ export default function VocabularyPage() {
       setFlipped(false);
     }
   }, [searchStr]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let cancelled = false;
+    const packId = `pitch-${manifest.level}` as ExtensionPackId;
+    void (async () => {
+      try {
+        const raw =
+          (await extensionPackStore.getEntryJson<Record<string, unknown>>(
+            packId,
+            "pack.json",
+          )) ??
+          (await extensionPackStore.getEntryJson<Record<string, unknown>>(
+            packId,
+            `${packId}.json`,
+          ));
+        if (cancelled) return;
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+          setPitchPackEntries(new Map());
+          return;
+        }
+        const next = new Map<string, PitchEntry>();
+        for (const [rawKey, rawValue] of Object.entries(raw)) {
+          const parsed = parsePitchEntry(rawValue);
+          if (!parsed) continue;
+          const sep = rawKey.indexOf("|");
+          const key =
+            sep >= 0
+              ? normalizePitchLookupKey(
+                  rawKey.slice(0, sep),
+                  rawKey.slice(sep + 1),
+                )
+              : rawKey;
+          if (!next.has(key)) next.set(key, parsed);
+        }
+        setPitchPackEntries(next);
+      } catch {
+        if (!cancelled) setPitchPackEntries(new Map());
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [manifest.level]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -132,17 +185,15 @@ export default function VocabularyPage() {
   }, []);
 
   const pitchLookup = useMemo(() => {
-    const byWordReading = new Map<string, number>();
-    const byWord = new Map<string, number>();
+    const byWordReading = new Map<string, PitchEntry>(pitchPackEntries);
     for (const entry of dictEntries) {
-      const downstep = entry.pitch?.[0];
-      if (downstep === undefined) continue;
-      const key = `${entry.word}\0${entry.reading}`;
-      if (!byWordReading.has(key)) byWordReading.set(key, downstep);
-      if (!byWord.has(entry.word)) byWord.set(entry.word, downstep);
+      const parsed = parsePitchEntry(entry.pitch);
+      if (!parsed) continue;
+      const key = normalizePitchLookupKey(entry.word, entry.reading);
+      if (!byWordReading.has(key)) byWordReading.set(key, parsed);
     }
-    return { byWordReading, byWord };
-  }, [dictEntries]);
+    return byWordReading;
+  }, [pitchPackEntries, dictEntries]);
 
   const srsCardMap = useMemo(() => {
     const map = new Map(
@@ -347,8 +398,7 @@ export default function VocabularyPage() {
   }, [currentSrsCard]);
 
   const currentPitchAccent = current
-    ? (pitchLookup.byWordReading.get(`${current.word}\0${current.reading}`) ??
-      pitchLookup.byWord.get(current.word))
+    ? pitchLookup.get(normalizePitchLookupKey(current.word, current.reading))
     : undefined;
 
   const currentStatus: CardStatus = !current
@@ -419,7 +469,7 @@ export default function VocabularyPage() {
           Flashcard · JLPT {manifest.level.toUpperCase()}
         </p>
         <h1 className="font-display text-2xl font-semibold sm:mt-1 sm:text-3xl md:text-4xl">
-          {manifest.level === "n4"
+          {manifest.level === "n4" && manifest.profile !== "public-open"
             ? "Từ vựng Minna no Nihongo"
             : `Từ vựng ${manifest.level.toUpperCase()}`}
         </h1>
@@ -711,6 +761,9 @@ export default function VocabularyPage() {
             status={currentStatus}
             flipped={flipped}
             pitchAccent={currentPitchAccent}
+            audioPackId={
+              manifest.level === "n3" ? "audio-n3-vocab" : "audio-n4-vocab"
+            }
             onFlip={() => setFlipped((f) => !f)}
             onPrev={safeIndex > 0 ? () => go(safeIndex - 1) : undefined}
             onNext={

@@ -1,6 +1,48 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionPackStore } from "../../core/extensions/types";
+import { unpackTarEntries } from "../extensions/extensionTransport";
 import { createWebAudioAdapter } from "./webAudioAdapter";
+
+function buildTestTar(
+  files: ReadonlyArray<{ name: string; bytes: Uint8Array }>,
+): Uint8Array<ArrayBuffer> {
+  const chunks: Uint8Array[] = [];
+  for (const file of files) {
+    const header = new Uint8Array(512);
+    const nameBytes = new TextEncoder().encode(file.name);
+    header.set(nameBytes, 0);
+    header.set(new TextEncoder().encode("0000644\0"), 100);
+    header.set(new TextEncoder().encode("0000000\0"), 108);
+    header.set(new TextEncoder().encode("0000000\0"), 116);
+    const sizeOctal = `${file.bytes.byteLength.toString(8).padStart(11, "0")}\0`;
+    header.set(new TextEncoder().encode(sizeOctal), 124);
+    header.set(new TextEncoder().encode("00000000000\0"), 136);
+    header.fill(0x20, 148, 156);
+    header[156] = 48; // '0' regular file
+    header.set(new TextEncoder().encode("ustar\0"), 257);
+    header.set(new TextEncoder().encode("00"), 263);
+
+    let sum = 0;
+    for (let i = 0; i < 512; i += 1) sum += header[i] ?? 0;
+    const checksum = `${sum.toString(8).padStart(6, "0")}\0 `;
+    header.set(new TextEncoder().encode(checksum), 148);
+
+    chunks.push(header);
+    chunks.push(file.bytes);
+    const pad = (512 - (file.bytes.byteLength % 512)) % 512;
+    if (pad > 0) chunks.push(new Uint8Array(pad));
+  }
+  chunks.push(new Uint8Array(1024));
+
+  const total = chunks.reduce((acc, c) => acc + c.byteLength, 0);
+  const out = new Uint8Array(new ArrayBuffer(total));
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return out;
+}
 
 class FakeAudioElement extends EventTarget {
   src = "";
@@ -266,5 +308,135 @@ describe("webAudioAdapter", () => {
     adapter.setRate(1.15);
 
     expect(rates.slice(-3)).toEqual([0.75, 1.25, 1.15]);
+  });
+
+  it("always emits missing-local-pack without calling signAudioUrl or fetch for audio-n4-exams in both public-open and personal-study builds", async () => {
+    for (const profile of ["public-open", "personal-study"] as const) {
+      vi.stubEnv("VITE_PACK_PROFILE", profile);
+      const store = makeStore({
+        getEntryBlob: vi.fn().mockResolvedValue(null),
+      });
+      const signUrl = vi
+        .fn()
+        .mockResolvedValue("https://signed.example/q1.opus");
+      const fetchSpy = vi.fn();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      const adapter = createWebAudioAdapter({
+        store,
+        signAudioUrl: signUrl,
+        createAudioElement: () =>
+          new FakeAudioElement() as unknown as HTMLAudioElement,
+      });
+
+      const states: Array<{
+        status: string;
+        tier: string | null;
+        errorCode?: string;
+      }> = [];
+      adapter.subscribe((s) =>
+        states.push({ status: s.status, tier: s.tier, errorCode: s.errorCode }),
+      );
+
+      await adapter.play({
+        packId: "audio-n4-exams",
+        entryKey: "n4-2024-07/full.opus",
+        remoteObjectPath: "n4/audio-n4-exams-1.0.0.tar",
+      });
+
+      expect(signUrl).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(states.at(-1)).toEqual({
+        status: "error",
+        tier: null,
+        errorCode: "missing-local-pack",
+      });
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("uses Tier 2 signed streaming fallback for non-exam packs when local blob is absent", async () => {
+    const store = makeStore({
+      getEntryBlob: vi.fn().mockResolvedValue(null),
+    });
+    const signUrl = vi
+      .fn()
+      .mockResolvedValue("https://signed.example/v001.opus");
+    const audioEl = new FakeAudioElement();
+
+    const adapter = createWebAudioAdapter({
+      store,
+      signAudioUrl: signUrl,
+      createAudioElement: () => audioEl as unknown as HTMLAudioElement,
+    });
+
+    const states: string[] = [];
+    adapter.subscribe((s) => states.push(`${s.status}:${s.tier}`));
+
+    await adapter.play({
+      packId: "audio-n4-vocab",
+      entryKey: "v001.opus",
+      remoteObjectPath: "n4/audio-n4-vocab-1.0.0.tar",
+    });
+
+    expect(signUrl).toHaveBeenCalledWith(
+      "audio-n4-vocab",
+      "n4/audio-n4-vocab-1.0.0.tar",
+    );
+    expect(audioEl.src).toBe("https://signed.example/v001.opus");
+    expect(states).toContain("playing:signed-stream");
+  });
+
+  it("plays audio-n4-exams as offline-opus from a locally unpacked .tar archive containing manifest.json and full.opus", async () => {
+    const opusBytes = new Uint8Array([0x4f, 0x67, 0x67, 0x53, 0x00, 0x02]);
+    const manifestBytes = new TextEncoder().encode(
+      JSON.stringify({
+        packId: "audio-n4-exams",
+        version: "1.0.0",
+        codec: "opus",
+      }),
+    );
+    const tarBytes = buildTestTar([
+      { name: "manifest.json", bytes: manifestBytes },
+      { name: "n4-2024-07/full.opus", bytes: opusBytes },
+    ]);
+
+    const entries = unpackTarEntries(tarBytes);
+    const store = makeStore({
+      getEntryBlob: vi.fn(async (packId, entryKey) => {
+        if (packId !== "audio-n4-exams") return null;
+        const raw = entries.get(entryKey);
+        return raw ? new Blob([raw], { type: "audio/ogg; codecs=opus" }) : null;
+      }),
+    });
+
+    const signUrl = vi.fn();
+    const fetchSpy = vi.fn();
+    const createObjectURL = vi.fn().mockReturnValue("blob:local-tar-exam");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
+
+    const audioEl = new FakeAudioElement();
+    const adapter = createWebAudioAdapter({
+      store,
+      signAudioUrl: signUrl,
+      createAudioElement: () => audioEl as unknown as HTMLAudioElement,
+    });
+
+    const states: string[] = [];
+    adapter.subscribe((s) => states.push(`${s.status}:${s.tier}`));
+
+    await adapter.play({
+      packId: "audio-n4-exams",
+      entryKey: "n4-2024-07/full.opus",
+    });
+
+    expect(signUrl).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(audioEl.src).toBe("blob:local-tar-exam");
+    expect(states).toContain("playing:offline-opus");
+    adapter.dispose();
   });
 });

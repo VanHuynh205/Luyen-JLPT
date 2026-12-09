@@ -186,4 +186,71 @@ describe("QuickLookupPage (SEC-E12-02 / SEC-E12-03)", () => {
     });
     expect(isQuickLookupOverlayWindow()).toBe(false);
   });
+
+  it("renders Nguồn Wiktionary WITHOUT an external anchor in the isolated quick-lookup overlay window", () => {
+    mocks.searchStr = "?q=%E6%8A%BD%E8%B1%A1";
+    const extEntries = [
+      {
+        id: "dict-wikt-1",
+        word: "抽象",
+        reading: "ちゅうしょう",
+        readingNorm: "ちゅうしょう",
+        sensesVi: [
+          {
+            text: "trừu tượng",
+            source: "wiktionary-vi" as const,
+            license: "CC-BY-SA-4.0" as const,
+            reviewed: true,
+            attribution: {
+              url: "https://vi.wiktionary.org/wiki/%E6%8A%BD%E8%B1%A1",
+              revision: "rev-999",
+              modified: true,
+              shareAlike: true,
+            },
+          },
+          {
+            text: "khái niệm trừu tượng",
+            source: "wiktionary-vi" as const,
+            license: "CC-BY-SA-4.0" as const,
+            reviewed: true,
+            attribution: {
+              url: "https://vi.wiktionary.org/w/index.php?title=%E6%8A%BD%E8%B1%A1&oldid=1000",
+              revision: "rev-1000",
+              modified: false,
+              shareAlike: true,
+            },
+          },
+        ],
+      },
+    ];
+
+    mocks.isTauri.mockReturnValue(true);
+    mocks.getCurrentWindow.mockReturnValue({ label: "main", hide: vi.fn() });
+    const mainHtml = renderToStaticMarkup(
+      <QuickLookupPage initialExtEntries={extEntries} />,
+    );
+    expect(mainHtml).toContain("Nguồn Wiktionary");
+    expect(mainHtml).toContain(
+      'href="https://vi.wiktionary.org/wiki/%E6%8A%BD%E8%B1%A1"',
+    );
+    expect(mainHtml).toContain("rev-999");
+    expect(mainHtml).toContain("Đã chỉnh sửa");
+    expect(mainHtml).toContain("rev-1000");
+    expect(mainHtml).toContain("Nguyên bản");
+
+    mocks.getCurrentWindow.mockReturnValue({
+      label: "quick-lookup",
+      hide: vi.fn(),
+    });
+    const overlayHtml = renderToStaticMarkup(
+      <QuickLookupPage initialExtEntries={extEntries} />,
+    );
+    expect(overlayHtml).toContain("Nguồn Wiktionary");
+    expect(overlayHtml).toContain("rev-999");
+    expect(overlayHtml).toContain("Đã chỉnh sửa");
+    expect(overlayHtml).toContain("rev-1000");
+    expect(overlayHtml).toContain("Nguyên bản");
+    expect(overlayHtml).toContain("CC-BY-SA-4.0 ShareAlike");
+    expect(overlayHtml).not.toContain('href="https://vi.wiktionary.org');
+  });
 });

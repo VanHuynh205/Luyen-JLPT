@@ -1,51 +1,99 @@
 import { expect, test } from "./fixtures";
+import { N4_FIXTURE, isPersonalStudy } from "./packProfile";
 
-const EXTENDED_PAGES = [
-  {
-    path: "/ngu-phap/so-sanh",
-    pageId: "grammar_comparisons.page",
-    prefix: "grammar_comparisons",
-    navId: "comparisons",
-    total: 27,
-    unit: "bài so sánh",
-    query: "ようにする",
-    expectedFiltered: 1,
-    expectedSnippet: "ようにする／ようになる／なくなる",
-  },
-  {
-    path: "/ngu-phap/cach-chia",
-    pageId: "grammar_conjugations.page",
-    prefix: "grammar_conjugations",
-    navId: "conjugations",
-    total: 22,
-    unit: "quy tắc",
-    query: "て形",
-    expectedFiltered: 1,
-    expectedSnippet: "Thể て",
-  },
-  {
-    path: "/ngu-phap/kinh-ngu",
-    pageId: "grammar_keigo.page",
-    prefix: "grammar_keigo",
-    navId: "keigo",
-    total: 17,
-    unit: "mục",
-    query: "いらっしゃる",
-    expectedFiltered: 3,
-    expectedSnippet: "いらっしゃる",
-  },
-  {
-    path: "/ngu-phap/tu-dong-tha-dong",
-    pageId: "grammar_verb_pairs.page",
-    prefix: "grammar_verb_pairs",
-    navId: "verb_pairs",
-    total: 12,
-    unit: "cặp",
-    query: "bật đèn",
-    expectedFiltered: 1,
-    expectedSnippet: "電気をつける",
-  },
-] as const;
+const EXTENDED_PAGES = isPersonalStudy
+  ? ([
+      {
+        path: "/ngu-phap/so-sanh",
+        pageId: "grammar_comparisons.page",
+        prefix: "grammar_comparisons",
+        navId: "comparisons",
+        total: 27,
+        unit: "bài so sánh",
+        query: "ようにする",
+        expectedFiltered: 1,
+        expectedSnippet: "ようにする／ようになる／なくなる",
+      },
+      {
+        path: "/ngu-phap/cach-chia",
+        pageId: "grammar_conjugations.page",
+        prefix: "grammar_conjugations",
+        navId: "conjugations",
+        total: 22,
+        unit: "quy tắc",
+        query: "て形",
+        expectedFiltered: 1,
+        expectedSnippet: "Thể て",
+      },
+      {
+        path: "/ngu-phap/kinh-ngu",
+        pageId: "grammar_keigo.page",
+        prefix: "grammar_keigo",
+        navId: "keigo",
+        total: 17,
+        unit: "mục",
+        query: "いらっしゃる",
+        expectedFiltered: 3,
+        expectedSnippet: "いらっしゃる",
+      },
+      {
+        path: "/ngu-phap/tu-dong-tha-dong",
+        pageId: "grammar_verb_pairs.page",
+        prefix: "grammar_verb_pairs",
+        navId: "verb_pairs",
+        total: 12,
+        unit: "cặp",
+        query: "bật đèn",
+        expectedFiltered: 1,
+        expectedSnippet: "電気をつける",
+      },
+    ] as const)
+  : ([
+      {
+        path: "/ngu-phap/so-sanh",
+        pageId: "grammar_comparisons.page",
+        prefix: "grammar_comparisons",
+        navId: "comparisons",
+        total: 2,
+        unit: "bài so sánh",
+        query: "～てみる",
+        expectedFiltered: 1,
+        expectedSnippet: "～ておく／～てみる",
+      },
+      {
+        path: "/ngu-phap/cach-chia",
+        pageId: "grammar_conjugations.page",
+        prefix: "grammar_conjugations",
+        navId: "conjugations",
+        total: 2,
+        unit: "quy tắc",
+        query: "可能形",
+        expectedFiltered: 1,
+        expectedSnippet: "Thể khả năng",
+      },
+      {
+        path: "/ngu-phap/kinh-ngu",
+        pageId: "grammar_keigo.page",
+        prefix: "grammar_keigo",
+        navId: "keigo",
+        total: 2,
+        unit: "mục",
+        query: "召し上がる",
+        expectedFiltered: 1,
+        expectedSnippet: "召し上がる",
+      },
+      {
+        path: "/ngu-phap/tu-dong-tha-dong",
+        pageId: "grammar_verb_pairs.page",
+        prefix: "grammar_verb_pairs",
+        navId: "verb_pairs",
+        total: 2,
+        unit: "cặp",
+        query: "cửa sổ",
+        expectedFiltered: 1,
+        expectedSnippet: "窓を閉める",
+      },
+    ] as const);
 
 test("extended grammar pages render exact counts and filter via search", async ({
   page,
@@ -81,33 +129,37 @@ test("extended grammar pages render exact counts and filter via search", async (
 test("bidirectional links work between grammar patterns and comparisons", async ({
   page,
 }) => {
-  await page.goto("/ngu-phap/grammar-G001");
+  await page.goto(`/ngu-phap/${N4_FIXTURE.grammarId}`);
   await expect(page.locator("#so-sanh-lien-quan")).toContainText(
     "So sánh liên quan",
   );
 
   const comparisonLink = page.locator(
-    '[data-ocid="grammar_detail.comparisons.list"] a[href="/ngu-phap/so-sanh/comparison-SS001"]',
+    `[data-ocid="grammar_detail.comparisons.list"] a[href="/ngu-phap/so-sanh/${N4_FIXTURE.comparisonId}"]`,
   );
   await expect(comparisonLink).toBeVisible();
   await comparisonLink.click();
 
-  await expect(page).toHaveURL(/\/ngu-phap\/so-sanh\/comparison-SS001$/);
+  await expect(page).toHaveURL(
+    new RegExp(`/ngu-phap/so-sanh/${N4_FIXTURE.comparisonId}$`),
+  );
   await expect(
     page.locator('[data-ocid="grammar_comparison_detail.page"]'),
   ).toBeVisible();
 
   const backToPattern = page.locator(
-    '[data-ocid="grammar_comparison_detail.patterns.list"] a[href="/ngu-phap/grammar-G001"]',
+    `[data-ocid="grammar_comparison_detail.patterns.list"] a[href="/ngu-phap/${N4_FIXTURE.grammarId}"]`,
   );
   await expect(backToPattern).toBeVisible();
   await backToPattern.click();
 
-  await expect(page).toHaveURL(/\/ngu-phap\/grammar-G001$/);
+  await expect(page).toHaveURL(
+    new RegExp(`/ngu-phap/${N4_FIXTURE.grammarId}$`),
+  );
   await expect(page.locator('[data-ocid="grammar_detail.page"]')).toBeVisible();
-  await expect(page.locator("h1")).toHaveText("～んですか");
+  await expect(page.locator("h1")).toHaveText(N4_FIXTURE.grammarPattern);
 
-  await page.goto("/ngu-phap/so-sanh/comparison-SS014");
+  await page.goto(`/ngu-phap/so-sanh/${N4_FIXTURE.comparison2Id}`);
   await expect(
     page.locator('[data-ocid="grammar_comparison_detail.page"]'),
   ).toBeVisible();
@@ -115,17 +167,21 @@ test("bidirectional links work between grammar patterns and comparisons", async 
   const relatedItems = page.locator(
     '[data-ocid^="grammar_comparison_detail.pattern.item."]',
   );
-  await expect(relatedItems).toHaveCount(3);
+  await expect(relatedItems).toHaveCount(isPersonalStudy ? 3 : 2);
   await relatedItems.first().click();
 
-  await expect(page).toHaveURL(/\/ngu-phap\/grammar-G\d+$/);
+  await expect(page).toHaveURL(
+    isPersonalStudy
+      ? /\/ngu-phap\/grammar-G\d+$/
+      : /\/ngu-phap\/open-n4-grammar-\d+$/,
+  );
   await expect(page.locator('[data-ocid="grammar_detail.page"]')).toBeVisible();
 });
 
 test("ReadingDetailPage resets answers and result state on direct client-side passage switch", async ({
   page,
 }) => {
-  await page.goto("/doc-hieu/reading-01");
+  await page.goto(`/doc-hieu/${N4_FIXTURE.readingId}`);
   const questions = page.locator(
     '[data-ocid^="reading_detail.question.item."]',
   );
@@ -139,14 +195,16 @@ test("ReadingDetailPage resets answers and result state on direct client-side pa
     page.locator('[data-ocid="reading_detail.result.success_state"]'),
   ).toBeVisible();
 
-  await page.evaluate(() => {
+  await page.evaluate((nextPath) => {
     (window as unknown as { __noReload?: boolean }).__noReload = true;
-    window.history.pushState({}, "", "/doc-hieu/reading-02");
+    window.history.pushState({}, "", nextPath);
     window.dispatchEvent(new PopStateEvent("popstate"));
-  });
+  }, `/doc-hieu/${N4_FIXTURE.reading2Id}`);
 
-  await expect(page).toHaveURL(/\/doc-hieu\/reading-02$/);
-  await expect(page.locator("h1")).toContainText("Thông báo của thư viện");
+  await expect(page).toHaveURL(
+    new RegExp(`/doc-hieu/${N4_FIXTURE.reading2Id}$`),
+  );
+  await expect(page.locator("h1")).toContainText(N4_FIXTURE.reading2Title);
   expect(
     await page.evaluate(
       () => (window as unknown as { __noReload?: boolean }).__noReload,

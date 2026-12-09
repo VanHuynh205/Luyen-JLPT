@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { miniPack } from "@/core/content/__fixtures__/mini-pack";
 import type { CompoundEntry, KanjiEntry } from "@/core/content/types";
 import { KanjiQuizMode } from "@/core/progress/types";
@@ -151,17 +151,18 @@ it.each([KanjiQuizMode.single, KanjiQuizMode.compound, KanjiQuizMode.mixed])(
   },
 );
 
+const n4Url = (table: string) =>
+  new URL(`../../../../infra/content/n4/${table}.json`, import.meta.url);
+const hasPersonalN4 =
+  existsSync(n4Url("kanji")) && existsSync(n4Url("compounds"));
 const readN4 = <T>(table: string): T[] =>
-  JSON.parse(
-    readFileSync(
-      new URL(`../../../../infra/content/n4/${table}.json`, import.meta.url),
-      "utf8",
-    ),
-  );
-const n4 = {
-  kanji: readN4<KanjiEntry>("kanji"),
-  compounds: readN4<CompoundEntry>("compounds"),
-};
+  JSON.parse(readFileSync(n4Url(table), "utf8"));
+const n4 = hasPersonalN4
+  ? {
+      kanji: readN4<KanjiEntry>("kanji"),
+      compounds: readN4<CompoundEntry>("compounds"),
+    }
+  : { kanji: [] as KanjiEntry[], compounds: [] as CompoundEntry[] };
 const modes = [
   KanjiQuizMode.single,
   KanjiQuizMode.compound,
@@ -169,7 +170,7 @@ const modes = [
 ] as const;
 
 describe("question count", () => {
-  it("sizes each mode's pool from the N4 pack", () => {
+  it.runIf(hasPersonalN4)("sizes each mode's pool from the N4 pack", () => {
     expect(modes.map((mode) => quizPoolSize(mode, n4))).toEqual([
       118, 388, 506,
     ]);
@@ -192,24 +193,30 @@ describe("question count", () => {
     expect(clampQuestionCount(value, pool)).toBe(expected);
   });
 
-  it("creates the requested number of distinct items", () => {
-    const questions = generateQuiz(KanjiQuizMode.single, n4, 30);
-    expect(questions).toHaveLength(30);
-    expect(new Set(questions.map((q) => q.item.id)).size).toBe(30);
-  });
+  it.runIf(hasPersonalN4)(
+    "creates the requested number of distinct items",
+    () => {
+      const questions = generateQuiz(KanjiQuizMode.single, n4, 30);
+      expect(questions).toHaveLength(30);
+      expect(new Set(questions.map((q) => q.item.id)).size).toBe(30);
+    },
+  );
 
-  it.each(modes)("covers the whole N4 %s pool when all is chosen", (mode) => {
-    const pool = quizPoolSize(mode, n4);
-    const questions = generateQuiz(mode, n4, pool);
-    expect(questions.length).toBe(pool);
-    expect(new Set(questions.map((q) => q.item.id)).size).toBe(
-      questions.length,
-    );
-    for (const q of questions) expect(new Set(q.choices).size).toBe(4);
-  });
+  it.runIf(hasPersonalN4).each(modes)(
+    "covers the whole N4 %s pool when all is chosen",
+    (mode) => {
+      const pool = quizPoolSize(mode, n4);
+      const questions = generateQuiz(mode, n4, pool);
+      expect(questions.length).toBe(pool);
+      expect(new Set(questions.map((q) => q.item.id)).size).toBe(
+        questions.length,
+      );
+      for (const q of questions) expect(new Set(q.choices).size).toBe(4);
+    },
+  );
 });
 
-describe("lesson filtering and targeted quiz", () => {
+describe.runIf(hasPersonalN4)("lesson filtering and targeted quiz", () => {
   it("lists Minna lessons sorted numerically and filters pack by lesson", () => {
     const lessons = listQuizLessons(n4);
     expect(lessons[0]).toBe("26");

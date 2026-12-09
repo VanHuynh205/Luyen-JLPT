@@ -9,12 +9,19 @@ import type { Result } from "@/core/result";
 import type {
   TokenizerWorkerRequest,
   TokenizerWorkerResponse,
+  WasmTokenizerBundle,
 } from "./tokenizer.worker";
 
-export interface LoadedTokenizerPack {
-  bytes: Uint8Array;
-  expectedSha256: string;
-}
+export type LoadedTokenizerPack =
+  | {
+      protocolVersion?: 1;
+      bytes: Uint8Array;
+      expectedSha256: string;
+    }
+  | {
+      protocolVersion: 2;
+      bundle: WasmTokenizerBundle;
+    };
 
 export interface WasmTokenizerClientDeps {
   loadPack?: () => Promise<LoadedTokenizerPack | null>;
@@ -58,6 +65,7 @@ export function createWasmTokenizerClient(
   let initialized = false;
   let cachedPack: LoadedTokenizerPack | null = null;
   let nextRequestId = 1;
+  let disposeGeneration = 0;
   let pending: PendingCall | null = null;
 
   function clearPending(error?: TokenizerError) {
@@ -180,6 +188,8 @@ export function createWasmTokenizerClient(
         return { ok: true, value: [] };
       }
 
+      const callGen = disposeGeneration;
+
       if (!cachedPack) {
         let loaded: LoadedTokenizerPack | null = null;
         try {
@@ -199,15 +209,42 @@ export function createWasmTokenizerClient(
               : "Failed to load tokenizer-wasm pack",
           );
         }
-        if (!loaded || loaded.bytes.byteLength === 0) {
+        if (callGen !== disposeGeneration || signal?.aborted) {
+          return fail(
+            "timeout",
+            callGen !== disposeGeneration
+              ? "Tokenizer client disposed"
+              : "Tokenizer request aborted",
+          );
+        }
+        const isEmpty =
+          !loaded ||
+          (loaded.protocolVersion === 2
+            ? loaded.bundle.wasmBytes.byteLength === 0 ||
+              loaded.bundle.dictBytes.byteLength === 0
+            : loaded.bytes.byteLength === 0);
+        if (isEmpty || !loaded) {
           return fail(
             "pack-missing",
             "Optional tokenizer-wasm pack is not installed",
           );
         }
+        if (loaded.protocolVersion === 2) {
+          const hasCompoundsBytes =
+            loaded.bundle.compoundsJsonBytes !== undefined;
+          const hasCompoundsSha =
+            loaded.bundle.expectedCompoundsSha256 !== undefined;
+          if (hasCompoundsBytes !== hasCompoundsSha) {
+            return fail(
+              "wasm-unavailable",
+              "Mismatched compounds.json bytes and expectedCompoundsSha256 in WasmTokenizerBundle",
+            );
+          }
+        }
         cachedPack = loaded;
       }
 
+      const activePack = cachedPack;
       let activeWorker: Worker;
       try {
         activeWorker = ensureWorker();
@@ -222,17 +259,51 @@ export function createWasmTokenizerClient(
 
       if (!initialized) {
         const initId = nextRequestId++;
-        const transferCopy = cachedPack.bytes.slice();
         try {
-          const initRes = await sendRequest(
-            activeWorker,
-            {
+          let initMsg: TokenizerWorkerRequest;
+          let transfer: Transferable[];
+          if (activePack.protocolVersion === 2) {
+            const wasmCopy = activePack.bundle.wasmBytes.slice();
+            const dictCopy = activePack.bundle.dictBytes.slice();
+            const compoundsCopy = activePack.bundle.compoundsJsonBytes?.slice();
+            transfer = [
+              wasmCopy.buffer,
+              dictCopy.buffer,
+              ...(compoundsCopy ? [compoundsCopy.buffer] : []),
+            ];
+            initMsg = {
+              type: "init",
+              protocolVersion: 2,
+              requestId: initId,
+              bundle: {
+                wasmBytes: wasmCopy,
+                expectedWasmSha256: activePack.bundle.expectedWasmSha256,
+                dictBytes: dictCopy,
+                expectedDictSha256: activePack.bundle.expectedDictSha256,
+                ...(compoundsCopy
+                  ? {
+                      compoundsJsonBytes: compoundsCopy,
+                      expectedCompoundsSha256:
+                        activePack.bundle.expectedCompoundsSha256,
+                    }
+                  : {}),
+              },
+            };
+          } else {
+            const transferCopy = activePack.bytes.slice();
+            transfer = [transferCopy.buffer];
+            initMsg = {
               type: "init",
               requestId: initId,
               bytes: transferCopy,
-              expectedSha256: cachedPack.expectedSha256,
-            },
-            [transferCopy.buffer],
+              expectedSha256: activePack.expectedSha256,
+            };
+          }
+
+          const initRes = await sendRequest(
+            activeWorker,
+            initMsg,
+            transfer,
             signal,
           );
           if (initRes.type === "error") {
@@ -284,6 +355,7 @@ export function createWasmTokenizerClient(
     },
 
     dispose() {
+      disposeGeneration += 1;
       destroyWorker({
         code: "timeout",
         detail: "Tokenizer client disposed",

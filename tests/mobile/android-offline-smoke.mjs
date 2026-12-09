@@ -4,8 +4,20 @@ import { existsSync, readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { readConfig } from "../../mobile/scripts/android-release.mjs";
 
-const [apk, ...args] = process.argv.slice(2);
-const required = args.includes("--required");
+const rawArgs = process.argv.slice(2);
+const apk = rawArgs.find((arg) => !arg.startsWith("--"));
+const required = rawArgs.includes("--required");
+const profileArg = rawArgs.find((arg) => arg.startsWith("--profile="));
+const rawProfile =
+  profileArg !== undefined
+    ? profileArg.slice("--profile=".length).trim()
+    : (process.env.PACK_PROFILE?.trim() || "public-open");
+if (rawProfile !== "public-open" && rawProfile !== "personal-study") {
+  throw new Error(
+    `Invalid pack profile "${rawProfile}". Expected "public-open" or "personal-study".`,
+  );
+}
+const profile = rawProfile;
 const adb = process.env.ADB || "adb";
 const id = readConfig().identifier;
 
@@ -103,7 +115,13 @@ const originalAirplane = settings("airplane_mode_on");
 const originalWifi = settings("wifi_on");
 assert.match(originalAirplane, /^[01]$/);
 assert.match(originalWifi, /^[012]$/);
-const [card] = JSON.parse(readFileSync(new URL("../../infra/content/n4/vocabulary.json", import.meta.url), "utf8"));
+const expectedHeading =
+  profile === "personal-study" ? "Từ vựng Minna no Nihongo" : "Từ vựng N4";
+const vocabPath =
+  profile === "personal-study"
+    ? "../../infra/content/n4/vocabulary.json"
+    : "../../infra/content/n4-open-sample/vocabulary.json";
+const [card] = JSON.parse(readFileSync(new URL(vocabPath, import.meta.url), "utf8"));
 assert(card?.word, "Missing the first N4 vocabulary card in the dataset");
 
 assert.match(device("install", apk), /Success/);
@@ -114,15 +132,17 @@ try {
   assert.equal(settings("wifi_on"), "0");
   shell("am", "start", "-W", "-n", `${id}/.MainActivity`);
   await waitForUi((xml) => {
-    if (xml.includes("Từ vựng Minna no Nihongo")) return true;
+    if (xml.includes(expectedHeading)) return true;
     tapNode(xml, (node) => /(?:text|content-desc)="Bắt đầu học"/.test(node));
     return false;
-  }, "the N4 vocabulary heading after tapping Bắt đầu học");
+  }, `the ${profile} N4 vocabulary heading (${expectedHeading}) after tapping Bắt đầu học`);
   if (!uiDump().includes(card.word)) {
     scrollDown();
     await waitForUi((xml) => xml.includes(card.word), `the first N4 card (${card.word})`);
   }
-  console.log(`PASS Android offline smoke: fresh install loaded the N4 card ${card.word} in airplane mode.`);
+  console.log(
+    `PASS Android offline smoke (${profile}): fresh install loaded "${expectedHeading}" and N4 card ${card.word} in airplane mode.`,
+  );
 } finally {
   const cleanup = [
     () => shell("cmd", "connectivity", "airplane-mode", originalAirplane === "1" ? "enable" : "disable"),

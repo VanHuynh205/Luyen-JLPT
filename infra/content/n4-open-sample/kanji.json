@@ -1,0 +1,63 @@
+[
+ {
+  "id": "open-n4-kanji-01",
+  "kanji": "運",
+  "hanViet": "VẬN",
+  "onyomi": [
+   "ウン"
+  ],
+  "kunyomi": [
+   "はこぶ"
+  ],
+  "meaning": "vận chuyển, vận may",
+  "lessons": [
+   "1"
+  ]
+ },
+ {
+  "id": "open-n4-kanji-02",
+  "kanji": "動",
+  "hanViet": "ĐỘNG",
+  "onyomi": [
+   "ドウ"
+  ],
+  "kunyomi": [
+   "うごく",
+   "うごかす"
+  ],
+  "meaning": "chuyển động, di chuyển",
+  "lessons": [
+   "1"
+  ]
+ },
+ {
+  "id": "open-n4-kanji-03",
+  "kanji": "安",
+  "hanViet": "AN",
+  "onyomi": [
+   "アン"
+  ],
+  "kunyomi": [
+   "やすい"
+  ],
+  "meaning": "yên ổn, rẻ",
+  "lessons": [
+   "2"
+  ]
+ },
+ {
+  "id": "open-n4-kanji-04",
+  "kanji": "心",
+  "hanViet": "TÂM",
+  "onyomi": [
+   "シン"
+  ],
+  "kunyomi": [
+   "こころ"
+  ],
+  "meaning": "trái tim, tấm lòng",
+  "lessons": [
+   "2"
+  ]
+ }
+]

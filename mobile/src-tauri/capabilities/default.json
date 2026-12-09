@@ -38,14 +38,59 @@
         {
           "url": "https://[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9].supabase.co/auth/v1/authorize[?]*"
         },
-        { "url": "https://www.edrdg.org/wiki/KANJIDIC_Project.html" },
-        { "url": "https://github.com/mifunetoshiro/kanjium" },
-        { "url": "https://creativecommons.org/licenses/by-sa/4.0/" },
-        { "url": "https://github.com/VanHuynh205/Luyen-JLPT/releases" },
-        { "url": "https://kanjivg.tagaini.net/" },
-        { "url": "https://creativecommons.org/licenses/by-sa/3.0/" },
+        {
+          "url": "https://www.edrdg.org/wiki/index.php/KANJIDIC_Project"
+        },
         {
           "url": "https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project"
+        },
+        {
+          "url": "https://github.com/scriptin/jmdict-simplified"
+        },
+        {
+          "url": "https://malindo.aa-ken.jp/TUFSOpenLgResources.html"
+        },
+        {
+          "url": "https://github.com/matbahasa/TALPCo"
+        },
+        {
+          "url": "https://github.com/kanjialive/kanji-data-media"
+        },
+        {
+          "url": "https://github.com/mifunetoshiro/kanjium"
+        },
+        {
+          "url": "https://kanjivg.tagaini.net/"
+        },
+        {
+          "url": "https://www.edrdg.org/pub/Nihongo/"
+        },
+        {
+          "url": "https://vi.wiktionary.org/"
+        },
+        {
+          "url": "https://kaikki.org/viwiktionary/"
+        },
+        {
+          "url": "https://clrd.ninjal.ac.jp/unidic/"
+        },
+        {
+          "url": "https://www.unicode.org/reports/tr38/#kVietnamese"
+        },
+        {
+          "url": "https://www.tanos.co.uk/jlpt/"
+        },
+        {
+          "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+        },
+        {
+          "url": "https://creativecommons.org/licenses/by-sa/3.0/"
+        },
+        {
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "url": "https://github.com/VanHuynh205/Luyen-JLPT/releases"
         }
       ]
     }

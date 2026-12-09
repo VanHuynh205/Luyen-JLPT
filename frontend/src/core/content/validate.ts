@@ -2,6 +2,7 @@ import type { Result } from "../result";
 import {
   type ContentPack,
   LEVELS,
+  PACK_PROFILES,
   PACK_TABLES,
   type PackError,
   type PackTable,
@@ -38,6 +39,10 @@ function allItems(
   return true;
 }
 
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
 function isStringArray(value: unknown): value is string[] {
   return allItems(value, (item) => typeof item === "string");
 }
@@ -71,7 +76,10 @@ const rowChecks: Record<PackTable, (row: Row) => boolean> = {
     ["từ chính", "hội thoại", "đọc", "ghi tay"].some(
       (section) => section === row.section,
     ) &&
-    hasOptionalStrings(row, "hanViet", "context", "note", "wordType"),
+    hasOptionalStrings(row, "hanViet", "context", "note", "wordType") &&
+    (row.wordTypeRaw === undefined || isNonEmptyString(row.wordTypeRaw)) &&
+    (row.wordTypeTags === undefined ||
+      allItems(row.wordTypeTags, isNonEmptyString)),
   kanji: (row) =>
     hasStrings(row, "kanji", "hanViet", "meaning") &&
     isStringArray(row.onyomi) &&
@@ -173,11 +181,17 @@ export function validatePack(raw: unknown): Result<ContentPack, PackError> {
 
   const { manifest } = raw;
   if (!isRecord(manifest)) return failure("schema", "manifest");
-  const { level, version, counts, sha256 } = manifest;
+  const { level, version, profile, counts, sha256 } = manifest;
   if (!LEVELS.some((item) => item === level)) {
     return failure("schema", "manifest.level");
   }
   if (!isVersion(version)) return failure("schema", "manifest.version");
+  if (
+    profile !== undefined &&
+    !PACK_PROFILES.some((item) => item === profile)
+  ) {
+    return failure("schema", "manifest.profile");
+  }
   if (!isRecord(counts)) return failure("schema", "manifest.counts");
   if (!isRecord(sha256)) return failure("schema", "manifest.sha256");
 

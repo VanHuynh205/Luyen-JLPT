@@ -18,9 +18,7 @@ test("ships Cloudflare Web security headers including strict CSP and /tai-khoan 
   );
   expect(headers).toContain("X-Content-Type-Options: nosniff");
   expect(headers).toContain("X-Frame-Options: DENY");
-  expect(headers).toContain(
-    "Referrer-Policy: strict-origin-when-cross-origin",
-  );
+  expect(headers).toContain("Referrer-Policy: strict-origin-when-cross-origin");
   expect(headers).toContain(
     "Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()",
   );
@@ -42,14 +40,16 @@ test("shows unconfigured account banner when built without Supabase env and hand
       "Bạn có thể học và lưu tiến độ trên máy. Bản này chưa cấu hình dịch vụ tài khoản.",
     ),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Vào tài khoản" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Vào tài khoản" })).toHaveCount(
+    0,
+  );
 
   await page.goto("/tai-khoan/?code=sample_pkce_code&keep=1");
   await expect(page.locator('[data-ocid="account.page"]')).toBeVisible();
   await expect(
-    page.getByText("Bản này chưa cấu hình dịch vụ tài khoản.", { exact: false }),
+    page.getByText("Bản này chưa cấu hình dịch vụ tài khoản.", {
+      exact: false,
+    }),
   ).toBeVisible();
 });
 
@@ -116,15 +116,21 @@ rawTest(
 
     await page.goto("/tai-khoan/?code=expired_pkce&keep=1");
     await expect(page).toHaveURL(`${appOrigin}/tai-khoan/?keep=1`);
-    const notice = page.locator('[data-ocid="account.page"]').getByRole("status");
+    const notice = page
+      .locator('[data-ocid="account.page"]')
+      .getByRole("status");
     await expect(notice).toContainText("Không mở được liên kết tài khoản.");
 
-    await page.getByLabel("Email hoặc tên đăng nhập").fill("learner@example.test");
+    await page
+      .getByLabel("Email hoặc tên đăng nhập")
+      .fill("learner@example.test");
     await page.getByLabel("Mật khẩu", { exact: true }).fill("secret123");
     await page.getByRole("button", { name: "Vào tài khoản" }).click();
     await expect(notice).toContainText("Email chưa được xác nhận.");
 
-    await page.getByLabel("Email hoặc tên đăng nhập").fill("learner@example.test");
+    await page
+      .getByLabel("Email hoặc tên đăng nhập")
+      .fill("learner@example.test");
     await page.getByLabel("Mật khẩu", { exact: true }).fill("wrongpass");
     await page.getByRole("button", { name: "Vào tài khoản" }).click();
     await expect(notice).toHaveText(

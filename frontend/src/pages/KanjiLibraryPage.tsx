@@ -1,9 +1,14 @@
+import { filterKanjiByComponents } from "@/adapters/extensions/radicalsSource";
 import { CompoundCard } from "@/components/kanji-library/CompoundCard";
 import { EmptyResults } from "@/components/kanji-library/EmptyResults";
 import { GenkoyoshiCanvas } from "@/components/kanji-library/GenkoyoshiCanvas";
 import { KanjiCard } from "@/components/kanji-library/KanjiCard";
 import { KanjiDetailSheet } from "@/components/kanji-library/KanjiDetailSheet";
 import { KanjiWritingSheetDialog } from "@/components/kanji-library/KanjiWritingSheetDialog";
+import {
+  RadicalLookupPanel,
+  toggleComponentSymbol,
+} from "@/components/kanji-library/RadicalLookupPanel";
 import {
   filterCompounds,
   filterKanji,
@@ -13,11 +18,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ContentPack, KanjiEntry } from "@/core/content/types";
+import type { RadicalsEdrdgPack } from "@/core/kanji/radicalsTypes";
 import { useContent } from "@/hooks/useContent";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowUpRight,
   ChevronDown,
+  LayoutGrid,
   PenTool,
   Printer,
   Search,
@@ -75,6 +82,11 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
   const [kanjiShown, setKanjiShown] = useState(KANJI_PAGE);
   const [compoundShown, setCompoundShown] = useState(COMPOUND_PAGE);
   const [showDrawPad, setShowDrawPad] = useState(false);
+  const [showRadicals, setShowRadicals] = useState(false);
+  const [selectedComponents, setSelectedComponents] = useState<string[]>([]);
+  const [radicalsPack, setRadicalsPack] = useState<RadicalsEdrdgPack | null>(
+    null,
+  );
   const [detailEntry, setDetailEntry] = useState<KanjiEntry | null>(null);
   const [showPrintSheet, setShowPrintSheet] = useState(false);
 
@@ -103,6 +115,11 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
     return byId;
   }, [compoundList]);
 
+  const allowedByComponents = useMemo(() => {
+    if (!radicalsPack || selectedComponents.length === 0) return null;
+    return filterKanjiByComponents(radicalsPack, selectedComponents);
+  }, [radicalsPack, selectedComponents]);
+
   const kanjiResults = useMemo(() => {
     const q = normalize(query);
     const direct = new Set(filterKanji(kanjiList, query).map((k) => k.id));
@@ -117,9 +134,10 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
     return kanjiList.filter(
       (k) =>
         (direct.has(k.id) || viaCompound.has(k.id)) &&
-        (lesson === ALL_LESSONS || k.lessons.includes(lesson)),
+        (lesson === ALL_LESSONS || k.lessons.includes(lesson)) &&
+        (allowedByComponents === null || allowedByComponents.has(k.kanji)),
     );
-  }, [query, lesson, kanjiList, compoundList]);
+  }, [query, lesson, kanjiList, compoundList, allowedByComponents]);
 
   const compoundResults = useMemo(
     () =>
@@ -132,6 +150,7 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
   const clearFilters = () => {
     setQuery("");
     setLesson(ALL_LESSONS);
+    setSelectedComponents([]);
     resetPaging();
   };
 
@@ -243,18 +262,64 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
             </button>
           )}
         </div>
-        <Button
-          type="button"
-          variant={showDrawPad ? "default" : "outline"}
-          onClick={() => setShowDrawPad((prev) => !prev)}
-          aria-expanded={showDrawPad}
-          className="min-h-12 shrink-0 gap-2 rounded-lg"
-          data-ocid="kanji_library.draw_toggle_button"
-        >
-          <PenTool className="h-4 w-4" aria-hidden="true" />
-          Vẽ tay
-        </Button>
+        <div className="flex flex-wrap gap-2 sm:shrink-0">
+          <Button
+            type="button"
+            variant={
+              showRadicals || selectedComponents.length > 0
+                ? "default"
+                : "outline"
+            }
+            onClick={() => setShowRadicals((prev) => !prev)}
+            aria-expanded={showRadicals}
+            className="min-h-12 shrink-0 gap-2 rounded-lg"
+            data-ocid="kanji_library.radicals_toggle_button"
+          >
+            <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+            Thành phần tra cứu
+            {selectedComponents.length > 0 ? (
+              <span className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-xs">
+                {selectedComponents.length}
+              </span>
+            ) : null}
+          </Button>
+          <Button
+            type="button"
+            variant={showDrawPad ? "default" : "outline"}
+            onClick={() => setShowDrawPad((prev) => !prev)}
+            aria-expanded={showDrawPad}
+            className="min-h-12 shrink-0 gap-2 rounded-lg"
+            data-ocid="kanji_library.draw_toggle_button"
+          >
+            <PenTool className="h-4 w-4" aria-hidden="true" />
+            Vẽ tay
+          </Button>
+        </div>
       </div>
+
+      {showRadicals ? (
+        <div
+          className="mt-4 rounded-xl border border-border bg-card p-4 shadow-subtle"
+          data-ocid="kanji_library.radicals_panel"
+        >
+          <RadicalLookupPanel
+            selectedSymbols={selectedComponents}
+            onToggleSymbol={(symbol) => {
+              setSelectedComponents((prev) =>
+                toggleComponentSymbol(prev, symbol),
+              );
+              setTab("kanji");
+              resetPaging();
+            }}
+            onClearSelection={() => {
+              setSelectedComponents([]);
+              resetPaging();
+            }}
+            onPackLoaded={setRadicalsPack}
+            initialPack={radicalsPack ?? undefined}
+          />
+        </div>
+      ) : null}
 
       {showDrawPad ? (
         <div

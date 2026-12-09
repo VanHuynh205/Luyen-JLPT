@@ -1,4 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +14,7 @@ import { importDatasetTables } from "./import-dataset";
 const sourceDir = fileURLToPath(
   new URL("../../dataset_n4_minnanihongo/jsonl/", import.meta.url),
 );
+const hasPersonalN4Dataset = existsSync(sourceDir);
 const tempDirs: string[] = [];
 function temporaryDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "dataset-import-"));
@@ -83,29 +90,32 @@ afterEach(() => {
 });
 
 describe("importDatasetTables", () => {
-  it("imports the real dataset with its counts and original Japanese text", () => {
-    const out = temporaryDir();
-    importDatasetTables(sourceDir, out, "");
-    const comparisons = read(out, "comparisons.json");
-    expect(comparisons).toHaveLength(27);
-    expect(comparisons[0]).toMatchObject({
-      id: "comparison-SS001",
-      patterns: "～んですか／～ですか・ますか",
-    });
-    expect(read(out, "conjugations.json")).toHaveLength(22);
-    const keigo = read(out, "keigo.json");
-    expect(keigo).toHaveLength(17);
-    expect(keigo).toEqual(
-      expect.arrayContaining([expect.objectContaining({ sonkeigo: "" })]),
-    );
-    const pairs = read(out, "verb-pairs.json");
-    expect(pairs).toHaveLength(12);
-    expect(pairs[0]).toMatchObject({
-      id: "verbpair-TD001",
-      transitiveJa: "電気をつける",
-      intransitiveJa: "電気がつく",
-    });
-  });
+  it.runIf(hasPersonalN4Dataset)(
+    "imports the real dataset with its counts and original Japanese text",
+    () => {
+      const out = temporaryDir();
+      importDatasetTables(sourceDir, out, "");
+      const comparisons = read(out, "comparisons.json");
+      expect(comparisons).toHaveLength(27);
+      expect(comparisons[0]).toMatchObject({
+        id: "comparison-SS001",
+        patterns: "～んですか／～ですか・ますか",
+      });
+      expect(read(out, "conjugations.json")).toHaveLength(22);
+      const keigo = read(out, "keigo.json");
+      expect(keigo).toHaveLength(17);
+      expect(keigo).toEqual(
+        expect.arrayContaining([expect.objectContaining({ sonkeigo: "" })]),
+      );
+      const pairs = read(out, "verb-pairs.json");
+      expect(pairs).toHaveLength(12);
+      expect(pairs[0]).toMatchObject({
+        id: "verbpair-TD001",
+        transitiveJa: "電気をつける",
+        intransitiveJa: "電気がつく",
+      });
+    },
+  );
 
   it("maps every field from another dataset with the supplied prefix and converts null", () => {
     const source = temporaryDir();

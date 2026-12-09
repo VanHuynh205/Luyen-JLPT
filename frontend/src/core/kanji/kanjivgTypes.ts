@@ -35,10 +35,13 @@ export interface KanjiMatchCandidate {
   strokeCount: number;
 }
 
+export type StrokeCoordSpace = "viewbox-109" | "bbox-100";
+
 export interface KanjiVgPack {
   version: string;
   license: "CC-BY-SA-3.0";
   attribution: string;
+  coordSpace?: StrokeCoordSpace;
   entries: Record<string, KanjiVgEntry>;
   strokeIndex: StrokeIndexEntry[];
 }

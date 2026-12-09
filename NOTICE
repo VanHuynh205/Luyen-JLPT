@@ -9,33 +9,85 @@ Xem toàn văn tại tệp LICENSE đi kèm.
 
 Ghi nhận nguồn dữ liệu và tài nguyên bên thứ ba:
 
-1. KANJIDIC2 (âm On và âm Kun của Kanji)
+1. KANJIDIC2 (âm On, âm Kun, bộ lọc chữ Jōyō và ứng viên Hán Việt)
    Nguồn: Electronic Dictionary Research and Development Group (EDRDG)
-   URL: https://www.edrdg.org/wiki/KANJIDIC_Project.html
-   Giấy phép: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+   URL: https://www.edrdg.org/wiki/index.php/KANJIDIC_Project
+   Giấy phép: Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0)
    URL giấy phép: https://creativecommons.org/licenses/by-sa/4.0/
+   Ghi chú xử lý: Dùng ở bước biên dịch gói (build-time) để lọc chữ Jōyō theo thẻ <grade>
+   và trích xuất ứng viên Hán Việt từ thẻ <reading r_type="vietnam">.
 
 2. Kanjium (dữ liệu trọng âm cao độ Pitch Accent)
-   Nguồn: Kanjium Project
+   Nguồn: Kanjium Project (duyệt cấp tệp / artifact-level review: accents.txt)
    URL: https://github.com/mifunetoshiro/kanjium
-   Giấy phép: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+   Giấy phép: Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0)
    URL giấy phép: https://creativecommons.org/licenses/by-sa/4.0/
 
-3. KanjiVG (thứ tự nét viết và phân tách bộ thủ Kanji, phân phối dạng gói dữ liệu tùy chọn)
-   Nguồn: Ulrich Apel — KanjiVG
+3. KanjiVG (thứ tự nét viết và phân tách bộ thủ Kanji, gói tùy chọn tách rời)
+   Nguồn: Ulrich Apel — KanjiVG (Copyright (C) 2009-2026 Ulrich Apel)
+   Phiên bản: release r20260714 (archive kanjivg-20260714-main.zip)
    URL: https://kanjivg.tagaini.net/
-   Giấy phép: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)
+   Giấy phép: Creative Commons Attribution-ShareAlike 3.0 Unported (CC-BY-SA-3.0)
    URL giấy phép: https://creativecommons.org/licenses/by-sa/3.0/
+   Chỉnh sửa: Chuyển đổi tệp SVG sang JSON stroke paths & radical trees kèm chỉ số nét chuẩn hóa,
+   phân phối dưới dạng gói dữ liệu tùy chọn tách rời khỏi mã nguồn AGPL-3.0-only.
 
-4. JMdict/EDICT (gói từ điển mở rộng Nhật – Việt tùy chọn dict-javi-core)
+4. RADKFILE / KRADFILE phần 1 (phân tách bộ thủ Kanji, gói rời radicals-edrdg)
    Nguồn: Electronic Dictionary Research and Development Group (EDRDG)
-   URL: https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project
-   Giấy phép: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+   URL: https://www.edrdg.org/pub/Nihongo/
+   Giấy phép: Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0)
    URL giấy phép: https://creativecommons.org/licenses/by-sa/4.0/
+   Phạm vi: Chỉ sử dụng RADKFILE / KRADFILE phần 1 (KHÔNG sử dụng RADKFILE2 / KRADFILE2 của Jim Rose).
 
-5. IPADIC / UniDic (từ điển hình thái học cho gói tùy chọn tokenizer-wasm / Lindera-WASM)
-   Nguồn: Nara Institute of Science and Technology (NAIST) / UniDic Consortium / Lindera Contributors
-   Giấy phép: BSD 3-Clause License (BSD-3-Clause)
+5. Gói từ điển mở rộng dict-javi-core (2 lớp Nhật – Việt / Anh)
+   a) JMdict/EDICT & jmdict-simplified
+      Nguồn: Electronic Dictionary Research and Development Group (EDRDG) / scriptin
+      URL: https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project
+      URL: https://github.com/scriptin/jmdict-simplified
+      Giấy phép: Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0)
+      URL giấy phép: https://creativecommons.org/licenses/by-sa/4.0/
+   b) TUFS Open Language Resources
+      Nguồn: Tokyo University of Foreign Studies (TUFS)
+      URL: https://malindo.aa-ken.jp/TUFSOpenLgResources.html
+      Giấy phép: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+      URL giấy phép: https://creativecommons.org/licenses/by/4.0/
+   c) TALPCo
+      Nguồn: Tokyo University of Foreign Studies (TUFS)
+      URL: https://github.com/matbahasa/TALPCo
+      Giấy phép: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+      URL giấy phép: https://creativecommons.org/licenses/by/4.0/
+   d) vi.wiktionary.org & Kaikki
+      Nguồn: Cộng đồng Wiktionary tiếng Việt & Kaikki.org
+      URL: https://vi.wiktionary.org/
+      URL: https://kaikki.org/viwiktionary/
+      Giấy phép: Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0)
+      URL giấy phép: https://creativecommons.org/licenses/by-sa/4.0/
+      Ghi chú: Áp dụng điều khoản ShareAlike; giữ liên kết tới mục gốc và phiên bản tương ứng.
+   e) Unicode Unihan (trường kVietnamese)
+      Nguồn: Unicode Consortium
+      URL: https://www.unicode.org/reports/tr38/#kVietnamese
+      Giấy phép: Unicode-3.0
+      Ghi chú: Chỉ dùng làm ứng viên tạm thời (provisional candidate) và bắt buộc duyệt thủ công.
+
+6. Audio Từ vựng Tầng 1 (gói audio-n4-vocab, audio-n3-vocab)
+   a) Kanji alive (duyệt cấp tệp / artifact-level review: bản ghi âm ví dụ / example audio recordings)
+      Nguồn: Kanji alive Project
+      URL: https://github.com/kanjialive/kanji-data-media
+      Giấy phép: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+      URL giấy phép: https://creativecommons.org/licenses/by/4.0/
+   b) TUFS Open Language Resources (tệp âm thanh MP3)
+      Nguồn: Tokyo University of Foreign Studies (TUFS)
+      URL: https://malindo.aa-ken.jp/TUFSOpenLgResources.html
+      Giấy phép: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+      URL giấy phép: https://creativecommons.org/licenses/by/4.0/
+
+7. Tokenizer ngoại tuyến (gói tùy chọn tokenizer-wasm, thuần BSD-3-Clause tách khỏi Tanos)
+   Nguồn từ điển:
+   - NINJAL UniDic CWJ 2.1.2 (https://clrd.ninjal.ac.jp/unidic/) — BSD-3-Clause
+   - NAIST-jdic 0.6.3b (Nara Institute of Science and Technology) — BSD-3-Clause
+   Nguồn engine tùy chọn (v0.5+):
+   - Lindera Contributors — MIT License
+   Giấy phép từ điển: BSD 3-Clause License (BSD-3-Clause)
 
    Redistribution and use in source and binary forms, with or without modification,
    are permitted provided that the following conditions are met:
@@ -59,6 +111,20 @@ Ghi nhận nguồn dữ liệu và tài nguyên bên thứ ba:
    OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED
    OF THE POSSIBILITY OF SUCH DAMAGE.
 
-6. Dữ liệu biên soạn N4 trong infra/content/ và infra/dataset_n4_minnanihongo/
-   Phục vụ mục đích tự học và tham khảo theo lộ trình Minna no Nihongo bài 26-50.
-   Các tên gọi, giáo trình gốc thuộc quyền sở hữu của tác giả và nhà xuất bản tương ứng.
+8. Nhãn cấp độ JLPT ước tính (tách riêng khỏi payload BSD-3-Clause của tokenizer-wasm)
+   Nguồn: Tanos JLPT (Jonathan Waller)
+   URL: https://www.tanos.co.uk/jlpt/
+   Giấy phép: Creative Commons Attribution (CC-BY)
+
+9. Mục tùy chọn ngoài cấu hình public-open (chỉ dùng cho cấu hình cục bộ personal-study)
+   Các mục dưới đây KHÔNG bao giờ được đóng gói hoặc phân phối trong cấu hình public-open:
+   a) VOICEVOX Nemo (tổng hợp giọng nói tùy chọn cục bộ)
+      URL điều khoản: https://voicevox.hiroshiba.jp/nemo/term/
+      Điều kiện sử dụng: Tuân thủ điều khoản có điều kiện của VOICEVOX Nemo, bao gồm lệnh cấm
+      sử dụng cho học máy (機械学習での利用) và quyền của chủ sở hữu yêu cầu dừng công bố
+      (halting distribution). Không đưa vào bản phân phối public-open.
+   b) Dữ liệu tự học cá nhân N4 Minna no Nihongo (infra/content/ và infra/dataset_n4_minnanihongo/)
+      và tài liệu ôn tập N3 cá nhân
+      Phạm vi: Chỉ phục vụ mục đích tự học cục bộ theo cấu hình personal-study; không đưa vào
+      bản phân phối public-open. Các tên gọi, giáo trình gốc thuộc quyền sở hữu của tác giả
+      và nhà xuất bản tương ứng.

@@ -3,6 +3,7 @@ import { srsStore } from "@/adapters/local-store/srs";
 import { PitchBadge } from "@/components/audio/PitchBadge";
 import { SpeakButton } from "@/components/audio/SpeakButton";
 import { ConjugationDrawer } from "@/components/dictionary/ConjugationDrawer";
+import { DictSourceBadges } from "@/components/dictionary/DictSourceBadges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,12 +13,17 @@ import {
 } from "@/core/cloze/extract";
 import { buildMinnaKnowledgeGraph } from "@/core/content/knowledgeGraph";
 import type { ContentPack } from "@/core/content/types";
+import type { UnifiedSearchHit } from "@/core/dictionary/search";
 import { inferWordClass } from "@/core/japanese/conjugate";
-import type { NotebookItemType } from "@/core/notebook/types";
+import { normalizeQuery } from "@/core/japanese/normalize";
+import type {
+  NotebookItemRecord,
+  NotebookItemType,
+} from "@/core/notebook/types";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useContent } from "@/hooks/useContent";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
-import { useNotebookOwner } from "@/hooks/useNotebooks";
+import { resolveNotebookSrsKey, useNotebookOwner } from "@/hooks/useNotebooks";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   BookmarkPlus,
@@ -50,36 +56,411 @@ export function buildClozeNotebookItemId(
   return buildDeterministicUuidV4(`cloze|${notebookId}|${dedupeKey}`);
 }
 
+export function selectPrimaryLookupHit(
+  hits: readonly UnifiedSearchHit[],
+  selection: LookupSelection | null,
+): UnifiedSearchHit | null {
+  if (!selection || hits.length === 0) return null;
+  const surfaceNorm = normalizeQuery(selection.surface);
+  const readingNorm = selection.reading
+    ? normalizeQuery(selection.reading)
+    : "";
+
+  if (readingNorm) {
+    const exactPair = hits.find(
+      (h) =>
+        normalizeQuery(h.primary) === surfaceNorm &&
+        normalizeQuery(h.reading ?? "") === readingNorm,
+    );
+    if (exactPair) return exactPair;
+  }
+
+  const exactSurface = hits.find(
+    (h) => normalizeQuery(h.primary) === surfaceNorm,
+  );
+  if (exactSurface) return exactSurface;
+
+  if (readingNorm) {
+    const exactReading = hits.find(
+      (h) => normalizeQuery(h.reading ?? "") === readingNorm,
+    );
+    if (exactReading) return exactReading;
+  }
+
+  return hits[0] ?? null;
+}
+
+type ExistingLookupItem = Pick<
+  NotebookItemRecord,
+  "id" | "reading" | "itemRefId"
+> & {
+  notebookId?: string;
+  itemType?: NotebookItemType;
+  meaning?: string;
+  payload?: Record<string, unknown>;
+};
+
+export function buildLookupNotebookItemInput(params: {
+  notebookId: string;
+  selection: LookupSelection;
+  primaryHit: UnifiedSearchHit | null;
+  primary: string;
+  reading: string;
+  hanViet?: string;
+  existingItems?: ReadonlyArray<ExistingLookupItem>;
+  allOwnerItems?: ReadonlyArray<ExistingLookupItem>;
+}) {
+  const {
+    notebookId,
+    selection,
+    primaryHit,
+    primary,
+    reading,
+    hanViet,
+    existingItems,
+    allOwnerItems,
+  } = params;
+  const itemType: NotebookItemType =
+    primaryHit?.source === "minna-kanji"
+      ? "kanji"
+      : primaryHit?.source === "minna-compound"
+        ? "compound"
+        : primaryHit?.source === "minna-grammar"
+          ? "grammar"
+          : "vocab";
+  const meaningLang = primaryHit?.meaningLang;
+  const isEnglishOnly = meaningLang === "en";
+  const rawMeaning = primaryHit?.meaning ?? "";
+  const displayMeaning = isEnglishOnly
+    ? rawMeaning
+      ? `[EN] ${rawMeaning}`
+      : primary
+    : rawMeaning || primary;
+  const legacyId = buildDeterministicUuidV4(
+    `lookup|${notebookId}|${itemType}|${primary}`,
+  );
+  const readingNorm = normalizeQuery(reading);
+  const isLongHitId = Boolean(
+    primaryHit?.id && [...primaryHit.id].length > 128,
+  );
+  const storedItemRefId = primaryHit?.id
+    ? isLongHitId
+      ? buildDeterministicUuidV4(`srs|${primaryHit.source}|${primaryHit.id}`)
+      : primaryHit.id
+    : undefined;
+  const identityKey = primaryHit?.id
+    ? `ref:${primaryHit.source}:${primaryHit.id}`
+    : `reading:${readingNorm}`;
+  const scopedId = buildDeterministicUuidV4(
+    `lookup|${notebookId}|${itemType}|${primary}|${identityKey}`,
+  );
+  const existingScoped = existingItems?.find((item) => item.id === scopedId);
+  const legacyMatch = existingScoped
+    ? undefined
+    : existingItems?.find((item) => {
+        const existingHitSource =
+          typeof item.payload?.hitSource === "string"
+            ? item.payload.hitSource
+            : undefined;
+        const sourceCompatible = existingHitSource
+          ? existingHitSource === primaryHit?.source
+          : !item.itemRefId || itemType !== "vocab";
+        const refCompatible =
+          !item.itemRefId ||
+          ((item.itemRefId === storedItemRefId ||
+            item.itemRefId === primaryHit?.id) &&
+            Boolean(item.payload?.itemRefHashed) === isLongHitId);
+        return (
+          item.id === legacyId &&
+          (!item.reading || normalizeQuery(item.reading) === readingNorm) &&
+          refCompatible &&
+          sourceCompatible
+        );
+      });
+  const itemId = legacyMatch ? legacyId : scopedId;
+  const existingSelf = existingScoped ?? legacyMatch;
+  const proposedSrs = resolveNotebookSrsKey({
+    id: itemId,
+    itemType,
+    ...(storedItemRefId ? { itemRefId: storedItemRefId } : {}),
+    payload: {
+      ...(primaryHit?.source ? { hitSource: primaryHit.source } : {}),
+      ...(isLongHitId ? { itemRefHashed: true } : {}),
+    },
+  });
+  const conflictPool = allOwnerItems ?? existingItems;
+  const hasAmbiguousLegacyRefConflict =
+    legacyMatch === undefined &&
+    storedItemRefId !== undefined &&
+    Boolean(
+      conflictPool?.some((item) => {
+        const isDifferentRow =
+          (item.notebookId !== undefined && item.notebookId !== notebookId) ||
+          item.id !== itemId;
+        if (!isDifferentRow) return false;
+        const itemSrs = resolveNotebookSrsKey(item);
+        if (
+          itemSrs.cardType !== proposedSrs.cardType ||
+          itemSrs.itemId !== proposedSrs.itemId
+        ) {
+          return false;
+        }
+        const itemHitSource =
+          typeof item.payload?.hitSource === "string"
+            ? item.payload.hitSource
+            : undefined;
+        return itemHitSource !== primaryHit?.source;
+      }),
+    );
+  const shouldIsolateSrsKey =
+    existingSelf?.payload?.isolateSrsKey === true ||
+    hasAmbiguousLegacyRefConflict;
+  const existingLegacySrsId =
+    typeof existingSelf?.payload?.legacySrsItemId === "string" &&
+    existingSelf.payload.legacySrsItemId.length > 0
+      ? existingSelf.payload.legacySrsItemId
+      : undefined;
+  const legacyHasNoHitSource =
+    legacyMatch !== undefined &&
+    typeof legacyMatch.payload?.hitSource !== "string";
+  const preservedLegacySrsId =
+    existingLegacySrsId ??
+    (legacyHasNoHitSource
+      ? legacyMatch.itemRefId?.trim() || `nb:${legacyMatch.id}`
+      : undefined);
+
+  return {
+    id: itemId,
+    notebookId,
+    itemType,
+    ...(storedItemRefId ? { itemRefId: storedItemRefId } : {}),
+    front: truncateChars(primary, 200),
+    reading: truncateChars(reading, 200),
+    hanViet: truncateChars(hanViet ?? "", 120),
+    meaning: truncateChars(displayMeaning, 500),
+    note: truncateChars(selection.sourceLabel, 1000),
+    payload: {
+      sourceLabel: selection.sourceLabel,
+      ...(primaryHit?.source ? { hitSource: primaryHit.source } : {}),
+      ...(isLongHitId ? { itemRefHashed: true } : {}),
+      ...(shouldIsolateSrsKey ? { isolateSrsKey: true } : {}),
+      ...(preservedLegacySrsId
+        ? { legacySrsItemId: preservedLegacySrsId }
+        : {}),
+      ...(meaningLang ? { meaningLang } : {}),
+      ...(isEnglishOnly && rawMeaning
+        ? { meaningEn: truncateChars(rawMeaning, 500) }
+        : {}),
+    },
+  };
+}
+
+export function buildClozeNotebookItemInput(params: {
+  notebookId: string;
+  selection: LookupSelection;
+  primaryHit: UnifiedSearchHit | null;
+  reading: string;
+  hanViet?: string;
+}) {
+  const { notebookId, selection, primaryHit, reading, hanViet } = params;
+  const meaningLang = primaryHit?.meaningLang;
+  const isEnglishOnly = meaningLang === "en";
+  const rawMeaning = primaryHit?.meaning ?? "";
+  const cloze = extractSentenceCloze({
+    fullText: selection.sentenceJa,
+    targetWord: selection.surface,
+    offsetHint: selection.offsetHint,
+    meaningVi: isEnglishOnly ? "" : rawMeaning || selection.surface,
+    meaningEn: isEnglishOnly ? rawMeaning : undefined,
+    meaningLang,
+    targetReading: reading || undefined,
+    hanViet,
+    sentenceTranslationVi: selection.sentenceTranslationVi,
+    sourceLabel: selection.sourceLabel,
+    audioKey: selection.audioKey,
+  });
+  const dedupeKey = buildClozeDedupeKey(cloze.sentenceJa, cloze.targetWord);
+  const itemId = buildClozeNotebookItemId(notebookId, dedupeKey);
+  const itemMeaning = isEnglishOnly
+    ? `${cloze.targetWord}: [EN] ${cloze.meaningEn || cloze.targetWord}`
+    : `${cloze.targetWord}: ${cloze.meaningVi}`;
+
+  return {
+    dedupeKey,
+    item: {
+      id: itemId,
+      notebookId,
+      itemType: "cloze" as const,
+      itemRefId: dedupeKey,
+      front: truncateChars(cloze.clozeJa, 200),
+      reading: truncateChars(cloze.targetReading ?? "", 200),
+      hanViet: truncateChars(cloze.hanViet ?? "", 120),
+      meaning: truncateChars(itemMeaning, 500),
+      note: truncateChars(cloze.sourceLabel, 1000),
+      payload: {
+        sentenceJa: cloze.sentenceJa,
+        clozeJa: cloze.clozeJa,
+        targetWord: cloze.targetWord,
+        ...(cloze.targetReading ? { targetReading: cloze.targetReading } : {}),
+        ...(cloze.hanViet ? { hanViet: cloze.hanViet } : {}),
+        meaningVi: cloze.meaningVi,
+        ...(cloze.meaningEn ? { meaningEn: cloze.meaningEn } : {}),
+        ...(cloze.meaningLang ? { meaningLang: cloze.meaningLang } : {}),
+        ...(cloze.sentenceTranslationVi
+          ? { sentenceTranslationVi: cloze.sentenceTranslationVi }
+          : {}),
+        sourceLabel: cloze.sourceLabel,
+        ...(cloze.audioKey ? { audioKey: cloze.audioKey } : {}),
+      },
+    },
+  };
+}
+
 function truncateChars(value: string, maxChars: number): string {
   const chars = [...value];
   return chars.length <= maxChars ? value : chars.slice(0, maxChars).join("");
 }
 
-function deriveHanViet(surface: string, pack: ContentPack | null): string {
+export function deriveHanViet(
+  surface: string,
+  pack: ContentPack | null,
+  reading?: string,
+): string {
   if (!pack) return "";
-  const chars = surface.match(KANJI_CHAR_RE);
+  const trimmed = surface.trim();
+  if (!trimmed) return "";
+
+  if ([...trimmed].length === 1) {
+    const kanjiEntry = pack.kanji.find((k) => k.kanji === trimmed);
+    return kanjiEntry?.hanViet?.trim() ?? "";
+  }
+
+  const readingNorm = reading ? normalizeQuery(reading) : "";
+  const compound = pack.compounds.find(
+    (c) =>
+      c.word === trimmed &&
+      (!readingNorm || !c.reading || normalizeQuery(c.reading) === readingNorm),
+  );
+  if (!compound) return "";
+  if (compound.hanViet?.trim()) return compound.hanViet.trim();
+
+  const chars = trimmed.match(KANJI_CHAR_RE);
   if (!chars || chars.length === 0) return "";
   const kanjiMap = new Map(pack.kanji.map((k) => [k.kanji, k.hanViet]));
   const parts = chars
-    .map((ch) => kanjiMap.get(ch))
+    .map((ch) => kanjiMap.get(ch)?.trim())
     .filter((v): v is string => Boolean(v));
   return parts.join(" ");
+}
+
+interface LookupNotebookStoreLike {
+  listNotebooks(
+    owner: string,
+  ): Promise<ReadonlyArray<{ id: string; title: string }>>;
+  saveNotebook(
+    owner: string,
+    input: { id: string; title: string; description: string },
+  ): Promise<{ id: string }>;
+  listItems(
+    owner: string,
+    notebookId: string,
+  ): Promise<ReadonlyArray<ExistingLookupItem>>;
+  upsertItem(
+    owner: string,
+    item: ReturnType<typeof buildLookupNotebookItemInput>,
+  ): Promise<unknown>;
 }
 
 async function ensureDefaultNotebook(
   owner: string,
   title: string,
   description: string,
+  store: Pick<
+    LookupNotebookStoreLike,
+    "listNotebooks" | "saveNotebook"
+  > = notebookStore,
 ): Promise<string> {
-  const existing = await notebookStore.listNotebooks(owner);
+  const existing = await store.listNotebooks(owner);
   const found = existing.find((nb) => nb.title === title);
   if (found) return found.id;
-  const created = await notebookStore.saveNotebook(owner, {
+  const created = await store.saveNotebook(owner, {
     id: crypto.randomUUID(),
     title,
     description,
   });
   return created.id;
+}
+
+const ownerSaveQueues = new Map<string, Promise<unknown>>();
+
+function withOwnerSaveLock<T>(owner: string, fn: () => Promise<T>): Promise<T> {
+  const previous = ownerSaveQueues.get(owner) ?? Promise.resolve();
+  const run = previous.catch(() => {}).then(fn);
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  ownerSaveQueues.set(owner, tail);
+  void tail.finally(() => {
+    if (ownerSaveQueues.get(owner) === tail) {
+      ownerSaveQueues.delete(owner);
+    }
+  });
+  return run;
+}
+
+export function saveLookupToNotebook(params: {
+  owner: string;
+  selection: LookupSelection;
+  primaryHit: UnifiedSearchHit | null;
+  primary: string;
+  reading: string;
+  hanViet?: string;
+  store?: LookupNotebookStoreLike;
+}): Promise<ReturnType<typeof buildLookupNotebookItemInput>> {
+  return withOwnerSaveLock(params.owner, async () => {
+    const store = params.store ?? notebookStore;
+    const notebooks = await store.listNotebooks(params.owner);
+    const found = notebooks.find(
+      (nb) => nb.title === DEFAULT_LOOKUP_NOTEBOOK_TITLE,
+    );
+    const notebookId = found
+      ? found.id
+      : (
+          await store.saveNotebook(params.owner, {
+            id: crypto.randomUUID(),
+            title: DEFAULT_LOOKUP_NOTEBOOK_TITLE,
+            description:
+              "Từ vựng và Kanji lưu khi tra trực tiếp trong bài đọc, ngữ pháp và đề thi.",
+          })
+        ).id;
+    const otherNotebookIds = notebooks
+      .map((nb) => nb.id)
+      .filter((id) => id !== notebookId);
+    const [existingItems, ...otherItemsLists] = await Promise.all([
+      store.listItems(params.owner, notebookId),
+      ...otherNotebookIds.map((id) => store.listItems(params.owner, id)),
+    ]);
+    const allOwnerItems: ExistingLookupItem[] = [
+      ...existingItems.map((item) => ({ ...item, notebookId })),
+      ...otherItemsLists.flatMap((list, idx) => {
+        const nbId = otherNotebookIds[idx];
+        return list.map((item) => ({ ...item, notebookId: nbId }));
+      }),
+    ];
+    const input = buildLookupNotebookItemInput({
+      notebookId,
+      selection: params.selection,
+      primaryHit: params.primaryHit,
+      primary: params.primary,
+      reading: params.reading,
+      hanViet: params.hanViet,
+      existingItems,
+      allOwnerItems,
+    });
+    await store.upsertItem(params.owner, input);
+    return input;
+  });
 }
 
 export function WordLookupHost({
@@ -97,7 +478,7 @@ export function WordLookupHost({
   const [savingCloze, setSavingCloze] = useState(false);
 
   const query = selection?.surface ?? "";
-  const { hits } = useGlobalSearch(query, 6);
+  const { hits } = useGlobalSearch(query, 6, selection?.reading);
 
   const selectionKey = selection
     ? `${selection.surface}:${selection.offsetHint ?? 0}`
@@ -125,22 +506,31 @@ export function WordLookupHost({
     [pack],
   );
 
-  const primaryHit = useMemo(() => {
-    if (!selection || hits.length === 0) return null;
-    const exact = hits.find(
-      (h) =>
-        h.primary === selection.surface ||
-        (selection.reading && h.reading === selection.reading),
-    );
-    return exact ?? hits[0] ?? null;
-  }, [hits, selection]);
+  const primaryHit = useMemo(
+    () => selectPrimaryLookupHit(hits, selection),
+    [hits, selection],
+  );
 
   const primary = primaryHit?.primary ?? selection?.surface ?? "";
   const reading = primaryHit?.reading || selection?.reading || "";
+  const trustedHitHanViet =
+    primaryHit?.hanViet?.trim() &&
+    (primaryHit.source.startsWith("minna-") ||
+      primaryHit.hanVietStatus === "reviewed")
+      ? primaryHit.hanViet.trim()
+      : undefined;
   const hanViet =
-    primaryHit?.hanViet || deriveHanViet(primary, pack) || undefined;
+    trustedHitHanViet || deriveHanViet(primary, pack, reading) || undefined;
   const meaningVi = primaryHit?.meaning ?? "";
-  const pitchDownstep = primaryHit?.pitch?.[0];
+  const pitchMatchesSelection =
+    Boolean(selection && primaryHit) &&
+    primaryHit?.primary.trim() === selection?.surface.trim() &&
+    (!selection?.reading?.trim() ||
+      !primaryHit?.reading?.trim() ||
+      normalizeQuery(primaryHit.reading) === normalizeQuery(selection.reading));
+  const pitchDownstep = pitchMatchesSelection
+    ? primaryHit?.pitch?.[0]
+    : undefined;
   const wordClass = useMemo(
     () =>
       primaryHit?.wordClass ??
@@ -161,33 +551,13 @@ export function WordLookupHost({
     if (savingNotebook) return;
     setSavingNotebook(true);
     try {
-      const notebookId = await ensureDefaultNotebook(
+      await saveLookupToNotebook({
         owner,
-        DEFAULT_LOOKUP_NOTEBOOK_TITLE,
-        "Từ vựng và Kanji lưu khi tra trực tiếp trong bài đọc, ngữ pháp và đề thi.",
-      );
-      const itemType: NotebookItemType =
-        primaryHit?.source === "minna-kanji"
-          ? "kanji"
-          : primaryHit?.source === "minna-compound"
-            ? "compound"
-            : primaryHit?.source === "minna-grammar"
-              ? "grammar"
-              : "vocab";
-      const itemId = buildDeterministicUuidV4(
-        `lookup|${notebookId}|${itemType}|${primary}`,
-      );
-      await notebookStore.upsertItem(owner, {
-        id: itemId,
-        notebookId,
-        itemType,
-        ...(primaryHit?.id ? { itemRefId: primaryHit.id } : {}),
-        front: truncateChars(primary, 200),
-        reading: truncateChars(reading, 200),
-        hanViet: truncateChars(hanViet ?? "", 120),
-        meaning: truncateChars(meaningVi || primary, 500),
-        note: truncateChars(selection.sourceLabel, 1000),
-        payload: { sourceLabel: selection.sourceLabel },
+        selection,
+        primaryHit,
+        primary,
+        reading,
+        hanViet,
       });
       void cache.invalidateQueries({ queryKey: ["notebooks", owner] });
       void cache.invalidateQueries({ queryKey: ["notebook-items", owner] });
@@ -205,50 +575,19 @@ export function WordLookupHost({
     if (savingCloze) return;
     setSavingCloze(true);
     try {
-      const cloze = extractSentenceCloze({
-        fullText: selection.sentenceJa,
-        targetWord: selection.surface,
-        offsetHint: selection.offsetHint,
-        meaningVi: meaningVi || selection.surface,
-        targetReading: reading || undefined,
-        hanViet,
-        sentenceTranslationVi: selection.sentenceTranslationVi,
-        sourceLabel: selection.sourceLabel,
-        audioKey: selection.audioKey,
-      });
-      const dedupeKey = buildClozeDedupeKey(cloze.sentenceJa, cloze.targetWord);
       const notebookId = await ensureDefaultNotebook(
         owner,
         DEFAULT_CLOZE_NOTEBOOK_TITLE,
         "Thẻ Cloze điền khuyết khai thác 1 chạm từ bài đọc, ví dụ ngữ pháp và đề thi.",
       );
-      const itemId = buildClozeNotebookItemId(notebookId, dedupeKey);
-      await notebookStore.upsertItem(owner, {
-        id: itemId,
+      const { dedupeKey, item } = buildClozeNotebookItemInput({
         notebookId,
-        itemType: "cloze",
-        itemRefId: dedupeKey,
-        front: truncateChars(cloze.clozeJa, 200),
-        reading: truncateChars(cloze.targetReading ?? "", 200),
-        hanViet: truncateChars(cloze.hanViet ?? "", 120),
-        meaning: truncateChars(`${cloze.targetWord}: ${cloze.meaningVi}`, 500),
-        note: truncateChars(cloze.sourceLabel, 1000),
-        payload: {
-          sentenceJa: cloze.sentenceJa,
-          clozeJa: cloze.clozeJa,
-          targetWord: cloze.targetWord,
-          ...(cloze.targetReading
-            ? { targetReading: cloze.targetReading }
-            : {}),
-          ...(cloze.hanViet ? { hanViet: cloze.hanViet } : {}),
-          meaningVi: cloze.meaningVi,
-          ...(cloze.sentenceTranslationVi
-            ? { sentenceTranslationVi: cloze.sentenceTranslationVi }
-            : {}),
-          sourceLabel: cloze.sourceLabel,
-          ...(cloze.audioKey ? { audioKey: cloze.audioKey } : {}),
-        },
+        selection,
+        primaryHit,
+        reading,
+        hanViet,
       });
+      await notebookStore.upsertItem(owner, item);
       await srsStore.ensureCard(
         { owner, level },
         { cardType: "cloze", itemId: dedupeKey },
@@ -339,6 +678,12 @@ export function WordLookupHost({
         {meaningVi ||
           "Chưa có trong từ điển ngoại tuyến — bạn vẫn có thể lưu sổ tay hoặc tạo thẻ Cloze từ câu này."}
       </p>
+
+      {primaryHit && (
+        <div className="mt-2">
+          <DictSourceBadges hit={primaryHit} />
+        </div>
+      )}
 
       {crossLinks.length > 0 && (
         <div className="mt-3">

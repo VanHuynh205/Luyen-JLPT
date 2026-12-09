@@ -9,6 +9,8 @@
 
 ## Tính năng chính
 
+> **Lưu ý phạm vi gói dữ liệu:** Số lượng đầy đủ theo giáo trình Minna no Nihongo bên dưới (`1.182` từ, `118` kanji, `388` từ ghép, `148` ngữ pháp) áp dụng cho bản dựng cục bộ **`personal-study`**. Bản phát hành mặc định **`public-open`** đóng gói bộ dữ liệu mẫu nguồn mở (`n4-open-sample`) kèm các gói mở rộng nguồn mở tùy chọn (từ điển, tách từ WASM, cao độ, âm thanh).
+
 - **Từ vựng (1.182 từ):** Thẻ ghi nhớ (flashcard), lọc theo Bài học (bài 26–50) và Mục, đánh dấu đã thuộc và lưu trạng thái tức thì khi ngoại tuyến.
 - **Kanji (118 chữ Hán & 388 từ ghép):**
   - Tra cứu Kanji hỗ trợ bỏ dấu tiếng Việt và quy đổi kana.

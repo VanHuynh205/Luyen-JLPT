@@ -1,0 +1,44 @@
+[
+ {
+  "id": "open-n4-vocab-01",
+  "word": "準備",
+  "reading": "じゅんび",
+  "hanViet": "CHUẨN BỊ",
+  "meaning": "sự chuẩn bị",
+  "lesson": 1,
+  "section": "từ chính",
+  "wordType": "danh từ",
+  "note": "Dùng với する để mang nghĩa chuẩn bị trước cho một việc."
+ },
+ {
+  "id": "open-n4-vocab-02",
+  "word": "届ける",
+  "reading": "とどける",
+  "hanViet": "GIỚI",
+  "meaning": "giao đến, chuyển tới",
+  "lesson": 1,
+  "section": "hội thoại",
+  "wordType": "tha động từ",
+  "note": "Tha động từ tương ứng với tự động từ 届く (được giao tới)."
+ },
+ {
+  "id": "open-n4-vocab-03",
+  "word": "安全",
+  "reading": "あんぜん",
+  "hanViet": "AN TOÀN",
+  "meaning": "an toàn",
+  "lesson": 2,
+  "section": "từ chính",
+  "wordType": "tính từ な"
+ },
+ {
+  "id": "open-n4-vocab-04",
+  "word": "運動",
+  "reading": "うんどう",
+  "hanViet": "VẬN ĐỘNG",
+  "meaning": "vận động, tập thể dục",
+  "lesson": 2,
+  "section": "đọc",
+  "wordType": "danh từ"
+ }
+]

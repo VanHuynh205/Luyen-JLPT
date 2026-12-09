@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { type Page, expect, test } from "@playwright/test";
+import { N4_FIXTURE } from "./packProfile";
 
 test.skip(
   process.env.JLPT_LOCAL_AUTH !== "1",
@@ -51,7 +52,7 @@ test("second-learner-isolated / second-user-empty-progress: offline write syncs 
       expect(response.ok()).toBe(true);
       created.push((await response.json()).id);
     }
-    await page.goto("/ngu-phap/grammar-G001");
+    await page.goto(`/ngu-phap/${N4_FIXTURE.grammarId}`);
     const learned = page.locator('[data-ocid="grammar_detail.learned_toggle"]');
     await learned.click();
     await expect(learned).toHaveAttribute("aria-pressed", "true");
@@ -81,7 +82,9 @@ test("second-learner-isolated / second-user-empty-progress: offline write syncs 
     await expect(rateGood).toBeVisible();
     await context.setOffline(true);
     await rateGood.click();
-    await expect(page.getByText("1/1182", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(`1/${N4_FIXTURE.vocabTotal}`, { exact: true }),
+    ).toBeVisible();
     await context.setOffline(false);
     await expect
       .poll(
@@ -100,10 +103,10 @@ test("second-learner-isolated / second-user-empty-progress: offline write syncs 
     await device.goto("/tien-do");
     await expect(
       device.locator('[data-ocid="progress.stat.card.1"]'),
-    ).toContainText("1 / 1182", { timeout: 30_000 });
+    ).toContainText(`1 / ${N4_FIXTURE.vocabTotal}`, { timeout: 30_000 });
     await expect(
       device.locator('[data-ocid="progress.stat.card.2"]'),
-    ).toContainText("1 / 148", { timeout: 30_000 });
+    ).toContainText(`1 / ${N4_FIXTURE.grammarTotal}`, { timeout: 30_000 });
     await page.goto("/tai-khoan");
     await page.getByRole("button", { name: "Đăng xuất" }).click();
     await expect(

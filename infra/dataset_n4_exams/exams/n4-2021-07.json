@@ -35,7 +35,7 @@
               ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Hôm qua tôi đã học hơn 3 tiếng đồng hồ.",
+              "translation": "Hôm qua tôi đã học từ 3 tiếng trở lên.",
               "explanation": "「以上」(DĨ THƯỢNG) đọc là 「いじょう」, nghĩa là 'trên, trở lên' (bao gồm cả mốc đó). Các đáp án khác: いがい (以外: ngoại trừ), いない (以内: trong vòng), いか (以下: dưới, trở xuống)."
             },
             {
@@ -67,7 +67,7 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Ngày mai tôi không tiện (bận việc).",
+              "translation": "Ngày mai tôi không tiện.",
               "explanation": "「都合」(ĐÔ HỢP) đọc là 「つごう」, nghĩa là 'sự thuận tiện, lịch trình, hoàn cảnh'. Cụm 「都合が悪い」 nghĩa là 'không tiện, bận'. Chú ý âm đọc 「都」 ở đây là つ (không phải と) và 「合」 bị biến âm thành ごう."
             },
             {
@@ -83,7 +83,7 @@
               ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Hãy kéo cửa ra.",
+              "translation": "Hãy kéo cửa.",
               "explanation": "Động từ 「引く」(DẪN) đọc là 「ひく」 (kéo), chia thể て thành 「引いて (ひいて)」. Các đáp án khác: ふいて (吹いて/拭いて: thổi/lau), ついて (着いて/点いて: đến/bật), おいて (置いて: đặt, để)."
             },
             {
@@ -115,7 +115,7 @@
               ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "Bạn đang theo học từ bao giờ vậy?",
+              "translation": "Bạn đang học từ bao giờ vậy?",
               "explanation": "Động từ 「習う」(TẬP) đọc là 「ならう」 (học từ ai đó), chia thể て là 「習って (ならって)」. Các đáp án khác: おそわって (教わって: được dạy), かよって (通って: đi lại đều đặn), おこなって (行って: tiến hành, tổ chức)."
             },
             {
@@ -205,7 +205,7 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Nhà ăn (căng-tin) nằm ở bên trong tòa nhà kia.",
+              "translation": "Nhà ăn ở bên trong tòa nhà kia.",
               "explanation": "「しょくどう」 (nhà ăn, căng-tin) viết là 「食堂」(THỰC ĐƯỜNG). 「食」 (しょく: ăn) + 「堂」 (どう: gian lớn, sảnh)."
             },
             {
@@ -249,7 +249,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Anh/chị Naka là người tử tế, thân thiện.",
+              "translation": "Anh/chị Naka tử tế.",
               "explanation": "「しんせつ」 (tử tế, thân thiện, chu đáo) viết là 「親切」(THÂN THIẾT). Không nhầm 「親」(THÂN) với 「新」(TÂN: mới) và không nhầm 「切」(THIẾT) với 「功」(CÔNG)."
             }
           ]
@@ -337,7 +337,7 @@
               ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "Đi thẳng con đường này thì sẽ thấy thư viện ở phía bên phải.",
+              "translation": "Nếu đi thẳng con đường này thì ở phía bên phải có thư viện.",
               "explanation": "「まっすぐ進む (すすむ)」 nghĩa là 'đi thẳng, tiến thẳng về phía trước' — mẫu chỉ đường tiêu chuẩn. Các đáp án khác: でかける (出かける: đi ra ngoài), うごく (動く: chuyển động), たずねる (訪ねる/尋ねる: ghé thăm/hỏi)."
             },
             {
@@ -385,7 +385,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Vì kết quả kỳ thi tốt nên tôi rất vui.",
+              "translation": "Vì kết quả kỳ thi tốt nên tôi vui.",
               "explanation": "「試験の結果 (しけんのけっか) がいい」 nghĩa là 'kết quả kỳ thi tốt'. 「ごうかく」(合格: đỗ) và 「せいこう」(成功: thành công) không kết hợp với 「がいい」, còn 「げんいん」(原因: nguyên nhân) sai nghĩa."
             }
           ]
@@ -394,7 +394,7 @@
           "id": "v-mondai-4",
           "label": "問題4",
           "instructionJa": "＿＿＿の ぶんと だいたい おなじ いみの ぶんが あります。1・2・3・4から いちばん いい ものを ひとつ えらんでください。",
-          "instructionVi": "Có câu mang ý nghĩa gần giống nhất với câu được gạch chân. Hãy chọn 1 đáp án đúng nhất trong 1・2・3・4.",
+          "instructionVi": "Có câu có ý nghĩa gần giống với câu được gạch chân. Hãy chọn 1 đáp án đúng nhất trong 1・2・3・4.",
           "questions": [
             {
               "id": "n4-2021-07-v-21",
@@ -415,7 +415,7 @@
               ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "Gần đây vì bận nên tôi không thể vận động (tập thể thao) được.",
+              "translation": "Gần đây vì bận nên tôi không thể vận động được.",
               "explanation": "「うんどうする」(運動する: vận động, tập thể dục) có nghĩa gần nhất với 「スポーツをする」 (chơi thể thao). Các đáp án khác là đọc sách (本を読む), nghỉ ngơi (休む), làm việc nhà (うちの仕事をする)."
             },
             {
@@ -475,7 +475,7 @@
               ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "Từ sáng nay trời đang mưa ào ào (mưa rất to).",
+              "translation": "Từ sáng nay trời đang mưa ào ào.",
               "explanation": "Từ tượng thanh 「ざあざあ」 miêu tả mưa rơi xối xả, nặng hạt, tương đương với 「つよく ふって います」 (đang mưa to/mạnh). Các đáp án khác: つめたい (lạnh), こまかい (mưa phùn/hạt nhỏ), しずかに (nhẹ nhàng, êm ả)."
             }
           ]
@@ -505,7 +505,7 @@
               ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "しんぱい (lo lắng) — Tanaka: 'Tuần trước anh trai tôi đã nhập viện.' / Yamada: 'Vậy thì đáng lo quá nhỉ.'",
+              "translation": "しんぱい (lo lắng) — Tanaka: 'Tuần trước anh trai tôi đã nhập viện.' / Yamada: 'Chuyện đó đáng lo nhỉ.'",
               "explanation": "「しんぱい」(心配: lo lắng) dùng khi tình trạng sức khỏe hoặc kết quả vẫn chưa yên tâm, như việc anh trai nhập viện (đáp án 4). Đáp án 1 (gặp bạn) và 2 (nhận quà sinh nhật) là chuyện vui; đáp án 3 (chó đã chết) là chuyện buồn đã xảy ra rồi nên dùng 「ざんねんですね / かなしいですね」 chứ không dùng 「しんぱい」."
             },
             {
@@ -604,7 +604,7 @@
               ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Anh Tanaka đã nghỉ làm vì bị cảm cúm.",
+              "translation": "Anh Tanaka đã nghỉ làm vì bị cảm.",
               "explanation": "Trợ từ 「で」 dùng sau danh từ chỉ nguyên nhân, lý do (bệnh tật, thiên tai, tai nạn...). 「かぜで仕事を休みました」 = nghỉ làm vì bị cảm."
             },
             {
@@ -652,7 +652,7 @@
               ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "(Ở tiệm bán túi xách) Khách: 'Xin lỗi, có chiếc vali nào kích cỡ khoảng bằng chiếc này nhưng nhẹ hơn không ạ?'",
+              "translation": "(Ở tiệm bán túi xách) Khách: 'Xin lỗi, có cái nào kích cỡ khoảng bằng chiếc vali này và nhẹ hơn không ạ?'",
               "explanation": "Cấu trúc so sánh ngang bằng: 「Nと同じ (おなじ)」 (giống với N) / 「Nと同じくらい」 (cỡ khoảng bằng N). Luôn đi với trợ từ 「と」."
             },
             {
@@ -668,7 +668,7 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Tanaka: 'Bạn Lee ở Nhật cũng ăn đồ ăn Trung Hoa chứ?' — Lee: 'Không, từ khi sang đây (Nhật Bản) tôi vẫn chưa ăn.'",
+              "translation": "Tanaka: 'Bạn Lee ở Nhật cũng có ăn đồ ăn Trung Hoa không?' — Lee: 'Không. Từ khi đến đây tôi chưa ăn.'",
               "explanation": "Cả hai người đều đang ở Nhật Bản nên bạn Lee dùng 「こっち」 (phía này / bên này = Nhật Bản) kết hợp với 「来てから」 (từ khi đến đây). あっち (bên kia) và そっち (phía đó) không phù hợp với 「来てから」."
             },
             {
@@ -772,7 +772,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "A: 'Mọi người đã tập hợp đủ chưa?' — B: 'Anh Tanaka vẫn chưa đến.'",
+              "translation": "A: 'Mọi người đã tập hợp chưa?' — B: 'Anh Tanaka vẫn chưa đến.'",
               "explanation": "Phó từ 「まだ」 (vẫn chưa) khi nói về hành động đến thời điểm hiện tại vẫn chưa xảy ra sẽ đi với thể phủ định hiện tại 「Vません / Vていません」 (ở đây là 「来ません」). Không dùng phủ định quá khứ 「来ませんでした」 (chỉ dùng cho sự việc đã kết thúc trong quá khứ)."
             },
             {
@@ -788,7 +788,7 @@
               ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "John: 'Sam ơi, cậu nộp bài tập chưa?' — Sam: 'Ừ, tôi vừa mới đi nộp cho thầy rồi quay lại đây.'",
+              "translation": "John: 'Sam, bạn đã nộp bài tập chưa?' — Sam: 'Vâng. Vừa nãy tôi đã đi nộp cho thầy rồi quay lại.'",
               "explanation": "Cấu trúc 「Vてきました」 diễn tả hành động đi đến một nơi nào đó làm việc gì rồi quay trở về vị trí hiện tại (「出してきました」 = vừa đi nộp rồi quay lại). 「いきました」 chỉ hướng đi xa khỏi người nói."
             },
             {
@@ -804,7 +804,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "solved",
-              "translation": "(Trước rạp chiếu phim) A: 'Anh Yamada đến muộn quá nhỉ.' — B: 'Đúng vậy. Có lẽ là tàu điện đang bị trễ đấy.'",
+              "translation": "(Trước rạp chiếu phim) A: 'Anh Yamada đến muộn nhỉ.' — B: 'Đúng vậy nhỉ. Có lẽ tàu điện đang bị trễ.'",
               "explanation": "Mẫu 「〜のかもしれません」 (có lẽ là...) dùng để phỏng đoán nguyên nhân khi hai người đang chờ ở rạp chiếu phim mà chưa rõ lý do anh Yamada đến muộn. Các đáp án khác sai ngữ cảnh: つもりです (dự định của bản thân), ことになります (được quyết định là), ところです (đang đúng lúc làm gì — không dùng để phỏng đoán nguyên nhân từ xa). (Lưu ý: bảng đáp án in cuối file PDF gốc bị in nhầm thành 4, đáp án chuẩn JLPT N4 là 1)."
             },
             {
@@ -894,7 +894,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "A: 'Căn hộ mới thế nào?' — B: 'Hơi xa nhà ga một chút nhưng là nơi yên tĩnh và rất tốt đấy.'",
+              "translation": "A: 'Căn hộ mới thế nào?' — B: 'Hơi xa nhà ga một chút nhưng là nơi yên tĩnh và tốt đấy.'",
               "explanation": "Thứ tự đúng: 2 → 3 → 1 → 4. Câu hoàn chỉnh: 「ちょっと 駅から [遠い] [けど] [静かで] [いい] ところだよ。」. 「駅から遠いけど」 (tuy xa ga nhưng) nối với hai tính từ bổ nghĩa cho 「ところ」 là 「静かでいいところ」 (nơi yên tĩnh và tốt). Vì vậy vị trí ★ (ô số 3) là 1 (静かで)."
             },
             {
@@ -916,7 +916,7 @@
               ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "Vì nghe tin người bạn đang sống ở nước ngoài sắp kết hôn nên tôi định sẽ gửi tặng quà.",
+              "translation": "Vì nghe nói người bạn đang sống ở nước ngoài sẽ kết hôn nên tôi định gửi quà.",
               "explanation": "Thứ tự đúng: 3 → 1 → 4 → 2. Câu hoàn chỉnh: 「外国に 住んで いる [ともだちが] [けっこんすると] [聞いたので] [プレゼントを 送ろうと] 思う。」. 「外国に住んでいるともだち」 là mệnh đề bổ nghĩa cho danh từ; 「〜と聞いたので」 (vì nghe nói là...); và thể ý chí 「送ろうと思う」 (định gửi). Vì vậy vị trí ★ (ô số 3) là 4 (聞いたので)."
             }
           ]
@@ -928,7 +928,7 @@
           "instructionVi": "Điền từ nào vào các chỗ trống 18 đến 21 trong đoạn văn dưới đây? Hãy suy nghĩ ý nghĩa bài văn và chọn 1 đáp án đúng nhất.",
           "passage": "下の 文章は、留学生の作文である。\n\n初めての 野球\nパホモフ セリク\n\n日本に 来る 前に まんがで 野球という スポーツを 知って、きょうみを もちました。でも、私の 国では、野球を して いる 人を 見たことが ありません。道具も ないので、野球は できませんでした。\n先週の 土曜日に ともだちが 入って いる 野球クラブの 見学に 行きました。クラブの 人たちに さそわれて、ずっと やりたかった 野球の 練習を 初めて することに なりました。[ 18 ] 野球が できることに なって、うれしかったです。ボールを 打つのは 難しかったです。でも、クラブの 人たちが やさしく [ 19 ]。野球は やはり おもしろい スポーツだと 思いました。[ 20 ] クラブに 入ることに しました。\nこれから 毎日 クラブで たくさん 練習します。そして、いつか試合に [ 21 ]。",
           "passageRuby": "{下|した}の {文章|ぶんしょう}は、{留学生|りゅうがくせい}の{作文|さくぶん}である。\n\n{初|はじ}めての {野球|やきゅう}\nパホモフ セリク\n\n{日本|にほん}に {来|く}る {前|まえ}に まんがで {野球|やきゅう}という スポーツを {知|し}って、きょうみを もちました。でも、{私|わたし}の {国|くに}では、{野球|やきゅう}を して いる {人|ひと}を {見|み}たことが ありません。{道具|どうぐ}も ないので、{野球|やきゅう}は できませんでした。\n{先週|せんしゅう}の {土曜日|どようび}に ともだちが {入|はい}って いる {野球|やきゅう}クラブの {見学|けんがく}に {行|い}きました。クラブの {人|ひと}たちに さそわれて、ずっと やりたかった {野球|やきゅう}の {練習|れんしゅう}を {初|はじ}めて することに なりました。[ 18 ] {野球|やきゅう}が できることに なって、うれしかったです。ボールを {打|う}つのは {難|むずか}しかったです。でも、クラブの {人|ひと}たちが やさしく [ 19 ]。{野球|やきゅう}は やはり おもしろい スポーツだと {思|おも}いました。[ 20 ] クラブに {入|はい}ることに しました。\nこれから {毎日|まいにち} クラブで たくさん {練習|れんしゅう}します。そして、いつか{試合|しあい}に [ 21 ]。",
-          "passageTranslation": "Đoạn văn dưới đây là bài tập làm văn của một lưu học sinh.\n\nLần đầu chơi bóng chày — Pahomov Serik\n\nTrước khi sang Nhật, tôi biết đến môn thể thao gọi là bóng chày qua truyện tranh và thấy hứng thú. Nhưng ở nước tôi, tôi chưa từng thấy ai chơi bóng chày cả. Cũng không có dụng cụ nên tôi đã không thể chơi bóng chày được.\nThứ Bảy tuần trước, tôi đã đi tham quan câu lạc bộ bóng chày mà bạn tôi đang tham gia. Được các thành viên trong câu lạc bộ rủ, lần đầu tiên tôi đã được tập luyện môn bóng chày mà mình muốn chơi từ lâu. [18] Tôi rất vui vì cuối cùng cũng có thể chơi bóng chày. Đánh bóng thật khó. Nhưng các thành viên trong câu lạc bộ đã tận tình [19]. Tôi nghĩ bóng chày quả nhiên là một môn thể thao thú vị. [20] Tôi đã quyết định gia nhập câu lạc bộ.\nTừ nay về sau mỗi ngày tôi sẽ luyện tập thật nhiều ở câu lạc bộ. Và một ngày nào đó tôi [21] thi đấu.",
+          "passageTranslation": "Đoạn văn dưới đây là bài tập làm văn của lưu học sinh.\n\nLần đầu chơi bóng chày\nPahomov Serik\n\nTrước khi đến Nhật, tôi đã biết đến môn thể thao gọi là bóng chày qua truyện tranh và có hứng thú. Nhưng ở nước tôi, tôi chưa từng thấy người chơi bóng chày. Cũng không có dụng cụ nên tôi đã không thể chơi bóng chày được.\nThứ Bảy tuần trước, tôi đã đi tham quan câu lạc bộ bóng chày mà bạn tôi đang tham gia. Được các thành viên trong câu lạc bộ rủ, lần đầu tiên tôi đã có dịp tập luyện môn bóng chày mà mình muốn chơi suốt bấy lâu. Cuối cùng (18) cũng được chơi bóng chày nên tôi vui. Đánh bóng thì khó. Nhưng các thành viên trong câu lạc bộ đã dịu dàng dạy cho tôi (19). Tôi đã nghĩ bóng chày quả nhiên là một môn thể thao thú vị. Vì thế (20), tôi đã quyết định gia nhập câu lạc bộ.\nTừ nay về sau mỗi ngày tôi sẽ luyện tập nhiều ở câu lạc bộ. Và một ngày nào đó, tôi muốn thử tham gia trận đấu (21).",
           "questions": [
             {
               "id": "n4-2021-07-g-18",
@@ -943,7 +943,7 @@
               ],
               "answerIndex": 1,
               "answerSource": "official_key",
-              "translation": "Cuối cùng thì tôi cũng được chơi bóng chày nên tôi rất vui.",
+              "translation": "Cuối cùng tôi cũng được chơi bóng chày nên tôi vui.",
               "explanation": "Trước đó tác giả nói 「ずっとやりたかった」 (muốn chơi từ lâu mà ở nước mình không chơi được), nên 「やっと」 (cuối cùng cũng — đạt được điều mong mỏi bấy lâu) là phù hợp nhất. Các từ khác: もっと (hơn nữa), また (lại nữa), まだ (vẫn còn/vẫn chưa)."
             },
             {
@@ -965,7 +965,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Nhưng các thành viên câu lạc bộ đã dạy cho tôi một cách dịu dàng (tận tình).",
+              "translation": "Nhưng các thành viên câu lạc bộ đã dạy cho tôi một cách dịu dàng.",
               "explanation": "Chủ ngữ của câu là 「クラブの人たちが」 (người khác làm hành động cho người nói 'tôi'), nên phải dùng 「〜てくれました」. 「〜てもらいました」 yêu cầu chủ ngữ là 'tôi' và người dạy đi với 「に」; còn 「〜てあげました / やりました」 là 'tôi' làm cho người khác."
             },
             {
@@ -1003,7 +1003,7 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Và một ngày nào đó, tôi muốn thử ra sân thi đấu.",
+              "translation": "Và một ngày nào đó, tôi muốn thử tham gia trận đấu.",
               "explanation": "Với 「いつか」 (một ngày nào đó trong tương lai) ở câu kết bài văn thể hiện mong ước của tác giả, cấu trúc 「Vてみたいです」 (muốn thử làm gì — muốn thử tham gia trận đấu 「試合に出てみたいです」) là tự nhiên nhất. Đáp án 1 (vì), 2 (để), 4 (là việc thử...) đều không hợp mạch câu."
             }
           ]
@@ -1015,7 +1015,7 @@
           "instructionVi": "Đọc đoạn văn sau và trả lời câu hỏi. Hãy chọn 1 đáp án đúng nhất trong 1・2・3・4.",
           "passage": "嫌なことがあったら、私の友達は日記に書くそうです。嫌な気持ちを外に出せるから忘れられると言っています。でも、私はカラオケに行って、好きな歌を歌います。書いているときに嫌なことを思い出してしまうので、日記には書きません。",
           "passageRuby": "{嫌|いや}なことがあったら、{私|わたし}の{友達|ともだち}は{日記|にっき}に{書|か}くそうです。{嫌|いや}な{気持|きも}ちを{外|そと}に{出|だ}せるから{忘|わす}れられると{言|い}っています。でも、{私|わたし}はカラオケに{行|い}って、{好|す}きな{歌|うた}を{歌|うた}います。{書|か}いているときに{嫌|いや}なことを{思|おも}い{出|だ}してしまうので、{日記|にっき}には{書|か}きません。",
-          "passageTranslation": "Nghe nói khi có chuyện không vui, bạn của tôi sẽ viết vào nhật ký. Bạn ấy nói vì có thể giải tỏa cảm xúc khó chịu ra ngoài nên có thể quên đi được. Tuy nhiên, tôi thì đi karaoke và hát những bài mình thích. Vì trong lúc viết sẽ lại nhớ ra chuyện khó chịu nên tôi không viết vào nhật ký.",
+          "passageTranslation": "Nghe nói nếu có chuyện khó chịu, bạn của tôi sẽ viết vào nhật ký. Bạn ấy nói vì có thể đưa cảm xúc khó chịu ra ngoài nên có thể quên được. Nhưng tôi thì đi karaoke và hát bài hát mình thích. Vì trong lúc viết sẽ lỡ nhớ ra chuyện khó chịu nên tôi không viết vào nhật ký.",
           "questions": [
             {
               "id": "n4-2021-07-g-22",
@@ -1036,7 +1036,7 @@
               ],
               "answerIndex": 2,
               "answerSource": "official_key",
-              "translation": "Bạn của 'tôi' sẽ làm gì khi có chuyện không vui?",
+              "translation": "Bạn của 'tôi' sẽ làm gì khi có chuyện khó chịu?",
               "explanation": "Hai câu đầu bài nêu rõ: 「私の友達は日記に書くそうです。嫌な気持ちを外に出せるから忘れられると言っています」 (Bạn của tôi viết vào nhật ký vì có thể trút cảm xúc khó chịu ra ngoài để quên đi). Do đó đáp án 3 (viết vào nhật ký để quên) là chính xác. Đáp án 2 là cách làm của 'tôi', không phải của bạn 'tôi'."
             }
           ]
@@ -1048,7 +1048,7 @@
           "instructionVi": "Đọc thông báo sau và trả lời câu hỏi. Hãy chọn 1 đáp án đúng nhất trong 1・2・3・4.",
           "passage": "お知らせ\n\n「日本語会話」（月曜日から金曜日の1時から2時半まで）は、来週の火曜日と木曜日だけ授業時間がかわります。\n\n火曜日：1時半から2時半まで\n木曜日：12時半から2時半まで\n\n木曜日は昼休みが短くなりますが、おくれないで来てください。",
           "passageRuby": "お{知|し}らせ\n\n「{日本語会話|にほんごかいわ}」（{月曜日|げつようび}から{金曜日|きんようび}の1{時|じ}から2{時半|じはん}まで）は、{来週|らいしゅう}の{火曜日|かようび}と{木曜日|もくようび}だけ{授業時間|じゅぎょうじかん}がかわります。\n\n{火曜日|かようび}：1{時半|じはん}から2{時半|じはん}まで\n{木曜日|もくようび}：12{時半|じはん}から2{時半|じはん}まで\n\n{木曜日|もくようび}は{昼休|ひるやす}みが{短|みじか}くなりますが、おくれないで{来|き}てください。",
-          "passageTranslation": "Thông báo\n\nLớp 'Hội thoại tiếng Nhật' (từ 1 giờ đến 2 giờ rưỡi, từ thứ Hai đến thứ Sáu) sẽ thay đổi giờ học duy nhất vào thứ Ba và thứ Năm tuần tới.\n\nThứ Ba: từ 1 giờ rưỡi đến 2 giờ rưỡi\nThứ Năm: từ 12 giờ rưỡi đến 2 giờ rưỡi\n\nThứ Năm giờ nghỉ trưa sẽ ngắn đi nhưng xin mọi người đừng đến muộn.",
+          "passageTranslation": "Thông báo\n\nLớp 'Hội thoại tiếng Nhật' (từ 1 giờ đến 2 giờ rưỡi, từ thứ Hai đến thứ Sáu) sẽ chỉ thay đổi giờ học vào thứ Ba và thứ Năm tuần tới.\n\nThứ Ba: từ 1 giờ rưỡi đến 2 giờ rưỡi\nThứ Năm: từ 12 giờ rưỡi đến 2 giờ rưỡi\n\nThứ Năm giờ nghỉ trưa sẽ ngắn đi nhưng xin đừng đến muộn.",
           "questions": [
             {
               "id": "n4-2021-07-g-23",
@@ -1081,7 +1081,7 @@
           "instructionVi": "Đọc lời nhắn sau và trả lời câu hỏi. Hãy chọn 1 đáp án đúng nhất trong 1・2・3・4.",
           "passage": "（会社で）\n石田さんの机の上に、このメモが置いてあります。\n\n石田さん\n\n青木部長によばれて、今から部長会議に出ることになりました。\n部長会議の弁当は、私が11時半に「こま屋」に取りに行く予定でしたが、行けなくなったので、行ってきてください。お金は払ってあります。\n弁当は、私の机に置いておいてください。\nすみませんが、よろしくお願いします。\n\n10月4日 10:30\nロン",
           "passageRuby": "（{会社|かいしゃ}で）\n{石田|いしだ}さんの{机|つくえ}の{上|うえ}に、このメモが{置|お}いてあります。\n\n{石田|いしだ}さん\n\n{青木部長|あおきぶちょう}によばれて、{今|いま}から{部長会議|ぶちょうかいぎ}に{出|で}ることになりました。\n{部長会議|ぶちょうかいぎ}の{弁当|べんとう}は、{私|わたし}が11{時半|じはん}に「こま{屋|や}」に{取|と}りに{行|い}く{予定|よてい}でしたが、{行|い}けなくなったので、{行|い}ってきてください。お{金|かね}は{払|はら}ってあります。\n{弁当|べんとう}は、{私|わたし}の{机|つくえ}に{置|お}いておいてください。\nすみませんが、よろしくお{願|ねが}いします。\n\n10{月|がつ}4{日|か} 10:30\nロン",
-          "passageTranslation": "(Ở công ty) Trên bàn anh Ishida có đặt tờ giấy nhắn này.\n\nAnh Ishida ơi,\n\nTôi được trưởng phòng Aoki gọi và từ bây giờ phải tham dự cuộc họp trưởng phòng.\nCơm hộp cho cuộc họp trưởng phòng vốn dự định tôi sẽ đi lấy ở tiệm 'Komaya' lúc 11 giờ rưỡi, nhưng vì không đi được nữa nên nhờ anh đi lấy giúp. Tiền đã trả sẵn rồi.\nCơm hộp nhờ anh đặt sẵn trên bàn của tôi nhé.\nXin lỗi vì làm phiền, nhờ anh giúp đỡ.\n\nNgày 4 tháng 10, 10:30 — Long",
+          "passageTranslation": "(Ở công ty)\nTrên bàn của anh Ishida có đặt sẵn tờ giấy nhắn này.\n\nAnh Ishida\n\nĐược trưởng phòng Aoki gọi, từ bây giờ tôi phải tham dự cuộc họp trưởng phòng.\nCơm hộp cho cuộc họp trưởng phòng vốn dự định tôi sẽ đi lấy ở 'Komaya' lúc 11 giờ rưỡi, nhưng vì đã không thể đi được nữa nên hãy đi lấy về giúp tôi. Tiền đã trả sẵn rồi.\nCơm hộp xin hãy đặt sẵn trên bàn của tôi.\nXin lỗi nhưng nhờ anh giúp đỡ.\n\nNgày 4 tháng 10, 10:30\nLong",
           "questions": [
             {
               "id": "n4-2021-07-g-24",
@@ -1114,7 +1114,7 @@
           "instructionVi": "Đọc đoạn văn sau và trả lời các câu hỏi từ 25 đến 27. Hãy chọn 1 đáp án đúng nhất trong 1・2・3・4.",
           "passage": "私の趣味は山に登ることです。山のいちばん上で景色を見ながら昼ご飯を食べるのが、私の楽しみです。\n先週、会社の先輩の内村さんと話していて、内村さんも山が好きなことがわかりました。それで、私がよく行く山に、一緒に行くことになりました。\n週末、私たちは山の近くの駅で会って、山に向かいました。1時間ぐらい登ったとき、内村さんが止まって、「珍しい花が咲いていますね。ここで少し休みませんか。」と言ったので、休むことにしました。\n内村さんは「少し」と言ったのに、ずっと花の写真を撮っていて、12時になってしまいました。それで、私たちは弁当を食べました。私は①[[ちょっと残念でした]]。山の上で食べたかったからです。弁当を食べながら、内村さんは撮った写真を見せてくれました。とてもきれいだったので、私も撮ってみたくなりました。\n昼ご飯のあとで、内村さんは山の花の上手な撮り方を教えてくれました。私も少し撮ってみて、楽しくなりました。そして、2時間ぐらい写真を撮って、山をおりました。山に行って、上まで登らないで帰ったのは初めてでした。でも、とてもいい一日でした。\n内村さんと山に行って、私は②[[山の新しい楽しみ]]を知りました。また一緒に山に行きたいと思います。",
           "passageRuby": "{私|わたし}の{趣味|しゅみ}は{山|やま}に{登|のぼ}ることです。{山|やま}のいちばん{上|うえ}で{景色|けしき}を{見|み}ながら{昼|ひる}ご{飯|はん}を{食|た}べるのが、{私|わたし}の{楽|たの}しみです。\n{先週|せんしゅう}、{会社|かいしゃ}の{先輩|せんぱい}の{内村|うちむら}さんと{話|はな}していて、{内村|うちむら}さんも{山|やま}が{好|す}きなことがわかりました。それで、{私|わたし}がよく{行|い}く{山|やま}に、{一緒|いっしょ}に{行|い}くことになりました。\n{週末|しゅうまつ}、{私|わたし}たちは{山|やま}の{近|ちか}くの{駅|えき}で{会|あ}って、{山|やま}に{向|む}かいました。1{時間|じかん}ぐらい{登|のぼ}ったとき、{内村|うちむら}さんが{止|と}まって、「{珍|めずら}しい{花|はな}が{咲|さ}いていますね。ここで{少|すこ}し{休|やす}みませんか。」と{言|い}ったので、{休|やす}むことにしました。\n{内村|うちむら}さんは「{少|すこ}し」と{言|い}ったのに、ずっと{花|はな}の{写真|しゃしん}を{撮|と}っていて、12{時|じ}になってしまいました。それで、{私|わたし}たちは{弁当|べんとう}を{食|た}べました。{私|わたし}は①[[ちょっと{残念|ざんねん}でした]]。{山|やま}の{上|うえ}で{食|た}べたかったからです。{弁当|べんとう}を{食|た}べながら、{内村|うちむら}さんは{撮|と}った{写真|しゃしん}を{見|み}せてくれました。とてもきれいだったので、{私|わたし}も{撮|と}ってみたくなりました。\n{昼|ひる}ご{飯|はん}のあとで、{内村|うちむら}さんは{山|やま}の{花|はな}の{上手|じょうず}な{撮|と}り{方|かた}を{教|おし}えてくれました。{私|わたし}も{少|すこ}し{撮|と}ってみて、{楽|たの}しくなりました。そして、2{時間|じかん}ぐらい{写真|しゃしん}を{撮|と}って、{山|やま}をおりました。{山|やま}に{行|い}って、{上|うえ}まで{登|のぼ}らないで{帰|かえ}ったのは{初|はじ}めてでした。でも、とてもいい{一日|いちにち}でした。\n{内村|うちむら}さんと{山|やま}に{行|い}って、{私|わたし}は②[[{山|やま}の{新|あたら}しい{楽|たの}しみ]]を{知|し}りました。また{一緒|いっしょ}に{山|やま}に{行|い}きたいと{思|おも}います。",
-          "passageTranslation": "Sở thích của tôi là leo núi. Niềm vui của tôi là vừa ngắm cảnh vừa ăn cơm trưa trên đỉnh núi cao nhất.\nTuần trước, khi nói chuyện với anh Uchimura — tiền bối ở công ty — tôi biết anh ấy cũng thích leo núi. Vì thế, chúng tôi quyết định cùng nhau đi đến ngọn núi mà tôi hay đi.\nCuối tuần, chúng tôi gặp nhau ở nhà ga gần núi rồi hướng về phía ngọn núi. Khi leo được khoảng 1 tiếng, anh Uchimura dừng lại nói: 'Có bông hoa hiếm đang nở kìa. Mình nghỉ ở đây một chút nhé?', nên chúng tôi quyết định dừng nghỉ.\nAnh Uchimura nói 'một chút' thế mà cứ chụp ảnh hoa mãi đến tận 12 giờ. Thế là chúng tôi ăn cơm hộp luôn ở đó. Tôi ① hơi thấy tiếc một chút. Vì tôi đã muốn ăn trên đỉnh núi cơ. Vừa ăn cơm hộp, anh Uchimura vừa cho tôi xem những bức ảnh anh ấy chụp. Vì chúng đẹp quá nên tôi cũng muốn chụp thử.\nSau bữa trưa, anh Uchimura chỉ cho tôi cách chụp hoa núi cho đẹp. Tôi cũng thử chụp một ít và thấy rất vui. Rồi chúng tôi chụp ảnh khoảng 2 tiếng rồi xuống núi. Đây là lần đầu tiên tôi đi leo núi mà không leo lên đỉnh đã về. Nhưng đó là một ngày thật tuyệt vời.\nĐi leo núi cùng anh Uchimura, tôi đã biết đến ② một niềm vui mới của việc đi núi. Tôi muốn lại được cùng anh ấy đi leo núi lần nữa.",
+          "passageTranslation": "Sở thích của tôi là leo núi. Niềm vui của tôi là vừa ngắm cảnh vừa ăn cơm trưa ở nơi cao nhất của ngọn núi.\nTuần trước, khi đang nói chuyện với anh Uchimura — tiền bối ở công ty — tôi biết được anh Uchimura cũng thích núi. Vì thế, chúng tôi đã có kế hoạch cùng nhau đi đến ngọn núi mà tôi thường đi.\nCuối tuần, chúng tôi gặp nhau ở nhà ga gần núi rồi hướng về phía ngọn núi. Khi leo được khoảng 1 tiếng, anh Uchimura dừng lại và nói: 'Có hoa hiếm đang nở nhỉ. Chúng ta nghỉ ở đây một chút không?', nên chúng tôi đã quyết định nghỉ.\nAnh Uchimura nói 'một chút' vậy mà cứ chụp ảnh hoa mãi nên đã đến 12 giờ mất. Vì vậy, chúng tôi đã ăn cơm hộp. Tôi ① hơi thấy tiếc. Vì tôi đã muốn ăn trên đỉnh núi. Vừa ăn cơm hộp, anh Uchimura vừa cho tôi xem những bức ảnh đã chụp. Vì rất đẹp nên tôi cũng muốn chụp thử.\nSau bữa trưa, anh Uchimura đã dạy cho tôi cách chụp hoa núi đẹp. Tôi cũng thử chụp một ít và thấy vui lên. Rồi chúng tôi chụp ảnh khoảng 2 tiếng rồi xuống núi. Đi núi mà không leo lên trên đỉnh đã về là lần đầu tiên. Nhưng đó là một ngày rất tốt đẹp.\nĐi núi cùng anh Uchimura, tôi đã biết ② niềm vui mới của núi. Tôi nghĩ muốn lại cùng đi núi lần nữa.",
           "questions": [
             {
               "id": "n4-2021-07-g-25",
@@ -1157,7 +1157,7 @@
               ],
               "answerIndex": 0,
               "answerSource": "official_key",
-              "translation": "Tại sao ① tác giả lại 'hơi thấy tiếc một chút'?",
+              "translation": "Tại sao ① lại 'hơi thấy tiếc'?",
               "explanation": "Ngay sau câu 「私は①ちょっと残念でした」 tác giả giải thích trực tiếp: 「山の上で食べたかったからです」 (Vì đã muốn ăn trên đỉnh núi cơ — do mải chụp hoa giữa chừng nên 12 giờ phải ăn luôn ở đó, không ăn được trên đỉnh núi). Chọn đáp án 1."
             },
             {
@@ -1179,7 +1179,7 @@
               ],
               "answerIndex": 3,
               "answerSource": "official_key",
-              "translation": "Trong bài có viết ② 'niềm vui mới của việc đi núi', đó là niềm vui như thế nào?",
+              "translation": "Trong bài có viết ② 'niềm vui mới của núi', đó là niềm vui như thế nào?",
               "explanation": "Trước đây niềm vui quen thuộc của tác giả là ngắm cảnh và ăn trưa trên đỉnh núi (đáp án 1, 2 — không phải niềm vui 'mới'). Lần này nhờ anh Uchimura dạy chụp ảnh hoa trên núi, tác giả thử chụp và thấy rất vui (「私も少し撮ってみて、楽しくなりました」). Vậy niềm vui mới là đáp án 4 (chụp ảnh hoa nở trên núi)."
             }
           ]
@@ -1191,7 +1191,7 @@
           "instructionVi": "Xem tờ 'Thông báo các lớp học quốc tế' của thành phố Yamakawa dưới đây và trả lời các câu hỏi 28, 29. Hãy chọn 1 đáp án đúng nhất.",
           "passage": "山川市 国際教室のお知らせ\n\n【おべんとうを作りましょう！】\n外国人と日本人。30人以内。\n子供を連れて来てもいいです。\n・時間：毎週（火）10:00〜12:30\n・場所：スーパー「みどり」4階\n・お金：1回500円\n\n【テニスをしましょう！】\n18歳以上の人。外国人15人以内、日本人15人以内。\n・時間：毎週（水）15:00〜18:00\n・場所：山川運動場\n・お金：1か月500円\n\n【ジョギングをしましょう！】\n15歳以上の外国人と日本人。\n子供を連れて来てもいいです。\n・時間：毎週（土）10:30〜12:00\n・集まる場所：山川公園入口\n・お金：ただです。\n\n【日本語で話しましょう！】\n15歳以上の人。外国人30人以内、日本人30人以内。\n・時間：毎週（日）14:00〜16:00\n・場所：山川市図書館3階\n・お金：1回100円",
           "passageRuby": "{山川市|やまかわし} {国際教室|こくさいきょうしつ}のお{知|し}らせ\n\n【おべんとうを{作|つく}りましょう！】\n{外国人|がいこくじん}と{日本人|にほんじん}。30{人以内|にんいない}。\n{子供|こども}を{連|つ}れて{来|き}てもいいです。\n・{時間|じかん}：{毎週|まいしゅう}（{火|か}）10:00〜12:30\n・{場所|ばしょ}：スーパー「みどり」4{階|かい}\n・お{金|かね}：1{回|かい}500{円|えん}\n\n【テニスをしましょう！】\n18{歳以上|さいいじょう}の{人|ひと}。{外国人|がいこくじん}15{人以内|にんいない}、{日本人|にほんじん}15{人以内|にんいない}。\n・{時間|じかん}：{毎週|まいしゅう}（{水|すい}）15:00〜18:00\n・{場所|ばしょ}：{山川運動場|やまかわうんどうじょう}\n・お{金|かね}：1か{月|げつ}500{円|えん}\n\n【ジョギングをしましょう！】\n15{歳以上|さいいじょう}の{外国人|がいこくじん}と{日本人|にほんじん}。\n{子供|こども}を{連|つ}れて{来|き}てもいいです。\n・{時間|じかん}：{毎週|まいしゅう}（{土|ど}）10:30〜12:00\n・{集|あつ}まる{場所|ばしょ}：{山川公園入口|やまかわこうえんいりぐち}\n・お{金|かね}：ただです。\n\n【{日本語|にほんご}で{話|はな}しましょう！】\n15{歳以上|さいいじょう}の{人|ひと}。{外国人|がいこくじん}30{人以内|にんいない}、{日本人|にほんじん}30{人以内|にんいない}。\n・{時間|じかん}：{毎週|まいしゅう}（{日|にち}）14:00〜16:00\n・{場所|ばしょ}：{山川市図書館|やまかわしとしょかん}3{階|かい}\n・お{金|かね}：1{回|かい}100{円|えん}",
-          "passageTranslation": "Thông báo các lớp học quốc tế thành phố Yamakawa\n\n【Cùng làm cơm hộp nào!】\nNgười nước ngoài và người Nhật. Trong vòng 30 người. Có thể dẫn theo trẻ em.\n・Thời gian: Thứ Ba hàng tuần 10:00〜12:30\n・Địa điểm: Tầng 4 siêu thị 'Midori'\n・Chi phí: 500 yên / 1 buổi\n\n【Cùng chơi tennis nào!】\nNgười từ 18 tuổi trở lên. Trong vòng 15 người nước ngoài, 15 người Nhật.\n・Thời gian: Thứ Tư hàng tuần 15:00〜18:00\n・Địa điểm: Sân vận động Yamakawa\n・Chi phí: 500 yên / 1 tháng\n\n【Cùng chạy bộ nào!】\nNgười nước ngoài và người Nhật từ 15 tuổi trở lên. Có thể dẫn theo trẻ em.\n・Thời gian: Thứ Bảy hàng tuần 10:30〜12:00\n・Địa điểm tập trung: Cổng công viên Yamakawa\n・Chi phí: Miễn phí.\n\n【Cùng nói chuyện bằng tiếng Nhật nào!】\nNgười từ 15 tuổi trở lên. Trong vòng 30 người nước ngoài, 30 người Nhật.\n・Thời gian: Chủ Nhật hàng tuần 14:00〜16:00\n・Địa điểm: Tầng 3 Thư viện thành phố Yamakawa\n・Chi phí: 100 yên / 1 buổi",
+          "passageTranslation": "Thông báo các lớp học quốc tế thành phố Yamakawa\n\n【Cùng làm cơm hộp nào!】\nNgười nước ngoài và người Nhật. Trong vòng 30 người.\nDẫn theo trẻ em đến cũng được.\n・Thời gian: Thứ Ba hàng tuần 10:00〜12:30\n・Địa điểm: Tầng 4 siêu thị 'Midori'\n・Chi phí: 500 yên / 1 lần\n\n【Cùng chơi tennis nào!】\nNgười từ 18 tuổi trở lên. Trong vòng 15 người nước ngoài, 15 người Nhật.\n・Thời gian: Thứ Tư hàng tuần 15:00〜18:00\n・Địa điểm: Sân vận động Yamakawa\n・Chi phí: 500 yên / 1 tháng\n\n【Cùng chạy bộ nào!】\nNgười nước ngoài và người Nhật từ 15 tuổi trở lên.\nDẫn theo trẻ em đến cũng được.\n・Thời gian: Thứ Bảy hàng tuần 10:30〜12:00\n・Địa điểm tập trung: Lối vào công viên Yamakawa\n・Chi phí: Miễn phí.\n\n【Cùng nói chuyện bằng tiếng Nhật nào!】\nNgười từ 15 tuổi trở lên. Trong vòng 30 người nước ngoài, 30 người Nhật.\n・Thời gian: Chủ Nhật hàng tuần 14:00〜16:00\n・Địa điểm: Tầng 3 Thư viện thành phố Yamakawa\n・Chi phí: 100 yên / 1 lần",
           "questions": [
             {
               "id": "n4-2021-07-g-28",

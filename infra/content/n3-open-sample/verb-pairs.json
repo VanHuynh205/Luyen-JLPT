@@ -1,0 +1,18 @@
+[
+ {
+  "id": "open-n3-verbpair-01",
+  "transitiveJa": "予定を変える",
+  "transitiveKana": "よていをかえる",
+  "intransitiveJa": "予定が変わる",
+  "intransitiveKana": "よていがかわる",
+  "meaning": "thay đổi lịch trình → lịch trình thay đổi"
+ },
+ {
+  "id": "open-n3-verbpair-02",
+  "transitiveJa": "資料を集める",
+  "transitiveKana": "しりょうをあつめる",
+  "intransitiveJa": "資料が集まる",
+  "intransitiveKana": "しりょうがあつまる",
+  "meaning": "thu thập tài liệu → tài liệu tập hợp lại"
+ }
+]

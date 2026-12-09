@@ -8,10 +8,6 @@ import {
 
 const PACK_OBJECT_PATH_RE = new Map<string, RegExp>([
   [
-    "audio-n4-exams",
-    /^n4\/(?:audio-n4-exams[-/.]|exams\/)[a-z0-9/_.-]{1,100}$/,
-  ],
-  [
     "audio-n4-vocab",
     /^n4\/(?:audio-n4-vocab[-/.]|vocab\/)[a-z0-9/_.-]{1,100}$/,
   ],

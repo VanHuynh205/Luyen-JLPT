@@ -1,0 +1,34 @@
+[
+ {
+  "id": "open-n3-conjugation-01",
+  "name": "Thể bị động",
+  "labelJa": "受身形",
+  "recognition": "Diễn tả chủ ngữ chịu tác động từ người hoặc sự việc khác",
+  "group1": "Chuyển đuôi cột う sang cột あ (う→わ) + れる",
+  "group2": "Bỏ る + られる",
+  "group3": "する → される, 来る → 来られる (こられる)",
+  "examplesG1": "呼ぶ → 呼ばれる, 書く → 書かれる",
+  "examplesG2": "調べる → 調べられる, 褒める → 褒められる",
+  "examplesG3": "確認する → 確認される",
+  "adjI": "Không chia thể bị động",
+  "adjNa": "Không chia thể bị động",
+  "noun": "Không chia thể bị động",
+  "exceptions": "Ở động từ nhóm II, hình thức bị động trùng với thể khả năng nên cần phân biệt qua ngữ cảnh."
+ },
+ {
+  "id": "open-n3-conjugation-02",
+  "name": "Thể sai khiến",
+  "labelJa": "使役形",
+  "recognition": "Diễn tả việc yêu cầu hoặc cho phép ai đó thực hiện hành động",
+  "group1": "Chuyển đuôi cột う sang cột あ (う→わ) + せる",
+  "group2": "Bỏ る + させる",
+  "group3": "する → させる, 来る → 来させる (こさせる)",
+  "examplesG1": "書く → 書かせる, 読む → 読ませる",
+  "examplesG2": "考える → 考えさせる",
+  "examplesG3": "参加する → 参加させる",
+  "adjI": "Không chia thể sai khiến",
+  "adjNa": "Không chia thể sai khiến",
+  "noun": "Không chia thể sai khiến",
+  "exceptions": "Với tha động từ, người thực hiện hành động thường đi với trợ từ に."
+ }
+]

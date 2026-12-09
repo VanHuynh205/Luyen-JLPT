@@ -20,6 +20,7 @@ import { Link } from "@tanstack/react-router";
 import { BookMarked, Search, TableProperties } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ConjugationDrawer } from "./ConjugationDrawer";
+import { DictSourceBadges } from "./DictSourceBadges";
 
 export const OPEN_GLOBAL_SEARCH_EVENT = "luyen:open-global-search";
 
@@ -135,6 +136,7 @@ export function GlobalSearchResults({
                 </Link>
               )}
             </div>
+            <DictSourceBadges hit={hit} />
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <SpeakButton

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   cpSync,
+  existsSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -18,6 +19,7 @@ const contentDir = fileURLToPath(new URL("../../content/n4/", import.meta.url));
 const datasetDir = fileURLToPath(
   new URL("../../dataset_n4_minnanihongo/jsonl/", import.meta.url),
 );
+const hasPersonalN4 = existsSync(contentDir) && existsSync(datasetDir);
 const dirs: string[] = [];
 function tempDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "verify-packs-"));
@@ -101,7 +103,7 @@ describe("verifyPack", () => {
   });
 });
 
-describe("verifyN4AgainstDataset", () => {
+describe.runIf(hasPersonalN4)("verifyN4AgainstDataset", () => {
   it("accepts the real N4 content and all dataset references", () => {
     expect(verifyN4AgainstDataset(n4Copy(), datasetDir)).toEqual([]);
   });

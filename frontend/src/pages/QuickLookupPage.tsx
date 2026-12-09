@@ -5,6 +5,7 @@ import { isQuickLookupOverlayWindow } from "@/adapters/native/windowContext";
 import { PitchBadge } from "@/components/audio/PitchBadge";
 import { SpeakButton } from "@/components/audio/SpeakButton";
 import { ConjugationDrawer } from "@/components/dictionary/ConjugationDrawer";
+import { DictSourceBadges } from "@/components/dictionary/DictSourceBadges";
 import { MinnaCrossLinks } from "@/components/lookup/MinnaCrossLinks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -71,7 +72,9 @@ function readInitialQueryFromLocation(): string {
   return "";
 }
 
-export function QuickLookupPage() {
+export function QuickLookupPage({
+  initialExtEntries,
+}: { initialExtEntries?: readonly DictEntry[] } = {}) {
   const { pack } = useContent();
   const isOverlayWindow = isQuickLookupOverlayWindow();
   const routeSearchStr = useRouterState({
@@ -86,7 +89,7 @@ export function QuickLookupPage() {
   const lastRouteQueryRef = useRef(routeQuery);
   const [extEntries, setExtEntries] = useState<
     readonly DictEntry[] | undefined
-  >(undefined);
+  >(initialExtEntries);
   const [conjugationTarget, setConjugationTarget] =
     useState<ConjugationTarget | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -342,6 +345,10 @@ export function QuickLookupPage() {
                             <span>Bài {hit.lesson}</span>
                           )}
                         </div>
+                        <DictSourceBadges
+                          hit={hit}
+                          disableExternalLinks={isOverlayWindow}
+                        />
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1">

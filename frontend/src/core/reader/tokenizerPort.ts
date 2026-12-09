@@ -25,6 +25,7 @@ export interface MorphemeToken {
   jlpt?: "n5" | "n4" | "n3" | "n2" | "n1";
   pitch?: number[];
   hasKanji: boolean;
+  ambiguousReadings?: string[];
 }
 
 export interface TokenizerPort {

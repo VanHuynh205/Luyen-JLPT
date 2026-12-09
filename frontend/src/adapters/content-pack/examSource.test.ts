@@ -1,9 +1,15 @@
 import "fake-indexeddb/auto";
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { miniPack } from "../../core/content/__fixtures__/mini-pack";
+import { type ContentPack, PACK_TABLES } from "../../core/content/types";
 import type { ExamDocument, ExamIndex } from "../../core/exam/types";
+import type { ProgressRow } from "../../core/progress";
+import type { SrsCardRecord, SrsReviewRecord } from "../../core/srs/types";
 import { db } from "../local-store/db";
+import { examStore } from "../local-store/exams";
 import { loadExamDocument, loadExamIndex } from "./examSource";
+import { loadPack } from "./packSource";
 
 function sampleExam(id = "n4-2024-12", title = "Đề N4 12/2024"): ExamDocument {
   return {
@@ -344,5 +350,206 @@ describe("examSource", () => {
       });
       vi.useRealTimers();
     }
+  });
+
+  it("maps SPA text/html 200 fallback to not-found for exam index and document while keeping 500 as network", async () => {
+    const htmlFetch = vi.fn(
+      async () =>
+        new Response("<!doctype html><html><body>SPA</body></html>", {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        }),
+    );
+    vi.stubGlobal("fetch", htmlFetch);
+
+    expect(await loadExamIndex("n4", "/packs")).toMatchObject({
+      ok: false,
+      error: { code: "not-found" },
+    });
+
+    const { index } = makeFixture(sampleExam());
+    expect(
+      await loadExamDocument("n4", index.exams[0], "/packs"),
+    ).toMatchObject({
+      ok: false,
+      error: { code: "not-found" },
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response("Internal Server Error", {
+            status: 500,
+            headers: { "Content-Type": "text/plain" },
+          }),
+      ),
+    );
+    expect(await loadExamIndex("n4", "/packs")).toMatchObject({
+      ok: false,
+      error: { code: "network" },
+    });
+  });
+
+  it("preserves upstream HTTP 503 network error when bundled fallback returns 200 text/html", async () => {
+    const { index } = makeFixture(sampleExam());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        if (url.startsWith("https://remote.test/")) {
+          return new Response("Service Unavailable", {
+            status: 503,
+            headers: { "Content-Type": "text/plain" },
+          });
+        }
+        return new Response("<!doctype html><html><body>SPA</body></html>", {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        });
+      }),
+    );
+
+    expect(
+      await loadExamIndex("n4", "https://remote.test/packs"),
+    ).toMatchObject({
+      ok: false,
+      error: { code: "network" },
+    });
+
+    expect(
+      await loadExamDocument("n4", index.exams[0], "https://remote.test/packs"),
+    ).toMatchObject({
+      ok: false,
+      error: { code: "network" },
+    });
+  });
+
+  it("short-circuits public-open exam reads without fetch, purges cached personal exams on profile switch, and preserves user data", async () => {
+    const exam = sampleExam();
+    const { body, sha256, index } = makeFixture(exam);
+    await examStore.cacheIndex(index);
+    await examStore.cacheExam(exam, sha256);
+
+    const progressRow: ProgressRow = {
+      owner: "user-1",
+      level: "n4",
+      kind: "card_status",
+      id: "v001",
+      known: true,
+      updatedAt: "2026-12-08T10:00:00.000Z",
+    };
+    const srsCard: SrsCardRecord = {
+      owner: "user-1",
+      level: "n4",
+      cardType: "vocab",
+      itemId: "v001",
+      state: 2,
+      stability: 4.5,
+      difficulty: 5.1,
+      reps: 3,
+      lapses: 0,
+      dueAt: "2026-12-12T10:00:00.000Z",
+      lastReviewAt: "2026-12-08T10:00:00.000Z",
+      updatedAt: "2026-12-08T10:00:00.000Z",
+    };
+    const srsReview: SrsReviewRecord = {
+      id: "rev-exam-1",
+      owner: "user-1",
+      level: "n4",
+      cardType: "vocab",
+      itemId: "v001",
+      rating: 3,
+      stateBefore: 1,
+      stateAfter: 2,
+      stabilityAfter: 4.5,
+      difficultyAfter: 5.1,
+      durationMs: 1200,
+      reviewedAt: "2026-12-08T10:00:00.000Z",
+    };
+    const attempt = {
+      id: "attempt-1",
+      owner: "user-1",
+      level: "n4" as const,
+      examId: exam.id,
+      status: "completed" as const,
+      attemptNumber: 1,
+      startedAt: "2026-12-08T10:00:00.000Z",
+      completedAt: "2026-12-08T10:30:00.000Z",
+      updatedAt: "2026-12-08T10:30:00.000Z",
+      totalScore: 1,
+      totalQuestions: 1,
+      sections: [],
+      answers: { [`${exam.id}-q1`]: 0 },
+    };
+    await db.progress.put(progressRow);
+    await db.srsCards.put(srsCard);
+    await db.srsReviews.put(srsReview);
+    await db.examAttempts.put(attempt);
+
+    // Switch same origin to public-open pack
+    const publicPack: ContentPack = structuredClone(miniPack);
+    publicPack.manifest.profile = "public-open";
+    const responses = new Map<string, string>([
+      [
+        "/packs/index.json",
+        JSON.stringify({
+          profile: "public-open",
+          levels: [
+            {
+              level: "n4",
+              version: "1.0.0",
+              path: "n4/1.0.0",
+              profile: "public-open",
+            },
+          ],
+        }),
+      ],
+    ]);
+    for (const table of PACK_TABLES) {
+      const json = JSON.stringify(publicPack[table]);
+      publicPack.manifest.sha256[table] = createHash("sha256")
+        .update(json)
+        .digest("hex");
+      const file = table === "verbPairs" ? "verb-pairs" : table;
+      responses.set(`/packs/n4/1.0.0/${file}.json`, json);
+    }
+    responses.set(
+      "/packs/n4/1.0.0/manifest.json",
+      JSON.stringify(publicPack.manifest),
+    );
+    responses.set(`/packs/n4/exams/${exam.id}.json`, body);
+    mockFetch(responses);
+
+    expect((await loadPack("n4", "/packs")).ok).toBe(true);
+    expect(await db.examPacks.count()).toBe(0);
+    expect(await db.settings.get("examIndex:n4")).toBeUndefined();
+
+    // Even without VITE_PACK_PROFILE, stored public-open profile blocks exam fetch & cache
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    expect(await loadExamIndex("n4", "/packs")).toEqual({
+      ok: true,
+      value: { level: "n4", version: "1.0.0", exams: [] },
+    });
+    expect(await loadExamDocument("n4", index.exams[0], "/packs")).toEqual({
+      ok: false,
+      error: {
+        code: "not-found",
+        detail: "Public open build does not bundle copyrighted exams.",
+      },
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // User study data remains 100% intact
+    expect(await db.examAttempts.toArray()).toEqual([attempt]);
+    expect(await db.progress.toArray()).toEqual([progressRow]);
+    expect(await db.srsCards.toArray()).toEqual([srsCard]);
+    expect(await db.srsReviews.toArray()).toEqual([srsReview]);
   });
 });

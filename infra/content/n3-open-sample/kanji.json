@@ -1,0 +1,62 @@
+[
+ {
+  "id": "open-n3-kanji-01",
+  "kanji": "確",
+  "hanViet": "XÁC",
+  "onyomi": [
+   "カク"
+  ],
+  "kunyomi": [
+   "たしか",
+   "たしかめる"
+  ],
+  "meaning": "chắc chắn, xác thực",
+  "lessons": [
+   "1"
+  ]
+ },
+ {
+  "id": "open-n3-kanji-02",
+  "kanji": "認",
+  "hanViet": "NHẬN",
+  "onyomi": [
+   "ニン"
+  ],
+  "kunyomi": [
+   "みとめる"
+  ],
+  "meaning": "công nhận, nhận biết",
+  "lessons": [
+   "1"
+  ]
+ },
+ {
+  "id": "open-n3-kanji-03",
+  "kanji": "節",
+  "hanViet": "TIẾT",
+  "onyomi": [
+   "セツ",
+   "セチ"
+  ],
+  "kunyomi": [
+   "ふし"
+  ],
+  "meaning": "mùa, tiết chế, đốt",
+  "lessons": [
+   "2"
+  ]
+ },
+ {
+  "id": "open-n3-kanji-04",
+  "kanji": "約",
+  "hanViet": "ƯỚC",
+  "onyomi": [
+   "ヤク"
+  ],
+  "kunyomi": [],
+  "meaning": "ước hẹn, tiết giảm, khoảng",
+  "lessons": [
+   "2"
+  ]
+ }
+]

@@ -35,7 +35,7 @@
    {
     "japanese": "どこに行くんですか。",
     "reading": "どこに{行|い}くんですか。",
-    "meaning": "Bạn sẽ đi đâu vậy?"
+    "meaning": "Bạn đi đâu vậy?"
    }
   ]
  },
@@ -112,7 +112,7 @@
    {
     "japanese": "時間がないんですが、あとで電話してもいいですか。",
     "reading": "{時間|じかん}がないんですが、あとで{電話|でんわ}してもいいですか。",
-    "meaning": "Tôi đang bận, lát nữa gọi lại được không?"
+    "meaning": "Tôi không có thời gian, lát nữa tôi gọi điện được không?"
    }
   ]
  },
@@ -132,7 +132,7 @@
    {
     "japanese": "生け花を習いたいんですが、いい先生を紹介していただけませんか。",
     "reading": "{生|い}け{花|ばな}を{習|なら}いたいんですが、いい{先生|せんせい}を{紹介|しょうかい}していただけませんか。",
-    "meaning": "Tôi muốn học cắm hoa. Anh/chị có thể giới thiệu một giáo viên giỏi cho tôi được không?"
+    "meaning": "Tôi muốn học cắm hoa, anh/chị có thể giới thiệu cho tôi một giáo viên giỏi được không?"
    }
   ]
  },
@@ -152,7 +152,7 @@
    {
     "japanese": "日本でおいしい料理を食べたいんですが、何を食べたらいいですか。",
     "reading": "{日本|にほん}でおいしい{料理|りょうり}を{食|た}べたいんですが、{何|なに}を{食|た}べたらいいですか。",
-    "meaning": "Tôi muốn ăn món ngon ở Nhật. Tôi nên ăn món gì?"
+    "meaning": "Tôi muốn ăn món ngon ở Nhật, tôi nên ăn gì?"
    }
   ]
  },
@@ -292,7 +292,7 @@
    {
     "japanese": "音楽を聴きながら走ります。",
     "reading": "{音楽|おんがく}を{聴|き}きながら{走|はし}ります。",
-    "meaning": "Tôi vừa chạy vừa nghe nhạc."
+    "meaning": "Tôi vừa nghe nhạc vừa chạy."
    }
   ]
  },
@@ -326,7 +326,7 @@
    {
     "japanese": "いつもバスで会社へ行っています。",
     "reading": "いつもバスで{会社|かいしゃ}へ{行|い}っています。",
-    "meaning": "Tôi thường xuyên đi làm bằng xe buýt."
+    "meaning": "Tôi luôn đi đến công ty bằng xe buýt."
    }
   ]
  },
@@ -346,7 +346,7 @@
    {
     "japanese": "このアパートは広いし、駅から近いし、それに安いです。",
     "reading": "このアパートは{広|ひろ}いし、{駅|えき}から{近|ちか}いし、それに{安|やす}いです。",
-    "meaning": "Căn hộ này rộng, gần ga, lại rẻ."
+    "meaning": "Căn hộ này vừa rộng, vừa gần ga, thêm nữa lại rẻ."
    }
   ]
  },
@@ -363,7 +363,7 @@
    {
     "japanese": "今、資料を読んでいます。",
     "reading": "{今|いま}、{資料|しりょう}を{読|よ}んでいます。",
-    "meaning": "Tôi đang đọc tài liệu."
+    "meaning": "Bây giờ tôi đang đọc tài liệu."
    }
   ]
  },
@@ -403,7 +403,7 @@
    {
     "japanese": "どうしてここを選んだんですか。静かだし、家賃も安いからです。",
     "reading": "どうしてここを{選|えら}んだんですか。{静|しず}かだし、{家賃|やちん}も{安|やす}いからです。",
-    "meaning": "Vì sao bạn chọn chỗ này? Vì yên tĩnh, tiền thuê cũng rẻ."
+    "meaning": "Tại sao bạn chọn chỗ này vậy? Vì vừa yên tĩnh, tiền thuê nhà cũng rẻ."
    }
   ]
  },
@@ -593,7 +593,7 @@
    {
     "japanese": "国に帰ったら、友達に会おうと思っています。",
     "reading": "{国|くに}に{帰|かえ}ったら、{友達|ともだち}に{会|あ}おうと{思|おも}っています。",
-    "meaning": "Tôi định gặp bạn bè khi về nước."
+    "meaning": "Khi về nước, tôi đang định gặp bạn bè."
    }
   ]
  },
@@ -737,7 +737,7 @@
    {
     "japanese": "飛行機の時間に間に合わないかもしれません。",
     "reading": "{飛行機|ひこうき}の{時間|じかん}に{間|ま}に{合|あ}わないかもしれません。",
-    "meaning": "Có thể tôi sẽ không kịp chuyến bay."
+    "meaning": "Có thể tôi sẽ không kịp giờ máy bay."
    }
   ]
  },
@@ -788,7 +788,7 @@
    {
     "japanese": "早く逃げろ。",
     "reading": "{早|はや}く{逃|に}げろ。",
-    "meaning": "Chạy mau!"
+    "meaning": "Chạy trốn mau!"
    }
   ]
  },
@@ -862,7 +862,7 @@
    {
     "japanese": "「徐行」は何と読みますか。「じょこう」と読みます。",
     "reading": "「{徐行|じょこう}」は{何|なん}と{読|よ}みますか。「じょこう」と{読|よ}みます。",
-    "meaning": "Chữ 徐行 đọc thế nào? Đọc là じょこう."
+    "meaning": "Chữ 徐行 đọc là gì? Đọc là じょこう."
    }
   ]
  },
@@ -902,7 +902,7 @@
    {
     "japanese": "皆さんに今晩のパーティーに行けないと伝えていただけませんか。",
     "reading": "{皆|みな}さんに{今晩|こんばん}のパーティーに{行|い}けないと{伝|つた}えていただけませんか。",
-    "meaning": "Anh/chị nhắn với mọi người giúp tôi rằng tôi không dự tiệc tối nay được không?"
+    "meaning": "Anh/chị nhắn lại với mọi người giúp tôi rằng tôi không thể đi tiệc tối nay được không?"
    }
   ]
  },
@@ -922,7 +922,7 @@
    {
     "japanese": "マリアさんは明日生け花を習うと言っていました。",
     "reading": "マリアさんは{明日|あした}{生|い}け{花|ばな}を{習|なら}うと{言|い}っていました。",
-    "meaning": "Maria nói rằng ngày mai cô ấy sẽ học cắm hoa."
+    "meaning": "Maria đã nói rằng ngày mai cô ấy sẽ học cắm hoa."
    }
   ]
  },
@@ -958,7 +958,7 @@
    {
     "japanese": "仕事が終わったあとで、食事します。",
     "reading": "{仕事|しごと}が{終|お}わったあとで、{食事|しょくじ}します。",
-    "meaning": "Tôi sẽ ăn sau khi xong việc."
+    "meaning": "Sau khi công việc kết thúc, tôi sẽ ăn cơm."
    }
   ]
  },
@@ -1026,7 +1026,7 @@
    {
     "japanese": "ゲームをしないで、日本語を勉強します。",
     "reading": "ゲームをしないで、{日本語|にほんご}を{勉強|べんきょう}します。",
-    "meaning": "Tôi học tiếng Nhật thay vì chơi game."
+    "meaning": "Tôi không chơi game mà học tiếng Nhật."
    }
   ]
  },
@@ -1063,7 +1063,7 @@
    {
     "japanese": "新しい車を買いたいんですが、どんな車を買えばいいですか。",
     "reading": "{新|あたら}しい{車|くるま}を{買|か}いたいんですが、どんな{車|くるま}を{買|か}えばいいですか。",
-    "meaning": "Tôi muốn mua xe mới. Tôi nên mua loại xe nào?"
+    "meaning": "Tôi muốn mua xe mới, tôi nên mua loại xe nào?"
    }
   ]
  },
@@ -1083,7 +1083,7 @@
    {
     "japanese": "きれいな海なら、ニャチャンがいいですよ。",
     "reading": "きれいな{海|うみ}なら、ニャチャンがいいですよ。",
-    "meaning": "Nếu muốn biển đẹp thì Nha Trang hợp đấy."
+    "meaning": "Nếu là biển đẹp thì Nha Trang tốt đấy."
    }
   ]
  },
@@ -1120,7 +1120,7 @@
    {
     "japanese": "駅に着いたら、電話してください。",
     "reading": "{駅|えき}に{着|つ}いたら、{電話|でんわ}してください。",
-    "meaning": "Khi đến ga, hãy gọi cho tôi."
+    "meaning": "Khi đến ga, hãy gọi điện."
    }
   ]
  },
@@ -1192,7 +1192,7 @@
    {
     "japanese": "メールが使えるようになりました。",
     "reading": "メールが{使|つか}えるようになりました。",
-    "meaning": "Tôi đã biết dùng email."
+    "meaning": "Tôi đã có thể dùng email."
    }
   ]
  },
@@ -1333,7 +1333,7 @@
    {
     "japanese": "飛行機はライト兄弟によって発明されました。",
     "reading": "{飛行機|ひこうき}はライト{兄弟|きょうだい}によって{発明|はつめい}されました。",
-    "meaning": "Máy bay do anh em nhà Wright phát minh."
+    "meaning": "Máy bay được phát minh bởi anh em nhà Wright."
    }
   ]
  },
@@ -1351,7 +1351,7 @@
    {
     "japanese": "この机は木で作られています。お酒は米から作られます。",
     "reading": "この{机|つくえ}は{木|き}で{作|つく}られています。お{酒|さけ}は{米|こめ}から{作|つく}られます。",
-    "meaning": "Chiếc bàn này làm bằng gỗ. Rượu được làm từ gạo."
+    "meaning": "Chiếc bàn này được làm bằng gỗ. Rượu được làm từ gạo."
    }
   ]
  },
@@ -1370,7 +1370,7 @@
    {
     "japanese": "映画を見るのは楽しいです。",
     "reading": "{映画|えいが}を{見|み}るのは{楽|たの}しいです。",
-    "meaning": "Xem phim rất vui."
+    "meaning": "Việc xem phim thì vui."
    }
   ]
  },
@@ -1479,7 +1479,7 @@
    {
     "japanese": "練習すればするほど、上手になります。",
     "reading": "{練習|れんしゅう}すればするほど、{上手|じょうず}になります。",
-    "meaning": "Càng luyện tập càng tiến bộ."
+    "meaning": "Càng luyện tập càng trở nên giỏi hơn."
    }
   ]
  },
@@ -1496,7 +1496,7 @@
    {
     "japanese": "姉に子どもが生まれて、うれしいです。",
     "reading": "{姉|あね}に{子|こ}どもが{生|う}まれて、うれしいです。",
-    "meaning": "Chị tôi sinh con nên tôi rất vui."
+    "meaning": "Chị tôi sinh con nên tôi vui."
    }
   ]
  },
@@ -1514,7 +1514,7 @@
    {
     "japanese": "犬がうるさくて、本が読めません。",
     "reading": "{犬|いぬ}がうるさくて、{本|ほん}が{読|よ}めません。",
-    "meaning": "Con chó ồn quá nên tôi không đọc sách được."
+    "meaning": "Con chó ồn nên tôi không đọc sách được."
    }
   ]
  },
@@ -1568,7 +1568,7 @@
    {
     "japanese": "明日までに申し込まなくてはいけません。",
     "reading": "{明日|あした}までに{申|もう}し{込|こ}まなくてはいけません。",
-    "meaning": "Phải đăng ký trước hạn ngày mai."
+    "meaning": "Phải đăng ký chậm nhất vào ngày mai."
    }
   ]
  },
@@ -1714,7 +1714,7 @@
    {
     "japanese": "私は部長に帽子をいただきました。",
     "reading": "{私|わたし}は{部長|ぶちょう}に{帽子|ぼうし}をいただきました。",
-    "meaning": "Tôi được trưởng phòng tặng một chiếc mũ."
+    "meaning": "Tôi đã nhận một chiếc mũ từ trưởng phòng."
    }
   ]
  },
@@ -1801,7 +1801,7 @@
    {
     "japanese": "申込書の書き方を教えてくださいませんか。",
     "reading": "{申込書|もうしこみしょ}の{書|か}き{方|かた}を{教|おし}えてくださいませんか。",
-    "meaning": "Anh/chị chỉ giúp tôi cách điền đơn được không?"
+    "meaning": "Anh/chị chỉ giúp tôi cách viết đơn đăng ký được không?"
    }
   ]
  },
@@ -1854,7 +1854,7 @@
    {
     "japanese": "これはお皿を洗うのに使います。",
     "reading": "これはお{皿|さら}を{洗|あら}うのに{使|つか}います。",
-    "meaning": "Cái này dùng để rửa bát."
+    "meaning": "Cái này dùng để rửa đĩa."
    }
   ]
  },
@@ -1995,7 +1995,7 @@
    {
     "japanese": "音を小さくします。",
     "reading": "{音|おと}を{小|ちい}さくします。",
-    "meaning": "Tôi vặn nhỏ âm thanh."
+    "meaning": "Tôi giảm nhỏ âm thanh."
    }
   ]
  },
@@ -2029,7 +2029,7 @@
    {
     "japanese": "雨がやんでほしいです。",
     "reading": "{雨|あめ}がやんでほしいです。",
-    "meaning": "Tôi mong trời tạnh."
+    "meaning": "Tôi mong mưa tạnh."
    }
   ]
  },
@@ -2103,7 +2103,7 @@
    {
     "japanese": "ちょうど今からご飯を食べるところです。",
     "reading": "ちょうど{今|いま}からご{飯|はん}を{食|た}べるところです。",
-    "meaning": "Tôi vừa chuẩn bị ăn cơm."
+    "meaning": "Ngay bây giờ tôi vừa đúng lúc sắp ăn cơm."
    }
   ]
  },
@@ -2137,7 +2137,7 @@
    {
     "japanese": "たった今、来たところです。",
     "reading": "たった{今|いま}、{来|き}たところです。",
-    "meaning": "Tôi vừa tới đây xong."
+    "meaning": "Ngay lúc này tôi vừa mới tới xong."
    }
   ]
  },
@@ -2510,7 +2510,7 @@
    {
     "japanese": "道が分かりませんでした。そこで、駅員に聞きました。",
     "reading": "{道|みち}が{分|わ}かりませんでした。そこで、{駅員|えきいん}に{聞|き}きました。",
-    "meaning": "Tôi không biết đường nên hỏi nhân viên nhà ga."
+    "meaning": "Tôi không biết đường. Vì vậy, tôi đã hỏi nhân viên nhà ga."
    }
   ]
  },
@@ -2631,7 +2631,7 @@
    {
     "japanese": "少しずつ寒くなってきました。これからもっと寒くなっていきます。",
     "reading": "{少|すこ}しずつ{寒|さむ}くなってきました。これからもっと{寒|さむ}くなっていきます。",
-    "meaning": "Trời đã lạnh dần lên. Từ giờ trời sẽ còn lạnh hơn."
+    "meaning": "Trời đã lạnh dần từng chút một. Từ giờ trời sẽ còn lạnh dần thêm nữa."
    }
   ]
  },

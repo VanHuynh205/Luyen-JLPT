@@ -18,6 +18,13 @@ import { buildExams, verifyExams } from "./exams";
 import { buildPacks, verifyPacks } from "./packs";
 
 const infra = fileURLToPath(new URL("../../", import.meta.url));
+const hasPersonalN4 =
+  existsSync(join(infra, "content/n4/VERSION")) &&
+  existsSync(join(infra, "dataset_n4_minnanihongo/jsonl"));
+const isCi =
+  /^(?:true|1)$/i.test(process.env.CI ?? "") ||
+  /^true$/i.test(process.env.GITHUB_ACTIONS ?? "");
+const canRunPersonal = hasPersonalN4 && !isCi;
 let root: string;
 
 function makeExam(
@@ -244,20 +251,69 @@ describe("buildExams & verifyExams", () => {
     expect(() => buildExams(root)).toThrow();
   });
 
-  it("integrates with buildPacks and verifyPacks when dataset_n4_exams/exams exists", () => {
-    for (const dir of ["content", "dataset_n4_minnanihongo/jsonl"]) {
-      cpSync(join(infra, dir), join(root, "infra", dir), { recursive: true });
-    }
+  it("rejects mismatched expectedExamCount or expectedTotalQuestions in verifyExams", () => {
+    writeSourceExam(makeExam("n4-2024-12", 2024, 12, true));
+    buildExams(root);
+
+    expect(() =>
+      verifyExams(root, { expectedExamCount: 1, expectedTotalQuestions: 3 }),
+    ).not.toThrow();
+    expect(() =>
+      verifyExams(root, { expectedExamCount: 9, expectedTotalQuestions: 3 }),
+    ).toThrow(/expected 9 exams/i);
+    expect(() =>
+      verifyExams(root, { expectedExamCount: 1, expectedTotalQuestions: 719 }),
+    ).toThrow(/expected 719 total/i);
+  });
+
+  it.runIf(canRunPersonal)(
+    "integrates with buildPacks and verifyPacks in personal-study when dataset_n4_exams/exams exists",
+    () => {
+      for (const dir of ["content", "dataset_n4_minnanihongo/jsonl"]) {
+        cpSync(join(infra, dir), join(root, "infra", dir), { recursive: true });
+      }
+      writeSourceExam(makeExam("n4-2024-12", 2024, 12, false));
+
+      buildPacks(root, {
+        profile: "personal-study",
+        experimental: false,
+        allowPartial: true,
+      });
+      verifyPacks(root, { profile: "personal-study", allowPartial: true });
+
+      expect(
+        existsSync(join(root, "frontend/public/packs/n4/exams/index.json")),
+      ).toBe(true);
+      expect(
+        existsSync(join(root, "infra/packs/n4/exams/n4-2024-12.json")),
+      ).toBe(true);
+    },
+  );
+
+  it("skips exam datasets in public-open and cleans stale exam packs", () => {
+    cpSync(
+      join(infra, "content/n4-open-sample"),
+      join(root, "infra/content/n4-open-sample"),
+      { recursive: true },
+    );
+    cpSync(
+      join(infra, "content/n3-open-sample"),
+      join(root, "infra/content/n3-open-sample"),
+      { recursive: true },
+    );
     writeSourceExam(makeExam("n4-2024-12", 2024, 12, false));
 
-    buildPacks(root, false);
-    verifyPacks(root);
-
+    buildExams(root);
     expect(
       existsSync(join(root, "frontend/public/packs/n4/exams/index.json")),
     ).toBe(true);
-    expect(existsSync(join(root, "infra/packs/n4/exams/n4-2024-12.json"))).toBe(
-      true,
+
+    buildPacks(root, { profile: "public-open" });
+    verifyPacks(root, { profile: "public-open" });
+
+    expect(existsSync(join(root, "frontend/public/packs/n4/exams"))).toBe(
+      false,
     );
+    expect(existsSync(join(root, "infra/packs/n4/exams"))).toBe(false);
   });
 });

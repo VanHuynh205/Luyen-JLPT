@@ -1,14 +1,21 @@
 import type { ExtensionPackId } from "../../core/extensions/types";
-import type {
-  KanjiVgEntry,
-  KanjiVgPack,
-  StrokeIndexEntry,
+import {
+  type KanjiVgEntry,
+  type KanjiVgPack,
+  MAX_KANJI_STROKES,
+  type StrokeIndexEntry,
 } from "../../core/kanji/kanjivgTypes";
+import {
+  type DrawnStroke,
+  MAX_POINTS_PER_STROKE,
+  normalizeDrawnStrokes,
+} from "../../core/kanji/strokeMatcher";
 import { validateKanjiVgEntry } from "../../core/kanji/svgSanitizer";
 import { extensionPackStore } from "./index";
 
 const KANJIVG_PACK_IDS: readonly ExtensionPackId[] = [
   "kanjivg-n4",
+  "kanjivg-n3",
   "kanjivg-joyo",
 ];
 
@@ -20,19 +27,81 @@ interface CachedPack {
 
 const packCache = new Map<ExtensionPackId, CachedPack | null>();
 
-function isValidStrokeIndexEntry(raw: unknown): raw is StrokeIndexEntry {
+const EXPECTED_STROKE_SAMPLES = 16;
+
+function clampInt100(value: number): number {
+  const rounded = Math.round(value);
+  if (rounded < 0) return 0;
+  if (rounded > 100) return 100;
+  return rounded;
+}
+
+function isBboxIntCoord(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= 100
+  );
+}
+
+function isValidStrokeIndexEntry(
+  raw: unknown,
+  isBbox100: boolean,
+): raw is StrokeIndexEntry {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return false;
   }
   const candidate = raw as Record<string, unknown>;
-  return (
-    typeof candidate.kanji === "string" &&
-    candidate.kanji.length > 0 &&
-    typeof candidate.strokeCount === "number" &&
-    Number.isInteger(candidate.strokeCount) &&
-    candidate.strokeCount >= 1 &&
-    Array.isArray(candidate.vectors)
-  );
+  if (
+    typeof candidate.kanji !== "string" ||
+    candidate.kanji.length === 0 ||
+    typeof candidate.strokeCount !== "number" ||
+    !Number.isInteger(candidate.strokeCount) ||
+    candidate.strokeCount < 1 ||
+    candidate.strokeCount > MAX_KANJI_STROKES ||
+    !Array.isArray(candidate.vectors) ||
+    candidate.vectors.length !== candidate.strokeCount
+  ) {
+    return false;
+  }
+  for (const stroke of candidate.vectors) {
+    if (!Array.isArray(stroke)) {
+      return false;
+    }
+    if (isBbox100) {
+      if (stroke.length !== EXPECTED_STROKE_SAMPLES) {
+        return false;
+      }
+      for (const pt of stroke) {
+        if (
+          !Array.isArray(pt) ||
+          pt.length !== 2 ||
+          !isBboxIntCoord(pt[0]) ||
+          !isBboxIntCoord(pt[1])
+        ) {
+          return false;
+        }
+      }
+    } else {
+      if (stroke.length < 2 || stroke.length > MAX_POINTS_PER_STROKE) {
+        return false;
+      }
+      for (const pt of stroke) {
+        if (
+          !Array.isArray(pt) ||
+          pt.length !== 2 ||
+          typeof pt[0] !== "number" ||
+          typeof pt[1] !== "number" ||
+          !Number.isFinite(pt[0]) ||
+          !Number.isFinite(pt[1])
+        ) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
 }
 
 async function loadPack(packId: ExtensionPackId): Promise<CachedPack | null> {
@@ -64,9 +133,31 @@ async function loadPack(packId: ExtensionPackId): Promise<CachedPack | null> {
     }
   }
 
-  const strokeIndex = Array.isArray(rawPack.strokeIndex)
-    ? rawPack.strokeIndex.filter(isValidStrokeIndexEntry)
-    : [];
+  const isBbox100 = rawPack.coordSpace === "bbox-100";
+  const strokeIndex: StrokeIndexEntry[] = [];
+  if (Array.isArray(rawPack.strokeIndex)) {
+    for (const rawItem of rawPack.strokeIndex) {
+      if (!isValidStrokeIndexEntry(rawItem, isBbox100)) continue;
+      if (isBbox100) {
+        strokeIndex.push(rawItem);
+        continue;
+      }
+      const normalized = normalizeDrawnStrokes(
+        rawItem.vectors as DrawnStroke[],
+        EXPECTED_STROKE_SAMPLES,
+      ).map((stroke) =>
+        stroke.map(([x, y]) => [clampInt100(x), clampInt100(y)]),
+      );
+      const normalizedEntry: StrokeIndexEntry = {
+        kanji: rawItem.kanji,
+        strokeCount: rawItem.strokeCount,
+        vectors: normalized,
+      };
+      if (isValidStrokeIndexEntry(normalizedEntry, true)) {
+        strokeIndex.push(normalizedEntry);
+      }
+    }
+  }
 
   const next: CachedPack = { key: cacheKey, entries, strokeIndex };
   packCache.set(packId, next);
