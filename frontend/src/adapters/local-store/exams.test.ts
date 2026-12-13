@@ -1,11 +1,12 @@
 import "fake-indexeddb/auto";
 import Dexie from "dexie";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ExamAttemptRecord,
   ExamDocument,
   ExamIndex,
 } from "../../core/exam/types";
+import * as examValidate from "../../core/exam/validate";
 import { db } from "./db";
 import { examStore } from "./exams";
 import { progressStore } from "./progress";
@@ -620,5 +621,70 @@ describe("examStore", () => {
     };
     await examStore.saveAttemptProgress(guestAttempt);
     expect(await progressStore.listPending("guest", 10)).toEqual([]);
+  });
+
+  it("serves warm getCachedExam hits from RAM cache without redundant validation and clears on clearCachedExams", async () => {
+    const exam = sampleExam("n4-2024-07");
+    const sha = "c".repeat(64);
+    const validateSpy = vi.spyOn(examValidate, "validateExamDocument");
+    const dbGetSpy = vi.spyOn(db.examPacks, "get");
+
+    try {
+      await examStore.cacheExam(exam, sha);
+      validateSpy.mockClear();
+      dbGetSpy.mockClear();
+
+      // Warm RAM hit with matching sha256 skips both IDB read and validateExamDocument
+      const warmHit = await examStore.getCachedExam("n4", exam.id, sha);
+      expect(warmHit).toEqual(exam);
+      expect(validateSpy).not.toHaveBeenCalled();
+      expect(dbGetSpy).toHaveBeenCalledTimes(1);
+
+      // Calling without expectedSha256 reads row sha256 then hits RAM cache without re-validating
+      const noShaHit = await examStore.getCachedExam("n4", exam.id);
+      expect(noShaHit).toEqual(exam);
+      expect(validateSpy).not.toHaveBeenCalled();
+
+      // Different sha256 misses RAM cache and returns null
+      expect(
+        await examStore.getCachedExam("n4", exam.id, "d".repeat(64)),
+      ).toBeNull();
+
+      // clearCachedExams purges both RAM cache and IndexedDB
+      await examStore.clearCachedExams();
+      expect(await examStore.getCachedExam("n4", exam.id, sha)).toBeNull();
+      expect(await db.examPacks.count()).toBe(0);
+    } finally {
+      validateSpy.mockRestore();
+      dbGetSpy.mockRestore();
+    }
+  });
+
+  it("evicts RAM exam cache when db.examPacks is directly deleted, updated, or cleared", async () => {
+    const exam = sampleExam("n4-2024-12");
+    const sha = "e".repeat(64);
+    await examStore.cacheExam(exam, sha);
+    expect(await examStore.getCachedExam("n4", exam.id, sha)).toEqual(exam);
+
+    // Direct db.examPacks.delete must evict RAM cache
+    await db.examPacks.delete(["n4", exam.id]);
+    expect(await examStore.getCachedExam("n4", exam.id, sha)).toBeNull();
+
+    // Direct db.examPacks.update must evict stale RAM cache
+    await examStore.cacheExam(exam, sha);
+    const updatedExam = { ...exam, title: "Đề N4 12/2024 (Updated)" };
+    const newSha = "f".repeat(64);
+    await db.examPacks.update(["n4", exam.id], {
+      exam: updatedExam,
+      sha256: newSha,
+    });
+    expect(await examStore.getCachedExam("n4", exam.id, sha)).toBeNull();
+    expect(await examStore.getCachedExam("n4", exam.id, newSha)).toEqual(
+      updatedExam,
+    );
+
+    // Direct db.examPacks.clear (e.g. during profile purge) must evict RAM cache
+    await db.examPacks.clear();
+    expect(await examStore.getCachedExam("n4", exam.id, newSha)).toBeNull();
   });
 });

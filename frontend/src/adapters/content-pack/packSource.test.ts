@@ -26,11 +26,14 @@ import {
   resolveNativeContentPackBaseUrl,
 } from "./nativeOrigin";
 import {
+  clearVerifiedPackCache,
   effectiveExpectedProfile,
   expectedBuildProfile,
+  listAvailableLevelMeta,
   listAvailableLevels,
   loadPack,
 } from "./packSource";
+import { clearReadIndexCache } from "./packTransport";
 
 function fixture(
   version: string,
@@ -91,6 +94,7 @@ function servePack(
 }
 
 function mockFetch(responses: Map<string, string>, htmlIndex?: string) {
+  clearReadIndexCache();
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string | URL | Request) => {
@@ -124,6 +128,8 @@ async function cache(
 }
 
 beforeEach(async () => {
+  clearReadIndexCache();
+  clearVerifiedPackCache();
   tauriMock.isTauri.mockReturnValue(false);
   vi.stubGlobal("navigator", { onLine: true });
   await db.packs.clear();
@@ -160,6 +166,7 @@ describe("content pack source", () => {
     expect(await listAvailableLevels()).toEqual(["n4", "n3"]);
     expect(await loadPack("n4")).toEqual({ ok: true, value: pack });
     responses.set(indexUrl, JSON.stringify({ levels: [index.levels[0]] }));
+    clearReadIndexCache();
     expect(await listAvailableLevels()).toEqual(["n4"]);
   });
 
@@ -1250,5 +1257,412 @@ describe("content pack source", () => {
     mockFetch(servePack("/packs", personalN4));
     expect((await loadPack("n4", "/packs?rev=1")).ok).toBe(false);
     expect((await loadPack("n4", "/packs/#local")).ok).toBe(false);
+  });
+
+  it("returns levels, hasExamsByLevel, profile, and sourceKey from listAvailableLevelMeta and reuses cached index", async () => {
+    const pack = fixture("1.0.0", { level: "n4", profile: "personal-study" });
+    const responses = servePack("/packs", pack);
+    responses.set(
+      "/packs/index.json",
+      JSON.stringify({
+        profile: "personal-study",
+        levels: [
+          {
+            level: "n4",
+            version: "1.0.0",
+            path: "n4/1.0.0",
+            profile: "personal-study",
+            hasExams: true,
+          },
+          {
+            level: "n5",
+            version: "1.0.0",
+            path: "n5/1.0.0",
+            profile: "personal-study",
+            hasExams: false,
+          },
+          {
+            level: "n3",
+            version: "1.0.0",
+            path: "n3/1.0.0",
+            profile: "personal-study",
+          },
+        ],
+      }),
+    );
+    mockFetch(responses);
+
+    expect(await listAvailableLevelMeta("/packs")).toEqual({
+      levels: ["n4", "n5", "n3"],
+      hasExamsByLevel: { n4: true, n5: false },
+      profile: "personal-study",
+      sourceKey: "/packs",
+    });
+
+    // Consecutive loadPack reuses cached index.json (no extra index fetch)
+    expect(await loadPack("n4", "/packs")).toEqual({ ok: true, value: pack });
+    const indexCalls = vi
+      .mocked(fetch)
+      .mock.calls.filter(([input]) => String(input).endsWith("/index.json"));
+    expect(indexCalls).toHaveLength(1);
+  });
+
+  it("deduplicates concurrent Dexie verifications and skips redundant SHA-256 on repeated RAM-cached reads", async () => {
+    const pack = fixture("1.0.0");
+    await cache(pack);
+    clearVerifiedPackCache();
+    mockFetch(new Map());
+
+    const digestSpy = vi.spyOn(crypto.subtle, "digest");
+    const [first, second] = await Promise.all([
+      loadPack("n4", "/packs"),
+      loadPack("n4", "/packs"),
+    ]);
+    expect(first).toEqual({ ok: true, value: pack });
+    expect(second).toEqual({ ok: true, value: pack });
+    expect(digestSpy).toHaveBeenCalledTimes(1);
+
+    // Subsequent read hits RAM cache with 0 additional SHA-256 calls
+    expect(await loadPack("n4", "/packs")).toEqual({ ok: true, value: pack });
+    expect(digestSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns verified cache immediately with preferCache while updating in the background", async () => {
+    const old = fixture("1.0.0", { vocabMeaning: "nghĩa cũ" });
+    const newer = fixture("1.1.0", { vocabMeaning: "nghĩa mới" });
+    await cache(old);
+
+    const newerResponses = servePack("/packs", newer);
+    let releaseIndex!: () => void;
+    const indexGate = new Promise<void>((resolve) => {
+      releaseIndex = resolve;
+    });
+    clearReadIndexCache();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        if (url === "/packs/index.json") {
+          await indexGate;
+        }
+        const body = newerResponses.get(url);
+        if (body === undefined) throw new TypeError(`Offline: ${url}`);
+        return new Response(body, { status: 200 });
+      }),
+    );
+
+    const onBackgroundUpdate = vi.fn();
+    const immediate = await loadPack("n4", "/packs", {
+      preferCache: true,
+      onBackgroundUpdate,
+    });
+    expect(immediate).toEqual({ ok: true, value: old });
+    expect(onBackgroundUpdate).not.toHaveBeenCalled();
+
+    releaseIndex();
+    await vi.waitFor(() => {
+      expect(onBackgroundUpdate).toHaveBeenCalledWith(newer);
+    });
+    expect((await db.packs.get(["n4", "1.1.0"]))?.pack).toEqual(newer);
+  });
+
+  it("omits hasExams from mismatched bundled public-open fallback while personal-study is cached offline", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+    const personalN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+      vocabMeaning: "Minna cá nhân",
+    });
+
+    mockFetch(servePack(remoteBase, personalN4));
+    expect(await loadPack("n4")).toEqual({ ok: true, value: personalN4 });
+
+    // Offline native: bundled index has profile=public-open and hasExams=false
+    vi.stubGlobal("navigator", { onLine: false });
+    const bundledResponses = new Map<string, string>([
+      [
+        "/packs/index.json",
+        JSON.stringify({
+          profile: "public-open",
+          levels: [
+            {
+              level: "n4",
+              version: "1.0.0",
+              path: "n4/1.0.0",
+              profile: "public-open",
+              hasExams: false,
+            },
+            {
+              level: "n3",
+              version: "1.0.0",
+              path: "n3/1.0.0",
+              profile: "public-open",
+              hasExams: false,
+            },
+          ],
+        }),
+      ],
+    ]);
+    mockFetch(bundledResponses);
+
+    const meta = await listAvailableLevelMeta();
+    expect(meta.levels).toEqual(["n4", "n3"]);
+    expect(meta.profile).toBe("personal-study");
+    expect(meta.hasExamsByLevel).toEqual({});
+    expect(meta.hasExamsByLevel.n4).toBeUndefined();
+  });
+
+  it("notifies late onBackgroundUpdate subscribers attached to an already in-flight SWR refresh", async () => {
+    const old = fixture("1.0.0", { vocabMeaning: "nghĩa cũ" });
+    const newer = fixture("1.1.0", { vocabMeaning: "nghĩa mới" });
+    await cache(old);
+
+    const newerResponses = servePack("/packs", newer);
+    let releaseIndex!: () => void;
+    const indexGate = new Promise<void>((resolve) => {
+      releaseIndex = resolve;
+    });
+    clearReadIndexCache();
+    const fetchSpy = vi.fn(async (input: string | URL | Request) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      if (url === "/packs/index.json") {
+        await indexGate;
+      }
+      const body = newerResponses.get(url);
+      if (body === undefined) throw new TypeError(`Offline: ${url}`);
+      return new Response(body, { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const firstSubscriber = vi.fn();
+    const secondSubscriber = vi.fn();
+
+    const first = await loadPack("n4", "/packs", {
+      preferCache: true,
+      onBackgroundUpdate: firstSubscriber,
+    });
+    expect(first).toEqual({ ok: true, value: old });
+
+    // Caller switches away and returns while background refresh is still in-flight
+    const second = await loadPack("n4", "/packs", {
+      preferCache: true,
+      onBackgroundUpdate: secondSubscriber,
+    });
+    expect(second).toEqual({ ok: true, value: old });
+
+    releaseIndex();
+    await vi.waitFor(() => {
+      expect(firstSubscriber).toHaveBeenCalledWith(newer);
+      expect(secondSubscriber).toHaveBeenCalledWith(newer);
+    });
+
+    const indexCalls = fetchSpy.mock.calls.filter(([input]) =>
+      String(input).endsWith("/index.json"),
+    );
+    expect(indexCalls).toHaveLength(1);
+  });
+
+  it("runs one automatic follow-up background refresh when clearReadIndexCache is called before an in-flight refresh fails", async () => {
+    const old = fixture("1.0.0", { vocabMeaning: "nghĩa cũ" });
+    const newer = fixture("1.1.0", { vocabMeaning: "nghĩa mới" });
+    await cache(old);
+
+    const newerResponses = servePack("/packs", newer);
+    let releaseFirstIndex!: () => void;
+    const firstIndexGate = new Promise<void>((resolve) => {
+      releaseFirstIndex = resolve;
+    });
+    let indexAttempt = 0;
+
+    clearReadIndexCache();
+    const fetchSpy = vi.fn(async (input: string | URL | Request) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      if (url === "/packs/index.json") {
+        indexAttempt += 1;
+        if (indexAttempt === 1) {
+          await firstIndexGate;
+          throw new TypeError("Offline: /packs/index.json");
+        }
+      }
+      const body = newerResponses.get(url);
+      if (body === undefined) throw new TypeError(`Offline: ${url}`);
+      return new Response(body, { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const firstSubscriber = vi.fn();
+    const secondSubscriber = vi.fn();
+
+    const first = await loadPack("n4", "/packs", {
+      preferCache: true,
+      onBackgroundUpdate: firstSubscriber,
+    });
+    expect(first).toEqual({ ok: true, value: old });
+
+    // Reconnect / retry clears index cache while the initial background refresh is still in-flight
+    clearReadIndexCache();
+    const second = await loadPack("n4", "/packs", {
+      preferCache: true,
+      onBackgroundUpdate: secondSubscriber,
+    });
+    expect(second).toEqual({ ok: true, value: old });
+
+    // Initial attempt fails -> exactly one fresh follow-up refresh runs and notifies all subscribers
+    releaseFirstIndex();
+    await vi.waitFor(() => {
+      expect(firstSubscriber).toHaveBeenCalledWith(newer);
+      expect(secondSubscriber).toHaveBeenCalledWith(newer);
+    });
+
+    const indexCalls = fetchSpy.mock.calls.filter(([input]) =>
+      String(input).endsWith("/index.json"),
+    );
+    expect(indexCalls).toHaveLength(2);
+    expect(firstSubscriber).toHaveBeenCalledTimes(1);
+    expect(secondSubscriber).toHaveBeenCalledTimes(1);
+    expect((await db.packs.get(["n4", "1.1.0"]))?.pack).toEqual(newer);
+  });
+
+  it("runs one follow-up refresh comparing against v2 and delivers v3 when clearReadIndexCache is called while v2 is in-flight", async () => {
+    const v1 = fixture("1.0.0", { vocabMeaning: "nghĩa v1" });
+    const v2 = fixture("1.1.0", { vocabMeaning: "nghĩa v2" });
+    const v3 = fixture("1.2.0", { vocabMeaning: "nghĩa v3" });
+    await cache(v1);
+
+    const v2Responses = servePack("/packs", v2);
+    const v3Responses = servePack("/packs", v3);
+    let releaseFirstIndex!: () => void;
+    const firstIndexGate = new Promise<void>((resolve) => {
+      releaseFirstIndex = resolve;
+    });
+    let indexAttempt = 0;
+
+    clearReadIndexCache();
+    const fetchSpy = vi.fn(async (input: string | URL | Request) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      if (url === "/packs/index.json") {
+        indexAttempt += 1;
+        if (indexAttempt === 1) {
+          await firstIndexGate;
+          const body = v2Responses.get(url);
+          if (body === undefined) throw new TypeError(`Offline: ${url}`);
+          return new Response(body, { status: 200 });
+        }
+        const body = v3Responses.get(url);
+        if (body === undefined) throw new TypeError(`Offline: ${url}`);
+        return new Response(body, { status: 200 });
+      }
+      const body = v3Responses.get(url) ?? v2Responses.get(url);
+      if (body === undefined) throw new TypeError(`Offline: ${url}`);
+      return new Response(body, { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const onBackgroundUpdate = vi.fn();
+    const immediate = await loadPack("n4", "/packs", {
+      preferCache: true,
+      onBackgroundUpdate,
+    });
+    expect(immediate).toEqual({ ok: true, value: v1 });
+    expect(onBackgroundUpdate).not.toHaveBeenCalled();
+
+    // Reconnect invalidates index cache while the v2 refresh is still in-flight
+    clearReadIndexCache();
+
+    // v2 finishes and succeeds -> follow-up refresh runs once, compares against v2, and delivers v3
+    releaseFirstIndex();
+    await vi.waitFor(() => {
+      expect(onBackgroundUpdate).toHaveBeenCalledTimes(2);
+    });
+
+    expect(onBackgroundUpdate.mock.calls).toEqual([[v2], [v3]]);
+    const indexCalls = fetchSpy.mock.calls.filter(([input]) =>
+      String(input).endsWith("/index.json"),
+    );
+    expect(indexCalls).toHaveLength(2);
+    expect((await db.packs.get(["n4", "1.1.0"]))?.pack).toEqual(v2);
+    expect((await db.packs.get(["n4", "1.2.0"]))?.pack).toEqual(v3);
+  });
+
+  it("does not re-download or re-notify v2 when a post-invalidation follow-up sees v2 is still latest", async () => {
+    const v1 = fixture("1.0.0", { vocabMeaning: "nghĩa v1" });
+    const v2 = fixture("1.1.0", { vocabMeaning: "nghĩa v2" });
+    await cache(v1);
+
+    const v2Responses = servePack("/packs", v2);
+    let releaseFirstIndex!: () => void;
+    const firstIndexGate = new Promise<void>((resolve) => {
+      releaseFirstIndex = resolve;
+    });
+    let indexAttempt = 0;
+
+    clearReadIndexCache();
+    const fetchSpy = vi.fn(async (input: string | URL | Request) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      if (url === "/packs/index.json") {
+        indexAttempt += 1;
+        if (indexAttempt === 1) {
+          await firstIndexGate;
+        }
+      }
+      const body = v2Responses.get(url);
+      if (body === undefined) throw new TypeError(`Offline: ${url}`);
+      return new Response(body, { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const onBackgroundUpdate = vi.fn();
+    expect(
+      await loadPack("n4", "/packs", {
+        preferCache: true,
+        onBackgroundUpdate,
+      }),
+    ).toEqual({ ok: true, value: v1 });
+
+    clearReadIndexCache();
+    releaseFirstIndex();
+
+    await vi.waitFor(() => {
+      const indexCalls = fetchSpy.mock.calls.filter(([input]) =>
+        String(input).endsWith("/index.json"),
+      );
+      expect(indexCalls).toHaveLength(2);
+    });
+    // Flush any pending microtasks from the follow-up refresh
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(onBackgroundUpdate).toHaveBeenCalledTimes(1);
+    expect(onBackgroundUpdate).toHaveBeenCalledWith(v2);
+    const v2ManifestCalls = fetchSpy.mock.calls.filter(([input]) =>
+      String(input).endsWith("/n4/1.1.0/manifest.json"),
+    );
+    expect(v2ManifestCalls).toHaveLength(1);
   });
 });

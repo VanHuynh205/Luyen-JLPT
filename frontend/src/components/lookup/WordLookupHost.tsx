@@ -1,3 +1,4 @@
+import { useAuth } from "@/adapters/auth/session";
 import { notebookStore } from "@/adapters/local-store/notebooks";
 import { srsStore } from "@/adapters/local-store/srs";
 import { PitchBadge } from "@/components/audio/PitchBadge";
@@ -471,6 +472,7 @@ export function WordLookupHost({
   const isViewportMobile = useIsMobile();
   const isMobile = forceMobile ?? isViewportMobile;
   const owner = useNotebookOwner();
+  const { authReady = true, waitForAuthReady } = useAuth();
   const { pack, level } = useContent();
   const cache = useQueryClient();
   const [conjugationOpen, setConjugationOpen] = useState(false);
@@ -478,7 +480,12 @@ export function WordLookupHost({
   const [savingCloze, setSavingCloze] = useState(false);
 
   const query = selection?.surface ?? "";
-  const { hits } = useGlobalSearch(query, 6, selection?.reading);
+  const { hits } = useGlobalSearch(
+    query,
+    6,
+    selection?.reading,
+    Boolean(selection),
+  );
 
   const selectionKey = selection
     ? `${selection.surface}:${selection.offsetHint ?? 0}`
@@ -551,16 +558,19 @@ export function WordLookupHost({
     if (savingNotebook) return;
     setSavingNotebook(true);
     try {
+      const settledOwner = authReady ? owner : await waitForAuthReady();
       await saveLookupToNotebook({
-        owner,
+        owner: settledOwner,
         selection,
         primaryHit,
         primary,
         reading,
         hanViet,
       });
-      void cache.invalidateQueries({ queryKey: ["notebooks", owner] });
-      void cache.invalidateQueries({ queryKey: ["notebook-items", owner] });
+      void cache.invalidateQueries({ queryKey: ["notebooks", settledOwner] });
+      void cache.invalidateQueries({
+        queryKey: ["notebook-items", settledOwner],
+      });
       toast.success(
         `Đã lưu "${primary}" vào sổ tay "${DEFAULT_LOOKUP_NOTEBOOK_TITLE}".`,
       );
@@ -575,8 +585,9 @@ export function WordLookupHost({
     if (savingCloze) return;
     setSavingCloze(true);
     try {
+      const settledOwner = authReady ? owner : await waitForAuthReady();
       const notebookId = await ensureDefaultNotebook(
-        owner,
+        settledOwner,
         DEFAULT_CLOZE_NOTEBOOK_TITLE,
         "Thẻ Cloze điền khuyết khai thác 1 chạm từ bài đọc, ví dụ ngữ pháp và đề thi.",
       );
@@ -587,14 +598,16 @@ export function WordLookupHost({
         reading,
         hanViet,
       });
-      await notebookStore.upsertItem(owner, item);
+      await notebookStore.upsertItem(settledOwner, item);
       await srsStore.ensureCard(
-        { owner, level },
+        { owner: settledOwner, level },
         { cardType: "cloze", itemId: dedupeKey },
       );
-      void cache.invalidateQueries({ queryKey: ["notebooks", owner] });
-      void cache.invalidateQueries({ queryKey: ["notebook-items", owner] });
-      void cache.invalidateQueries({ queryKey: ["srs", owner, level] });
+      void cache.invalidateQueries({ queryKey: ["notebooks", settledOwner] });
+      void cache.invalidateQueries({
+        queryKey: ["notebook-items", settledOwner],
+      });
+      void cache.invalidateQueries({ queryKey: ["srs", settledOwner, level] });
       toast.success("Đã tạo thẻ Cloze và xếp lịch ôn FSRS.");
     } catch {
       toast.error("Không tạo được thẻ Cloze.");

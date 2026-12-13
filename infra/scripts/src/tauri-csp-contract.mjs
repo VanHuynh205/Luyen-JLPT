@@ -181,6 +181,7 @@ export function validateTauriCspConfig(csp, options = {}) {
 
       const allowedTokens = new Set([
         "'self'",
+        "blob:",
         "ipc:",
         ...(options.platform === "desktop"
           ? ["http://ipc.localhost"]

@@ -2,27 +2,36 @@ import {
   isKanjiVgInstalled,
   loadKanjiVgEntry,
 } from "@/adapters/extensions/kanjivgSource";
-import { useExtensionPackVersion } from "@/adapters/extensions/packEvents";
+import {
+  getKanjiVgMutationVersion,
+  subscribeKanjiVgMutations,
+} from "@/adapters/extensions/packEvents";
 import type { KanjiVgEntry } from "@/core/kanji/kanjivgTypes";
 import { useQuery } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
 
 export function useKanjiVg(kanji: string): {
   entry: KanjiVgEntry | null;
   installed: boolean;
   loading: boolean;
 } {
-  const packVersion = useExtensionPackVersion();
+  const kanjivgRevision = useSyncExternalStore(
+    subscribeKanjiVgMutations,
+    getKanjiVgMutationVersion,
+    getKanjiVgMutationVersion,
+  );
   const query = useQuery({
-    queryKey: ["kanjivg", kanji, packVersion],
+    queryKey: ["kanjivg", kanji, kanjivgRevision],
     enabled: Boolean(kanji),
     networkMode: "always",
     staleTime: Number.POSITIVE_INFINITY,
     queryFn: async () => {
-      const [installed, entry] = await Promise.all([
-        isKanjiVgInstalled(),
-        loadKanjiVgEntry(kanji),
-      ]);
-      return { installed, entry };
+      const installed = await isKanjiVgInstalled();
+      if (!installed) {
+        return { installed: false, entry: null };
+      }
+      const entry = await loadKanjiVgEntry(kanji);
+      return { installed: true, entry };
     },
   });
 

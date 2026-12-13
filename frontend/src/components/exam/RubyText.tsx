@@ -5,7 +5,7 @@ import {
 } from "@/core/exam/adaptiveRuby";
 import { parseRubyText } from "@/core/exam/ruby";
 import { cn } from "@/lib/utils";
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 
 const UNDERLINE_CLASS =
   "underline decoration-primary/70 decoration-2 underline-offset-4";
@@ -27,7 +27,7 @@ export function RubyText({
   furiganaMode = "always",
   mastered,
 }: RubyTextProps) {
-  const segments = parseRubyText(text);
+  const segments = useMemo(() => parseRubyText(text), [text]);
   const [peekedKeys, setPeekedKeys] = useState<ReadonlySet<string>>(
     () => new Set(),
   );

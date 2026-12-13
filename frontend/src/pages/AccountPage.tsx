@@ -31,16 +31,22 @@ import {
 } from "@/core/progress/activity";
 import { useContent } from "@/hooks/useContent";
 import { useFuriganaPreference } from "@/hooks/useFuriganaPreference";
-import { useMotionPreference } from "@/hooks/useMotionPreference";
+import {
+  type QualityPreference,
+  useMotionPreference,
+} from "@/hooks/useMotionPreference";
 import { useDueSrsCount } from "@/hooks/useSrs";
 import {
   type ThemePreference,
   useThemePreference,
 } from "@/hooks/useThemePreference";
+import { getCorridorGateById } from "@/scene/corridorMap";
 import { getVersion } from "@tauri-apps/api/app";
 import { isTauri } from "@tauri-apps/api/core";
 import { Monitor, Moon, RefreshCw, Sun } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
+
+const ACCOUNT_GATE = getCorridorGateById("account");
 
 type Mode = "login" | "signup" | "reset";
 const modes: Record<Mode, string> = {
@@ -66,22 +72,46 @@ const FURIGANA_OPTIONS: ReadonlyArray<{ value: FuriganaMode; label: string }> =
     { value: "off", label: "Ẩn" },
   ];
 
+const QUALITY_OPTIONS: ReadonlyArray<{
+  value: QualityPreference;
+  label: string;
+}> = [
+  { value: "auto", label: "Tự động" },
+  { value: "high", label: "Cao" },
+  { value: "eco", label: "Tiết kiệm pin" },
+  { value: "static2d", label: "Tĩnh 2D" },
+];
+
 function MotionSettingsCard() {
   const { level } = useContent();
   const { furiganaMode, setFuriganaMode } = useFuriganaPreference(level);
-  const { setPreference, mode, osReduced, webglSupported, lowPerf } =
-    useMotionPreference();
+  const {
+    setPreference,
+    setQualityPreference,
+    qualityPreference,
+    mode,
+    osReduced,
+    webglSupported,
+    lowPerf,
+  } = useMotionPreference();
   const { preference: themePreference, setPreference: setThemePreference } =
     useThemePreference();
   const effectsEnabled = mode !== "reduced";
 
-  const helperText = osReduced
-    ? "Đang tắt theo cài đặt Giảm chuyển động của thiết bị."
-    : !effectsEnabled
-      ? "Đã tắt chuyển động 3D; lật thẻ chuyển sang mờ dần nhẹ nhàng."
-      : webglSupported === false || lowPerf
-        ? "Thiết bị đang dùng ảnh tĩnh thay cho cảnh 3D để đảm bảo mượt mà."
-        : "Hiển thị bàn học 3D, lật thẻ và chuyển cảnh mượt.";
+  const helperText =
+    qualityPreference === "eco"
+      ? "Đang dùng chế độ Tiết kiệm pin: tắt cảnh 3D, hiển thị ảnh nền 2D hành lang Torii và giữ chuyển cảnh nhẹ."
+      : qualityPreference === "static2d"
+        ? "Đang dùng chế độ Tĩnh 2D: hiển thị ảnh nền 2D hành lang Torii và tắt cảnh 3D."
+        : osReduced && !effectsEnabled
+          ? "Thiết bị đang bật Giảm chuyển động nên cảnh 3D tạm tắt. Bật công tắc để mở cảnh 3D ngay trong ứng dụng."
+          : osReduced && effectsEnabled
+            ? "Đang bật cảnh 3D theo lựa chọn của bạn (bỏ qua Giảm chuyển động của thiết bị)."
+            : !effectsEnabled
+              ? "Đã tắt chuyển động 3D; lật thẻ chuyển sang mờ dần nhẹ nhàng."
+              : webglSupported === false || lowPerf
+                ? "Thiết bị đang dùng ảnh tĩnh thay cho cảnh 3D để đảm bảo mượt mà."
+                : "Hiển thị hành lang 3D 10 cổng Torii, lật thẻ và chuyển cảnh mượt.";
 
   return (
     <section
@@ -160,12 +190,49 @@ function MotionSettingsCard() {
           id="account-motion-switch"
           data-ocid="account.motion.switch"
           checked={effectsEnabled}
-          disabled={osReduced}
-          onCheckedChange={(checked) =>
-            setPreference(checked ? "full" : "reduced")
-          }
+          onCheckedChange={(checked) => {
+            setPreference(checked ? "full" : "reduced");
+            if (checked && qualityPreference === "static2d") {
+              setQualityPreference("auto");
+            }
+          }}
         />
       </div>
+      <fieldset className="mt-4 space-y-2.5 border-t pt-4">
+        <legend className="text-sm font-medium text-foreground">
+          Chất lượng cảnh 3D
+        </legend>
+        <p className="text-xs text-muted-foreground">
+          Tự động và Cao hiển thị hành lang 3D. Tiết kiệm pin tắt cảnh 3D và
+          dùng ảnh nền 2D hành lang Torii để giảm hao pin (vẫn giữ chuyển cảnh
+          nhẹ). Tĩnh 2D dùng ảnh nền 2D tĩnh.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {QUALITY_OPTIONS.map((option) => (
+            <Button
+              key={option.value}
+              type="button"
+              variant={
+                qualityPreference === option.value ? "default" : "outline"
+              }
+              aria-pressed={qualityPreference === option.value}
+              data-ocid={`account.quality.${option.value}.button`}
+              className="min-h-11 min-w-11"
+              onClick={() => {
+                setQualityPreference(option.value);
+                if (
+                  (option.value === "auto" || option.value === "high") &&
+                  !effectsEnabled
+                ) {
+                  setPreference("full");
+                }
+              }}
+            >
+              {option.label}
+            </Button>
+          ))}
+        </div>
+      </fieldset>
     </section>
   );
 }
@@ -173,11 +240,14 @@ function MotionSettingsCard() {
 export default function AccountPage() {
   const {
     session,
+    authReady,
+    waitForAuthReady,
     recovering,
     callbackError,
     clearCallbackError,
     finishRecovery,
   } = useAuth();
+  const ready = authReady !== false;
   const [mode, setMode] = useState<Mode>("login");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -269,11 +339,38 @@ export default function AccountPage() {
   return (
     <section
       data-ocid="account.page"
-      className="mx-auto max-w-xl space-y-6 px-4 py-12"
+      className="mx-auto max-w-xl space-y-6 px-4 py-12 md:py-14"
     >
-      <h1 className="font-display text-3xl font-semibold">Tài khoản</h1>
+      <header
+        data-ocid="account.header"
+        className="washi-header-panel space-y-2 rounded-2xl border p-5 shadow-subtle"
+      >
+        <p
+          data-ocid="account.gate.badge"
+          className="washi-floating-badge inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+        >
+          <span>Cổng {ACCOUNT_GATE.number}</span>
+          <span aria-hidden="true" className="opacity-65">
+            ·
+          </span>
+          <span className="font-jp" lang="ja">
+            {ACCOUNT_GATE.hengaku}
+          </span>
+          <span aria-hidden="true" className="opacity-65">
+            ·
+          </span>
+          <span>{ACCOUNT_GATE.labelVi}</span>
+        </p>
+        <h1 className="font-display text-3xl font-semibold text-foreground">
+          Tài khoản &amp; Cài đặt
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Quản lý tài khoản đồng bộ tiến độ và tùy chỉnh giao diện, Furigana,
+          mục tiêu học mỗi ngày.
+        </p>
+      </header>
       {(notice || callbackError) && (
-        <output className="block rounded-lg border border-border bg-muted px-4 py-3 text-sm text-foreground">
+        <output className="washi-surface block rounded-lg border border-border bg-card px-4 py-3 text-sm text-foreground shadow-subtle">
           {notice || callbackError}
         </output>
       )}
@@ -376,7 +473,7 @@ export default function AccountPage() {
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
+          <div className="washi-control-bar flex flex-wrap gap-2 rounded-xl border p-2 shadow-subtle">
             {(Object.keys(modes) as Mode[]).map((option) => (
               <Button
                 type="button"
@@ -474,6 +571,7 @@ export default function AccountPage() {
           <Button
             disabled={busy}
             variant="outline"
+            className="bg-card"
             onClick={() => void run(signInWithGoogle)}
           >
             Tiếp tục với Google
@@ -481,7 +579,11 @@ export default function AccountPage() {
         </>
       )}
 
-      <StudyGoalSettingsCard owner={session?.user.id ?? GUEST_OWNER} />
+      <StudyGoalSettingsCard
+        owner={session?.user.id ?? GUEST_OWNER}
+        authReady={ready}
+        waitForAuthReady={waitForAuthReady}
+      />
       <StudyReminderSettingsCard />
       <QuickLookupSettingsCard />
       <MotionSettingsCard />
@@ -623,10 +725,19 @@ function StudyReminderSettingsCard() {
   );
 }
 
-function StudyGoalSettingsCard({ owner }: { owner: string }) {
+function StudyGoalSettingsCard({
+  owner,
+  authReady,
+  waitForAuthReady,
+}: {
+  owner: string;
+  authReady: boolean;
+  waitForAuthReady: () => Promise<string>;
+}) {
   const [goal, setGoal] = useState<number>(DEFAULT_DAILY_GOAL);
 
   useEffect(() => {
+    if (!authReady) return;
     let active = true;
     void db.settings
       .get(`dailyGoal:${owner}`)
@@ -643,13 +754,17 @@ function StudyGoalSettingsCard({ owner }: { owner: string }) {
     return () => {
       active = false;
     };
-  }, [owner]);
+  }, [owner, authReady]);
 
   const selectGoal = (next: number) => {
     setGoal(next);
-    void db.settings
-      .put({ key: `dailyGoal:${owner}`, value: next })
-      .catch(() => undefined);
+    void (async () => {
+      const settledOwner = authReady ? owner : await waitForAuthReady();
+      await db.settings.put({
+        key: `dailyGoal:${settledOwner}`,
+        value: next,
+      });
+    })().catch(() => undefined);
   };
 
   return (
@@ -674,6 +789,7 @@ function StudyGoalSettingsCard({ owner }: { owner: string }) {
             type="button"
             variant={goal === option ? "default" : "outline"}
             aria-pressed={goal === option}
+            disabled={!authReady}
             data-ocid={`account.daily_goal.${option}.button`}
             className="min-h-11 min-w-16 tabular-nums"
             onClick={() => selectGoal(option)}

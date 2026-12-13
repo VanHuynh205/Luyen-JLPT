@@ -1,4 +1,5 @@
 import { useAuth } from "@/adapters/auth/session";
+import { CorridorGateRail } from "@/components/CorridorGateRail";
 import { LevelSwitcher } from "@/components/LevelSwitcher";
 import { SignInPrompt } from "@/components/SignInPrompt";
 import { SyncIndicator } from "@/components/SyncIndicator";
@@ -7,6 +8,8 @@ import {
   openGlobalSearch,
 } from "@/components/dictionary/GlobalSearchDialog";
 import { PageTransition } from "@/components/motion/PageTransition";
+import { CorridorDestinationBadge } from "@/components/scene/CorridorDestinationBadge";
+import { SceneModeNotice } from "@/components/scene/SceneModeNotice";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -18,6 +21,10 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useContent } from "@/hooks/useContent";
 import { useExamTimedLock } from "@/hooks/useExamTimedLock";
+import { prefetchExamIndex } from "@/hooks/useExams";
+import { TORII_GATES, getCorridorGateById } from "@/scene/corridorMap";
+import { useCorridorRoute } from "@/scene/corridorRouteStore";
+import { QueryClientContext } from "@tanstack/react-query";
 import { Link, Outlet, useMatch } from "@tanstack/react-router";
 import {
   BarChart3,
@@ -34,19 +41,16 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
-const NAV_ITEMS = [
-  { to: "/", label: "Trang chủ", id: "home", exact: true },
-  { to: "/tu-vung", label: "Từ vựng", id: "vocabulary", exact: false },
-  { to: "/kanji", label: "Kanji", id: "kanji", exact: false },
-  { to: "/ngu-phap", label: "Ngữ pháp", id: "grammar", exact: false },
-  { to: "/doc-hieu", label: "Đọc hiểu", id: "reading", exact: false },
-  { to: "/tu-doc", label: "Tự đọc", id: "reader", exact: false },
-  { to: "/luyen-de", label: "Luyện đề", id: "exam", exact: false },
-  { to: "/so-tay", label: "Sổ tay", id: "notebooks", exact: false },
-  { to: "/tien-do", label: "Tiến độ", id: "progress", exact: false },
-] as const;
+const HOME_GATE = getCorridorGateById("home");
+const VOCAB_GATE = getCorridorGateById("vocabulary");
+const KANJI_GATE = getCorridorGateById("kanji");
+const GRAMMAR_GATE = getCorridorGateById("grammar");
+const READING_GATE = getCorridorGateById("reading");
+const READER_GATE = getCorridorGateById("reader");
+const EXAM_GATE = getCorridorGateById("exam");
+const PROGRESS_GATE = getCorridorGateById("progress");
 
 type MobileMenuKey = "study" | "exam";
 
@@ -82,13 +86,13 @@ type MobileTabItem =
       items: ReadonlyArray<MobileMenuSubLink>;
     };
 
-const MOBILE_TABS: ReadonlyArray<MobileTabItem> = [
+export const MOBILE_TABS: ReadonlyArray<MobileTabItem> = [
   {
     kind: "link",
-    to: "/",
-    label: "Trang chủ",
+    to: HOME_GATE.path as "/",
+    label: HOME_GATE.labelVi,
     id: "home",
-    exact: true,
+    exact: HOME_GATE.exactNav,
     icon: Home,
   },
   {
@@ -99,23 +103,23 @@ const MOBILE_TABS: ReadonlyArray<MobileTabItem> = [
     icon: BookOpen,
     items: [
       {
-        id: "vocabulary",
-        to: "/tu-vung",
-        label: "Từ vựng",
+        id: VOCAB_GATE.id,
+        to: VOCAB_GATE.path as "/tu-vung",
+        label: VOCAB_GATE.labelVi,
         hint: "Flashcard theo bài",
         icon: Layers,
       },
       {
-        id: "kanji",
-        to: "/kanji",
-        label: "Kanji",
+        id: KANJI_GATE.id,
+        to: KANJI_GATE.path as "/kanji",
+        label: KANJI_GATE.labelVi,
         hint: "Trắc nghiệm & chữ Hán",
         icon: Languages,
       },
       {
-        id: "grammar",
-        to: "/ngu-phap",
-        label: "Ngữ pháp",
+        id: GRAMMAR_GATE.id,
+        to: GRAMMAR_GATE.path as "/ngu-phap",
+        label: GRAMMAR_GATE.labelVi,
         hint: "Mẫu câu & cách chia",
         icon: BookOpen,
       },
@@ -124,30 +128,30 @@ const MOBILE_TABS: ReadonlyArray<MobileTabItem> = [
   {
     kind: "menu",
     id: "exam",
-    label: "Luyện đề",
-    title: "Luyện đề & Đọc hiểu",
+    label: EXAM_GATE.labelVi,
+    title: `${EXAM_GATE.labelVi} & ${READING_GATE.labelVi}`,
     icon: ClipboardCheck,
     items: [
       {
-        id: "mock",
-        to: "/luyen-de",
-        label: "Đề thi JLPT",
-        hint: "Đề mô phỏng 3 phần",
-        icon: ClipboardCheck,
-      },
-      {
-        id: "reading",
-        to: "/doc-hieu",
-        label: "Đọc hiểu",
+        id: READING_GATE.id,
+        to: READING_GATE.path as "/doc-hieu",
+        label: READING_GATE.labelVi,
         hint: "Đoạn văn & câu hỏi",
         icon: BookOpenText,
       },
       {
-        id: "reader",
-        to: "/tu-doc",
-        label: "Tự đọc",
+        id: READER_GATE.id,
+        to: READER_GATE.path as "/tu-doc",
+        label: READER_GATE.labelVi,
         hint: "Dán văn bản & gắn Furigana",
         icon: FileText,
+      },
+      {
+        id: "mock",
+        to: EXAM_GATE.path as "/luyen-de",
+        label: EXAM_GATE.labelVi,
+        hint: "Đề mô phỏng 3 phần",
+        icon: ClipboardCheck,
       },
     ],
   },
@@ -161,10 +165,10 @@ const MOBILE_TABS: ReadonlyArray<MobileTabItem> = [
   },
   {
     kind: "link",
-    to: "/tien-do",
-    label: "Tiến độ",
+    to: PROGRESS_GATE.path as "/tien-do",
+    label: PROGRESS_GATE.labelVi,
     id: "progress",
-    exact: false,
+    exact: PROGRESS_GATE.exactNav,
     icon: BarChart3,
   },
 ];
@@ -228,15 +232,48 @@ function AuthButton({
 }
 
 const linkBase =
-  "whitespace-nowrap rounded-md px-2 py-2 text-[13px] font-medium transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:px-2.5 xl:text-sm";
+  "whitespace-nowrap rounded-md px-1.5 py-2 text-[13px] font-medium transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:px-2 xl:text-sm";
 
 const mobileTabBase =
   "flex min-h-12 min-w-11 w-full flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[0.6875rem] leading-tight font-medium transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function Layout({ routeKey = "" }: { routeKey?: string }) {
-  const { level, pack, status, retry } = useContent();
-  const { session } = useAuth();
+  const {
+    level,
+    pack,
+    status,
+    isRefreshing = false,
+    hasExamsByLevel,
+    retry,
+  } = useContent();
+  const { session, authReady = true } = useAuth();
+  const { direction, travelPhase, contentVisible } = useCorridorRoute();
+  const queryClient = useContext(QueryClientContext);
   const currentPath = routeKey;
+  const handlePrefetchExams = () => {
+    if (!queryClient) return;
+    try {
+      void prefetchExamIndex(
+        queryClient,
+        level,
+        hasExamsByLevel?.[level],
+      ).catch(() => {});
+    } catch {
+      // Ignore hover/focus prefetch errors
+    }
+  };
+  const handlePrefetchNav = (to: string) => {
+    void import("@/App")
+      .then((mod) => {
+        mod.prefetchRouteChunk(to);
+      })
+      .catch(() => {
+        // Ignore hover/focus route chunk prefetch errors
+      });
+    if (to === "/luyen-de") {
+      handlePrefetchExams();
+    }
+  };
   const accountRoute = useMatch({ from: "/tai-khoan", shouldThrow: false });
   const aboutRoute = useMatch({ from: "/gioi-thieu", shouldThrow: false });
   const standaloneRoute = accountRoute || aboutRoute;
@@ -295,34 +332,40 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
   }, [openMenu]);
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-background pl-safe pr-safe supports-[height:100dvh]:min-h-dvh">
-      <header className="sticky top-0 z-40 border-b bg-card/95 pt-safe shadow-subtle backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 md:h-16 md:gap-3 md:px-6">
+    <div className="relative z-10 flex min-h-screen flex-col overflow-x-clip bg-transparent pl-safe pr-safe supports-[height:100dvh]:min-h-dvh">
+      <header className="sticky top-0 z-40 border-b washi-control-bar pt-safe shadow-subtle desktop-blur-safe">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 md:h-16 md:gap-2.5 md:px-5">
           <Logo />
           <nav
             aria-label="Điều hướng chính"
             className="hidden min-w-0 lg:block"
           >
             <ul className="flex items-center gap-0.5 xl:gap-1">
-              {NAV_ITEMS.map((item) => (
-                <li key={item.id}>
+              {TORII_GATES.map((gate) => (
+                <li key={gate.id}>
                   <Link
-                    to={item.to}
-                    data-ocid={`nav.${item.id}.link`}
-                    activeOptions={{ exact: item.exact }}
-                    className={`${linkBase} text-muted-foreground hover:bg-secondary hover:text-secondary-foreground`}
+                    to={gate.path}
+                    data-ocid={`nav.${gate.id}.link`}
+                    activeOptions={{ exact: gate.exactNav }}
+                    onMouseEnter={() => handlePrefetchNav(gate.path)}
+                    onFocus={() => handlePrefetchNav(gate.path)}
+                    className={linkBase}
+                    inactiveProps={{
+                      className:
+                        "text-foreground/85 hover:bg-secondary hover:text-secondary-foreground",
+                    }}
                     activeProps={{
-                      className: `${linkBase} bg-secondary text-primary`,
+                      className: "bg-secondary font-semibold text-primary",
                       "aria-current": "page",
                     }}
                   >
-                    {item.label}
+                    {gate.labelVi}
                   </Link>
                 </li>
               ))}
             </ul>
           </nav>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 xl:gap-2">
             <Button
               type="button"
               variant="outline"
@@ -341,7 +384,7 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
                   : "Tra nhanh (Ctrl+K)"
               }
               data-ocid="nav.search.button"
-              className="min-h-11 shrink-0 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground"
+              className="min-h-11 shrink-0 gap-1.5 bg-card px-2.5 text-foreground hover:bg-secondary"
             >
               <Search className="size-4 shrink-0" aria-hidden="true" />
               <span className="hidden 2xl:inline">Tra nhanh</span>
@@ -382,20 +425,40 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
                 </SheetHeader>
                 <nav aria-label="Điều hướng di động" className="px-4">
                   <ul className="flex flex-col gap-1">
-                    {NAV_ITEMS.map((item) => (
-                      <li key={item.id}>
+                    {TORII_GATES.map((gate) => (
+                      <li key={gate.id}>
                         <Link
-                          to={item.to}
-                          data-ocid={`nav.mobile.${item.id}.link`}
-                          activeOptions={{ exact: item.exact }}
+                          to={gate.path}
+                          data-ocid={`nav.mobile.${gate.id}.link`}
+                          activeOptions={{ exact: gate.exactNav }}
                           onClick={() => setOpen(false)}
-                          className={`${linkBase} flex min-h-11 items-center text-base text-foreground hover:bg-secondary`}
+                          onMouseEnter={() => handlePrefetchNav(gate.path)}
+                          onFocus={() => handlePrefetchNav(gate.path)}
+                          className={`${linkBase} flex min-h-11 items-center gap-2.5 text-base`}
+                          inactiveProps={{
+                            className: "text-foreground hover:bg-secondary",
+                          }}
                           activeProps={{
-                            className: `${linkBase} flex min-h-11 items-center text-base ink-rule bg-secondary text-primary`,
+                            className:
+                              "ink-rule bg-secondary font-semibold text-primary",
                             "aria-current": "page",
                           }}
                         >
-                          {item.label}
+                          <span
+                            aria-hidden="true"
+                            className="font-jp inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-card text-xs text-foreground"
+                          >
+                            {gate.hengaku}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">
+                            {gate.labelVi}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="tabular-nums text-xs text-muted-foreground"
+                          >
+                            {gate.number}
+                          </span>
                         </Link>
                       </li>
                     ))}
@@ -414,41 +477,65 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
         <LevelSwitcher />
       </header>
 
-      <main className="flex-1 bg-paper">
-        {!session && homeRoute && <SignInPrompt />}
-        {!standaloneRoute && status === "loading" && (
+      <CorridorGateRail onPrefetch={handlePrefetchNav} />
+      <CorridorDestinationBadge pathname={currentPath} />
+
+      <main
+        className="corridor-content-stage relative flex-1 bg-transparent md:pt-4 lg:pl-[11.5rem]"
+        data-corridor-travel={travelPhase}
+        data-content-visible={contentVisible ? "true" : "false"}
+      >
+        <SceneModeNotice />
+        {authReady && !session && homeRoute && <SignInPrompt />}
+        {!standaloneRoute && status === "loading" && !pack && (
           <section className="mx-auto max-w-6xl px-4 py-12 md:px-6">
-            <output className="sr-only">Đang tải nội dung</output>
-            <div aria-hidden="true" className="space-y-4">
-              <Skeleton className="h-10 w-2/3 max-w-80 motion-reduce:animate-none" />
-              <Skeleton className="h-36 max-w-2xl motion-reduce:animate-none" />
+            <div className="washi-header-panel rounded-2xl border p-6 shadow-subtle">
+              <output className="sr-only">Đang tải nội dung</output>
+              <div aria-hidden="true" className="space-y-4">
+                <Skeleton className="h-10 w-2/3 max-w-80 motion-reduce:animate-none" />
+                <Skeleton className="h-36 max-w-2xl motion-reduce:animate-none" />
+              </div>
             </div>
           </section>
         )}
-        {!standaloneRoute && status === "error" && (
-          <section className="mx-auto max-w-6xl space-y-4 px-4 py-12 md:px-6">
-            <h1 role="alert" className="text-lg font-semibold">
-              Không tải được nội dung. Vui lòng thử lại.
-            </h1>
-            <Button type="button" onClick={retry}>
-              Thử lại
-            </Button>
+        {!standaloneRoute && isRefreshing && pack && (
+          <output
+            aria-live="polite"
+            data-ocid="content.refreshing"
+            className="sr-only"
+          >
+            Đang cập nhật nội dung
+          </output>
+        )}
+        {!standaloneRoute && status === "error" && !pack && (
+          <section className="mx-auto max-w-6xl px-4 py-12 md:px-6">
+            <div className="washi-header-panel space-y-4 rounded-2xl border p-6 shadow-subtle">
+              <h1 role="alert" className="text-lg font-semibold">
+                Không tải được nội dung. Vui lòng thử lại.
+              </h1>
+              <Button type="button" onClick={retry}>
+                Thử lại
+              </Button>
+            </div>
           </section>
         )}
         {standaloneRoute ? (
-          <PageTransition routeKey={routeKey}>
+          <PageTransition routeKey={routeKey} direction={direction}>
             <Outlet />
           </PageTransition>
         ) : (
           pack && (
-            <PageTransition routeKey={`${routeKey}:${pack.manifest.level}`}>
+            <PageTransition
+              routeKey={`${routeKey}:${pack.manifest.level}`}
+              direction={direction}
+            >
               <Outlet key={pack.manifest.level} />
             </PageTransition>
           )
         )}
       </main>
 
-      <footer className="border-t bg-muted/50 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-safe">
+      <footer className="relative border-t washi-control-bar pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-safe">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between md:px-6">
           <p>
             Ôn JLPT {level.toUpperCase()} · Từ vựng, kanji, ngữ pháp và đọc
@@ -514,10 +601,15 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
                       to={sub.to}
                       data-ocid={`nav.tab.${activePopoverTab.id}.${sub.id}.link`}
                       onClick={() => setOpenMenu(null)}
-                      className="flex min-h-11 items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-medium text-popover-foreground transition-smooth hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      activeProps={{
+                      onMouseEnter={() => handlePrefetchNav(sub.to)}
+                      onFocus={() => handlePrefetchNav(sub.to)}
+                      className="flex min-h-11 items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      inactiveProps={{
                         className:
-                          "flex min-h-11 items-center justify-between gap-3 rounded-xl bg-secondary px-3 py-2 text-sm font-semibold text-primary transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "font-medium text-popover-foreground hover:bg-secondary",
+                      }}
+                      activeProps={{
+                        className: "bg-secondary font-semibold text-primary",
                         "aria-current": "page",
                       }}
                     >
@@ -548,7 +640,7 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
         <nav
           aria-label="Điều hướng nhanh"
           data-ocid="nav.bottom_bar"
-          className="border-t bg-card/95 pb-safe shadow-subtle backdrop-blur-sm"
+          className="border-t washi-control-bar pb-safe shadow-subtle desktop-blur-safe"
         >
           <ul className="mx-auto grid max-w-lg grid-cols-5">
             {MOBILE_TABS.map((item) => {
@@ -561,9 +653,14 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
                       data-ocid={`nav.tab.${item.id}.link`}
                       activeOptions={{ exact: item.exact }}
                       onClick={() => setOpenMenu(null)}
-                      className={`${mobileTabBase} text-muted-foreground`}
+                      onMouseEnter={() => handlePrefetchNav(item.to)}
+                      onFocus={() => handlePrefetchNav(item.to)}
+                      className={mobileTabBase}
+                      inactiveProps={{
+                        className: "text-muted-foreground",
+                      }}
                       activeProps={{
-                        className: `${mobileTabBase} text-primary font-semibold`,
+                        className: "font-semibold text-primary",
                         "aria-current": "page",
                       }}
                     >

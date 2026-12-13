@@ -16,7 +16,15 @@ import type { ProgressRow } from "../../core/progress";
 import type { SrsCardRecord, SrsReviewRecord } from "../../core/srs/types";
 import { db } from "../local-store/db";
 import { examStore } from "../local-store/exams";
-import { loadExamDocument, loadExamIndex } from "./examSource";
+import {
+  EMPTY_EXAM_INDEX_TTL_MS,
+  ExamLoadError,
+  METADATA_TIMEOUT_MS,
+  clearExamIndexNegativeCache,
+  loadExamDocument,
+  loadExamIndex,
+  shouldRetryExamQuery,
+} from "./examSource";
 import { DEFAULT_NATIVE_CONTENT_ORIGIN } from "./nativeOrigin";
 import { loadPack } from "./packSource";
 
@@ -115,7 +123,7 @@ function mockFetch(responses: Map<string, string>) {
         : input instanceof URL
           ? input.href
           : input.url;
-    const body = responses.get(url);
+    const body = responses.get(url) ?? responses.get(url.split("?")[0]);
     if (body === undefined) throw new TypeError(`Offline: ${url}`);
     return new Response(body, {
       status: 200,
@@ -132,6 +140,7 @@ beforeEach(() => {
   return db.open();
 });
 afterEach(async () => {
+  clearExamIndexNegativeCache();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -347,14 +356,14 @@ describe("examSource", () => {
 
       const external = new AbortController();
       const pending = loadExamIndex("n4", "/packs", external.signal);
-      await vi.advanceTimersByTimeAsync(30_000);
+      await vi.advanceTimersByTimeAsync(METADATA_TIMEOUT_MS);
 
       const result = await pending;
       expect(seenSignal?.aborted).toBe(true);
       expect(external.signal.aborted).toBe(false);
       expect(result).toMatchObject({
         ok: false,
-        error: { code: "network" },
+        error: { code: "timeout" },
       });
     } finally {
       Object.defineProperty(AbortSignal, "any", {
@@ -388,6 +397,7 @@ describe("examSource", () => {
       error: { code: "not-found" },
     });
 
+    clearExamIndexNegativeCache();
     vi.stubGlobal(
       "fetch",
       vi.fn(
@@ -681,5 +691,212 @@ describe("examSource", () => {
       },
     });
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("short-circuits with 0 fetch calls when hasExamsHint is false and bypasses on forceRefresh", async () => {
+    const exam = sampleExam();
+    const { index } = makeFixture(exam);
+    const fetchMock = mockFetch(
+      new Map([["/packs/n4/exams/index.json", JSON.stringify(index)]]),
+    );
+
+    const hinted = await loadExamIndex("n4", "/packs", {
+      hasExamsHint: false,
+    });
+    expect(hinted).toEqual({
+      ok: true,
+      value: { level: "n4", version: "1.0.0", exams: [] },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Subsequent call without forceRefresh hits negative session cache
+    const cachedNegative = await loadExamIndex("n4", "/packs");
+    expect(cachedNegative).toEqual({
+      ok: true,
+      value: { level: "n4", version: "1.0.0", exams: [] },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // forceRefresh bypasses negative cache and loads fresh index
+    const refreshed = await loadExamIndex("n4", "/packs", {
+      forceRefresh: true,
+    });
+    expect(refreshed).toEqual({ ok: true, value: index });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("caches 404 not-found responses for 5 minutes and bypasses with forceRefresh", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T00:00:00Z"));
+    try {
+      const fetch404 = vi.fn(
+        async () => new Response("Not Found", { status: 404 }),
+      );
+      vi.stubGlobal("fetch", fetch404);
+
+      const first = await loadExamIndex("n3", "/packs");
+      expect(first).toMatchObject({ ok: false, error: { code: "not-found" } });
+      expect(fetch404).toHaveBeenCalledTimes(1);
+
+      // Within 5 minutes: served from negative cache, 0 network requests
+      vi.setSystemTime(
+        new Date("2026-12-10T00:00:00Z").getTime() +
+          EMPTY_EXAM_INDEX_TTL_MS -
+          1_000,
+      );
+      const second = await loadExamIndex("n3", "/packs");
+      expect(second).toMatchObject({ ok: false, error: { code: "not-found" } });
+      expect(fetch404).toHaveBeenCalledTimes(1);
+
+      // forceRefresh bypasses negative cache
+      const forced = await loadExamIndex("n3", "/packs", {
+        forceRefresh: true,
+      });
+      expect(forced).toMatchObject({ ok: false, error: { code: "not-found" } });
+      expect(fetch404).toHaveBeenCalledTimes(2);
+
+      // After TTL expires: re-fetches automatically
+      vi.setSystemTime(
+        new Date("2026-12-10T00:00:00Z").getTime() +
+          EMPTY_EXAM_INDEX_TTL_MS * 2 +
+          1_000,
+      );
+      await loadExamIndex("n3", "/packs");
+      expect(fetch404).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("returns warm Dexie cache immediately (SWR) and triggers onBackgroundUpdate only when remote changed", async () => {
+    const initial = sampleExam("n4-2024-12", "Đề N4 12/2024");
+    const updated = sampleExam("n4-2024-12", "Đề N4 12/2024 (mới)");
+    const initialFixture = makeFixture(initial);
+    const updatedFixture = makeFixture(updated);
+    await examStore.cacheIndex(initialFixture.index);
+
+    let resolveRemote!: (res: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveRemote = resolve;
+          }),
+      ),
+    );
+
+    const onBackgroundUpdate = vi.fn();
+    const start = performance.now();
+    const result = await loadExamIndex("n4", "/packs", {
+      preferCache: true,
+      onBackgroundUpdate,
+    });
+    const elapsedMs = performance.now() - start;
+
+    expect(result).toEqual({ ok: true, value: initialFixture.index });
+    expect(elapsedMs).toBeLessThan(200);
+    expect(onBackgroundUpdate).not.toHaveBeenCalled();
+
+    // Complete background fetch with updated index
+    resolveRemote(
+      new Response(JSON.stringify(updatedFixture.index), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(onBackgroundUpdate).toHaveBeenCalledWith({
+        ok: true,
+        value: updatedFixture.index,
+      });
+    });
+
+    // If background fetch returns identical data, onBackgroundUpdate is NOT called
+    mockFetch(
+      new Map([
+        ["/packs/n4/exams/index.json", JSON.stringify(updatedFixture.index)],
+      ]),
+    );
+    const unchangedCb = vi.fn();
+    const secondResult = await loadExamIndex("n4", "/packs", {
+      preferCache: true,
+      onBackgroundUpdate: unchangedCb,
+    });
+    expect(secondResult).toEqual({ ok: true, value: updatedFixture.index });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(unchangedCb).not.toHaveBeenCalled();
+  });
+
+  it("returns pinnedSha256 cached exam document without switching mid-attempt", async () => {
+    const v1 = sampleExam("n4-2024-12", "Bản 1");
+    const v2 = sampleExam("n4-2024-12", "Bản 2");
+    const f1 = makeFixture(v1);
+    const f2 = makeFixture(v2);
+
+    await examStore.cacheExam(v1, f1.sha256);
+    await examStore.cacheIndex(f2.index);
+    const fetchMock = mockFetch(
+      new Map([
+        ["/packs/n4/exams/index.json", JSON.stringify(f2.index)],
+        [`/packs/n4/exams/${v2.id}.json`, f2.body],
+      ]),
+    );
+
+    const refreshedIndex = await loadExamIndex("n4", "/packs", {
+      forceRefresh: true,
+    });
+    expect(refreshedIndex).toEqual({ ok: true, value: f2.index });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const pinned = await loadExamDocument("n4", f2.index.exams[0], "/packs", {
+      pinnedSha256: f1.sha256,
+    });
+    expect(pinned).toEqual({ ok: true, value: v1 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Fail closed if pinnedSha256 is evicted and differs from latest index entry
+    await examStore.clearCachedExams();
+    const missingPinned = await loadExamDocument(
+      "n4",
+      f2.index.exams[0],
+      "/packs",
+      { pinnedSha256: f1.sha256 },
+    );
+    expect(missingPinned.ok).toBe(false);
+    if (!missingPinned.ok) {
+      expect(missingPinned.error.code).toBe("not-found");
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Fetch URL includes SHA-versioned query string for Workbox cache-busting
+    const fresh = await loadExamDocument("n4", f2.index.exams[0], "/packs");
+    expect(fresh).toEqual({ ok: true, value: v2 });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      `/packs/n4/exams/${v2.id}.json?v=${f2.sha256.slice(0, 16)}`,
+      expect.any(Object),
+    );
+  });
+
+  it("classifies terminal ExamLoadError codes as non-retryable and transient errors as retry-once", () => {
+    for (const code of [
+      "not-found",
+      "schema",
+      "duplicate-id",
+      "hash-mismatch",
+      "size-limit",
+    ] as const) {
+      expect(
+        shouldRetryExamQuery(0, new ExamLoadError({ code, detail: code })),
+      ).toBe(false);
+    }
+    for (const code of ["network", "timeout"] as const) {
+      expect(
+        shouldRetryExamQuery(0, new ExamLoadError({ code, detail: code })),
+      ).toBe(true);
+      expect(
+        shouldRetryExamQuery(1, new ExamLoadError({ code, detail: code })),
+      ).toBe(false);
+    }
   });
 });

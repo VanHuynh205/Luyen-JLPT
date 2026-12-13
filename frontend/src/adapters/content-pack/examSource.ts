@@ -18,7 +18,9 @@ import {
 import { effectiveExpectedProfile, readStoredPackProfile } from "./packSource";
 
 const BUNDLED = "/packs";
-const FETCH_TIMEOUT_MS = 30_000;
+export const METADATA_TIMEOUT_MS = 5_000;
+const DOCUMENT_FETCH_TIMEOUT_MS = 30_000;
+export const EMPTY_EXAM_INDEX_TTL_MS = 5 * 60_000;
 const MAX_INDEX_BYTES = 1_048_576; // 1 MB
 const MAX_DOCUMENT_BYTES = 16_777_216; // 16 MB
 
@@ -27,13 +29,30 @@ export type ExamSourceErrorCode =
   | "schema"
   | "duplicate-id"
   | "hash-mismatch"
+  | "size-limit"
   | "network"
-  | "size-limit";
+  | "timeout";
 
 export type ExamSourceError = {
   code: ExamSourceErrorCode;
   detail: string;
 };
+
+export type ExamIndexResult = Result<ExamIndex, ExamSourceError>;
+
+export interface LoadExamIndexOptions {
+  preferCache?: boolean;
+  forceRefresh?: boolean;
+  hasExamsHint?: boolean;
+  onBackgroundUpdate?: (result: ExamIndexResult) => void;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
+export interface LoadExamDocumentOptions {
+  pinnedSha256?: string;
+  signal?: AbortSignal;
+}
 
 export class ExamSourceHttpError extends Error {
   readonly code: ExamSourceErrorCode;
@@ -43,6 +62,95 @@ export class ExamSourceHttpError extends Error {
     this.name = "ExamSourceHttpError";
     this.code = error.code;
   }
+}
+
+export const ExamLoadError = ExamSourceHttpError;
+export type ExamLoadError = ExamSourceHttpError;
+
+export const TERMINAL_EXAM_ERROR_CODES: ReadonlySet<ExamSourceErrorCode> =
+  new Set([
+    "not-found",
+    "schema",
+    "duplicate-id",
+    "hash-mismatch",
+    "size-limit",
+  ]);
+
+export function isTerminalExamError(error: unknown): boolean {
+  return (
+    error instanceof ExamSourceHttpError &&
+    TERMINAL_EXAM_ERROR_CODES.has(error.code)
+  );
+}
+
+export function shouldRetryExamQuery(
+  failureCount: number,
+  error: unknown,
+): boolean {
+  if (isTerminalExamError(error)) return false;
+  return failureCount < 1;
+}
+
+type NegativeCacheEntry =
+  | { kind: "not-found"; detail: string; expiresAt: number }
+  | { kind: "empty"; value: ExamIndex; expiresAt: number };
+
+const negativeIndexCache = new Map<string, NegativeCacheEntry>();
+
+function negativeCacheKey(baseUrl: string, level: Level): string {
+  return `${basePath(baseUrl)}::${level}`;
+}
+
+export function clearExamIndexNegativeCache(): void {
+  negativeIndexCache.clear();
+}
+
+if (
+  typeof window !== "undefined" &&
+  typeof window.addEventListener === "function"
+) {
+  window.addEventListener("online", () => {
+    clearExamIndexNegativeCache();
+  });
+}
+
+function emptyExamIndex(level: Level): ExamIndex {
+  return { level, version: "1.0.0", exams: [] };
+}
+
+function readNegativeCache(
+  key: string,
+  now = Date.now(),
+): ExamIndexResult | null {
+  const entry = negativeIndexCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= now) {
+    negativeIndexCache.delete(key);
+    return null;
+  }
+  return entry.kind === "empty"
+    ? { ok: true, value: entry.value }
+    : { ok: false, error: { code: "not-found", detail: entry.detail } };
+}
+
+function writeNegativeEmpty(key: string, value: ExamIndex): void {
+  negativeIndexCache.set(key, {
+    kind: "empty",
+    value,
+    expiresAt: Date.now() + EMPTY_EXAM_INDEX_TTL_MS,
+  });
+}
+
+function writeNegativeNotFound(key: string, detail: string): void {
+  negativeIndexCache.set(key, {
+    kind: "not-found",
+    detail,
+    expiresAt: Date.now() + EMPTY_EXAM_INDEX_TTL_MS,
+  });
+}
+
+function isSameExamIndex(left: ExamIndex, right: ExamIndex): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 function isNavigatorOffline(): boolean {
@@ -74,52 +182,49 @@ function candidateSources(baseUrl: string, hasCache: boolean): string[] {
     : [baseUrl, BUNDLED];
 }
 
-function createRequestSignal(externalSignal?: AbortSignal): {
+function createRequestSignal(
+  timeoutMs: number,
+  externalSignal?: AbortSignal,
+): {
   signal: AbortSignal;
+  didTimeout: () => boolean;
   cleanup: () => void;
 } {
-  if (!externalSignal) {
-    if (typeof AbortSignal.timeout === "function") {
-      return {
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        cleanup: () => {},
-      };
-    }
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      controller.abort(new DOMException("Timed out", "TimeoutError"));
-    }, FETCH_TIMEOUT_MS);
-    return { signal: controller.signal, cleanup: () => clearTimeout(timer) };
-  }
+  let timedOut = false;
+  const effectiveTimeoutMs = Math.max(0, timeoutMs);
 
-  if (
-    typeof AbortSignal.any === "function" &&
-    typeof AbortSignal.timeout === "function"
-  ) {
+  if (effectiveTimeoutMs === 0) {
+    timedOut = true;
+    const controller = new AbortController();
+    controller.abort(new DOMException("Timed out", "TimeoutError"));
     return {
-      signal: AbortSignal.any([
-        externalSignal,
-        AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      ]),
+      signal: controller.signal,
+      didTimeout: () => true,
       cleanup: () => {},
     };
   }
 
   const controller = new AbortController();
-  const forwardAbort = () => controller.abort(externalSignal.reason);
-  if (externalSignal.aborted) {
+  const forwardAbort = () => controller.abort(externalSignal?.reason);
+  if (externalSignal?.aborted) {
     forwardAbort();
-    return { signal: controller.signal, cleanup: () => {} };
+    return {
+      signal: controller.signal,
+      didTimeout: () => false,
+      cleanup: () => {},
+    };
   }
-  externalSignal.addEventListener("abort", forwardAbort, { once: true });
+  externalSignal?.addEventListener("abort", forwardAbort, { once: true });
   const timer = setTimeout(() => {
+    timedOut = true;
     controller.abort(new DOMException("Timed out", "TimeoutError"));
-  }, FETCH_TIMEOUT_MS);
+  }, effectiveTimeoutMs);
   return {
     signal: controller.signal,
+    didTimeout: () => timedOut,
     cleanup: () => {
       clearTimeout(timer);
-      externalSignal.removeEventListener("abort", forwardAbort);
+      externalSignal?.removeEventListener("abort", forwardAbort);
     },
   };
 }
@@ -220,21 +325,17 @@ function mergeSourceError(
   return next;
 }
 
-export async function loadExamIndex(
+async function fetchExamIndexFromSources(
   level: Level,
-  baseUrl = configuredSource(),
+  baseUrl: string,
+  hasCache: boolean,
+  timeoutMs: number,
   signal?: AbortSignal,
-): Promise<Result<ExamIndex, ExamSourceError>> {
-  if ((await resolveActivePackProfile(baseUrl)) === "public-open") {
-    return {
-      ok: true,
-      value: { level, version: "1.0.0", exams: [] },
-    };
-  }
-  const cached = await examStore.getCachedIndex(level).catch(() => null);
+): Promise<ExamIndexResult> {
   let lastError: ExamSourceError | undefined;
+  const deadlineAt = Date.now() + Math.max(0, timeoutMs);
 
-  for (const source of candidateSources(baseUrl, cached !== null)) {
+  for (const source of candidateSources(baseUrl, hasCache)) {
     if (!isBundledPackSource(source) && isNavigatorOffline()) {
       lastError = mergeSourceError(lastError, {
         code: "network",
@@ -242,8 +343,16 @@ export async function loadExamIndex(
       });
       continue;
     }
+    const remainingMs = Math.max(0, deadlineAt - Date.now());
+    if (remainingMs === 0) {
+      lastError = mergeSourceError(lastError, {
+        code: "timeout",
+        detail: `Exam index metadata deadline (${timeoutMs}ms) exceeded`,
+      });
+      break;
+    }
     const url = `${basePath(source)}/${level}/exams/index.json`;
-    const req = createRequestSignal(signal);
+    const req = createRequestSignal(remainingMs, signal);
     try {
       const response = await fetch(url, { signal: req.signal });
       if (!response.ok) {
@@ -289,31 +398,122 @@ export async function loadExamIndex(
       return { ok: true, value: validated.value };
     } catch (error) {
       lastError = mergeSourceError(lastError, {
-        code: "network",
+        code: req.didTimeout() ? "timeout" : "network",
         detail: error instanceof Error ? error.message : String(error),
       });
-      if (signal?.aborted) break;
+      if (signal?.aborted || req.didTimeout()) break;
     } finally {
       req.cleanup();
     }
   }
 
-  return cached
-    ? { ok: true, value: cached }
-    : {
-        ok: false,
-        error: lastError ?? {
-          code: "network",
-          detail: `No exam index for ${level}`,
-        },
-      };
+  return {
+    ok: false,
+    error: lastError ?? {
+      code: "network",
+      detail: `No exam index for ${level}`,
+    },
+  };
+}
+
+export async function loadExamIndex(
+  level: Level,
+  baseUrl = configuredSource(),
+  signalOrOptions?: AbortSignal | LoadExamIndexOptions,
+): Promise<ExamIndexResult> {
+  if ((await resolveActivePackProfile(baseUrl)) === "public-open") {
+    return {
+      ok: true,
+      value: emptyExamIndex(level),
+    };
+  }
+
+  const options: LoadExamIndexOptions =
+    signalOrOptions instanceof AbortSignal
+      ? { signal: signalOrOptions }
+      : (signalOrOptions ?? {});
+  const preferCache = options.preferCache !== false;
+  const forceRefresh = options.forceRefresh === true;
+  const timeoutMs = options.timeoutMs ?? METADATA_TIMEOUT_MS;
+  const negKey = negativeCacheKey(baseUrl, level);
+
+  if (forceRefresh) {
+    negativeIndexCache.delete(negKey);
+  } else {
+    if (options.hasExamsHint === false) {
+      const empty = emptyExamIndex(level);
+      writeNegativeEmpty(negKey, empty);
+      return { ok: true, value: empty };
+    }
+    const negativeHit = readNegativeCache(negKey);
+    if (negativeHit) {
+      return negativeHit;
+    }
+  }
+
+  const cached = await examStore.getCachedIndex(level).catch(() => null);
+
+  if (cached && preferCache && !forceRefresh) {
+    const canRevalidateInBackground =
+      !options.signal?.aborted &&
+      (!isNavigatorOffline() || isBundledPackSource(baseUrl));
+    if (canRevalidateInBackground) {
+      void fetchExamIndexFromSources(
+        level,
+        baseUrl,
+        true,
+        timeoutMs,
+        options.signal,
+      )
+        .then((next) => {
+          if (!next.ok) return;
+          if (next.value.exams.length === 0) {
+            writeNegativeEmpty(negKey, next.value);
+          } else {
+            negativeIndexCache.delete(negKey);
+          }
+          if (!isSameExamIndex(cached, next.value)) {
+            options.onBackgroundUpdate?.(next);
+          }
+        })
+        .catch(() => undefined);
+    }
+    return { ok: true, value: cached };
+  }
+
+  const fetched = await fetchExamIndexFromSources(
+    level,
+    baseUrl,
+    cached !== null,
+    timeoutMs,
+    options.signal,
+  );
+
+  if (fetched.ok) {
+    if (fetched.value.exams.length === 0) {
+      writeNegativeEmpty(negKey, fetched.value);
+    } else {
+      negativeIndexCache.delete(negKey);
+    }
+    return fetched;
+  }
+
+  if (cached) {
+    return { ok: true, value: cached };
+  }
+
+  if (fetched.error.code === "not-found") {
+    writeNegativeNotFound(negKey, fetched.error.detail);
+  }
+
+  return fetched;
 }
 
 export async function loadExamDocument(
   level: Level,
   entry: ExamIndexEntry,
   baseUrl = configuredSource(),
-  signal?: AbortSignal,
+  signalOrOptions?: AbortSignal | LoadExamDocumentOptions,
 ): Promise<Result<ExamDocument, ExamSourceError>> {
   if ((await resolveActivePackProfile(baseUrl)) === "public-open") {
     return {
@@ -324,6 +524,29 @@ export async function loadExamDocument(
       },
     };
   }
+
+  const options: LoadExamDocumentOptions =
+    signalOrOptions instanceof AbortSignal
+      ? { signal: signalOrOptions }
+      : (signalOrOptions ?? {});
+  const signal = options.signal;
+
+  if (options.pinnedSha256) {
+    const pinnedCached = await examStore
+      .getCachedExam(level, entry.id, options.pinnedSha256)
+      .catch(() => null);
+    if (pinnedCached) return { ok: true, value: pinnedCached };
+    if (options.pinnedSha256.toLowerCase() !== entry.sha256.toLowerCase()) {
+      return {
+        ok: false,
+        error: {
+          code: "not-found",
+          detail: `Pinned exam revision ${options.pinnedSha256} is no longer available locally.`,
+        },
+      };
+    }
+  }
+
   const cached = await examStore
     .getCachedExam(level, entry.id, entry.sha256)
     .catch(() => null);
@@ -339,8 +562,8 @@ export async function loadExamDocument(
       });
       continue;
     }
-    const url = `${basePath(source)}/${level}/exams/${entry.id}.json`;
-    const req = createRequestSignal(signal);
+    const url = `${basePath(source)}/${level}/exams/${entry.id}.json?v=${encodeURIComponent(entry.sha256.slice(0, 16))}`;
+    const req = createRequestSignal(DOCUMENT_FETCH_TIMEOUT_MS, signal);
     try {
       const response = await fetch(url, { signal: req.signal });
       if (!response.ok) {
@@ -397,10 +620,10 @@ export async function loadExamDocument(
       return { ok: true, value: validated.value };
     } catch (error) {
       lastError = mergeSourceError(lastError, {
-        code: "network",
+        code: req.didTimeout() ? "timeout" : "network",
         detail: error instanceof Error ? error.message : String(error),
       });
-      if (signal?.aborted) break;
+      if (signal?.aborted || req.didTimeout()) break;
     } finally {
       req.cleanup();
     }

@@ -1,5 +1,5 @@
 import { useAuth } from "@/adapters/auth/session";
-import { extensionPackStore } from "@/adapters/extensions";
+import { sharedExtensionCache } from "@/adapters/extensions/extensionCache";
 import { useExtensionPackVersion } from "@/adapters/extensions/packEvents";
 import { db } from "@/adapters/local-store/db";
 import { normalize } from "@/components/kanji-library/search";
@@ -23,9 +23,7 @@ import {
   parsePitchEntry,
 } from "@/core/audio/pitch";
 import type { VocabSection } from "@/core/content/types";
-import type { DictEntry, DictPack } from "@/core/dictionary/types";
-import { validateDictPack } from "@/core/dictionary/validate";
-import type { ExtensionPackId } from "@/core/extensions/types";
+import type { DictEntry } from "@/core/dictionary/types";
 import { GUEST_OWNER } from "@/core/progress";
 import { createEmptyCard, previewIntervals } from "@/core/srs/fsrs";
 import type { SrsRating } from "@/core/srs/types";
@@ -73,7 +71,8 @@ function shuffled<T>(items: T[]): T[] {
 export default function VocabularyPage() {
   const { vocabulary, manifest } = useReadyPack();
   const packVersion = useExtensionPackVersion();
-  const { session } = useAuth();
+  const { session, authReady } = useAuth();
+  const ready = authReady !== false;
   const owner = session?.user.id ?? GUEST_OWNER;
   const searchStr = useRouterState({ select: (s) => s.location.searchStr });
   const statusesQuery = useMyFlashcardStatuses();
@@ -102,11 +101,12 @@ export default function VocabularyPage() {
   const cardShownAtRef = useRef<number>(Date.now());
 
   useEffect(() => {
+    if (!ready) return;
     const scopeKey = `${owner}:${manifest.level}`;
     if (migratedScopeRef.current === scopeKey) return;
     migratedScopeRef.current = scopeKey;
     ensureSoftMigrated.mutate();
-  }, [owner, manifest.level, ensureSoftMigrated]);
+  }, [ready, owner, manifest.level, ensureSoftMigrated]);
 
   useEffect(() => {
     if (new URLSearchParams(searchStr).get("mode") === "due") {
@@ -120,42 +120,14 @@ export default function VocabularyPage() {
     void packVersion;
     if (typeof window === "undefined") return;
     let cancelled = false;
-    const packId = `pitch-${manifest.level}` as ExtensionPackId;
-    void (async () => {
-      try {
-        const raw =
-          (await extensionPackStore.getEntryJson<Record<string, unknown>>(
-            packId,
-            "pack.json",
-          )) ??
-          (await extensionPackStore.getEntryJson<Record<string, unknown>>(
-            packId,
-            `${packId}.json`,
-          ));
-        if (cancelled) return;
-        if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-          setPitchPackEntries(new Map());
-          return;
-        }
-        const next = new Map<string, PitchEntry>();
-        for (const [rawKey, rawValue] of Object.entries(raw)) {
-          const parsed = parsePitchEntry(rawValue);
-          if (!parsed) continue;
-          const sep = rawKey.indexOf("|");
-          const key =
-            sep >= 0
-              ? normalizePitchLookupKey(
-                  rawKey.slice(0, sep),
-                  rawKey.slice(sep + 1),
-                )
-              : rawKey;
-          if (!next.has(key)) next.set(key, parsed);
-        }
-        setPitchPackEntries(next);
-      } catch {
+    void sharedExtensionCache
+      .getPitchMap(manifest.level)
+      .then((next) => {
+        if (!cancelled) setPitchPackEntries(next);
+      })
+      .catch(() => {
         if (!cancelled) setPitchPackEntries(new Map());
-      }
-    })();
+      });
     return () => {
       cancelled = true;
     };
@@ -165,29 +137,15 @@ export default function VocabularyPage() {
     void packVersion;
     if (typeof window === "undefined") return;
     let cancelled = false;
-    void (async () => {
-      try {
-        const raw =
-          (await extensionPackStore.getEntryJson<DictPack>(
-            "dict-javi-core",
-            "pack.json",
-          )) ??
-          (await extensionPackStore.getEntryJson<DictPack>(
-            "dict-javi-core",
-            "dict.json",
-          ));
-        if (cancelled) return;
-        if (!raw) {
-          setDictEntries([]);
-          return;
-        }
-        const checked = validateDictPack(raw);
-        setDictEntries(checked.ok ? checked.value.entries : []);
-      } catch {
+    void sharedExtensionCache
+      .getDictEntries()
+      .then((entries) => {
+        if (!cancelled) setDictEntries(entries ?? []);
+      })
+      .catch(() => {
         // Optional dict-javi-core pack is absent or unreadable.
         if (!cancelled) setDictEntries([]);
-      }
-    })();
+      });
     return () => {
       cancelled = true;
     };
@@ -394,12 +352,12 @@ export default function VocabularyPage() {
   );
 
   const currentSrsCard = useMemo(() => {
-    if (!current) return null;
+    if (!current || !ready) return null;
     return (
       srsCardMap.get(current.id) ??
       createEmptyCard(owner, manifest.level, "vocab", current.id)
     );
-  }, [current, srsCardMap, owner, manifest.level]);
+  }, [current, ready, srsCardMap, owner, manifest.level]);
 
   const ratingPreviews = useMemo(() => {
     if (!currentSrsCard) return null;
@@ -417,7 +375,7 @@ export default function VocabularyPage() {
         ? "known"
         : "unknown"
       : "none";
-  const statusLoading = statusesQuery.isLoading;
+  const statusLoading = !ready || statusesQuery.isLoading;
 
   useEffect(() => {
     if (!current) return;
@@ -471,9 +429,9 @@ export default function VocabularyPage() {
   return (
     <section
       data-ocid="vocabulary.page"
-      className="mx-auto max-w-4xl px-4 py-4 sm:py-10 md:px-6 md:py-14"
+      className="mx-auto max-w-4xl px-4 pt-11 pb-6 sm:py-10 md:px-6 md:py-14"
     >
-      <header className="mb-3 sm:mb-8">
+      <header className="washi-header-panel mb-3 p-4 sm:mb-6 sm:p-6">
         <p className="hidden text-sm uppercase tracking-wider text-muted-foreground sm:block">
           Flashcard · JLPT {manifest.level.toUpperCase()}
         </p>
@@ -491,7 +449,7 @@ export default function VocabularyPage() {
       <div
         role="tablist"
         aria-label="Chế độ học từ vựng"
-        className="mb-3 inline-flex rounded-lg border bg-card p-1 shadow-subtle sm:mb-4"
+        className="mb-3 inline-flex max-w-full rounded-lg border bg-card p-1 shadow-subtle sm:mb-4"
       >
         <Button
           type="button"
@@ -780,7 +738,7 @@ export default function VocabularyPage() {
             }
           />
 
-          <div className="mt-3 sm:mt-6">
+          <div className="mt-3 flex min-h-[7.75rem] flex-col justify-center sm:mt-6 sm:min-h-[4.25rem]">
             {flipped && ratingPreviews ? (
               <FsrsRatingBar
                 previews={ratingPreviews}
@@ -790,14 +748,14 @@ export default function VocabularyPage() {
             ) : (
               <p
                 data-ocid="vocabulary.flip_hint"
-                className="flex min-h-12 items-center justify-center rounded-lg border border-dashed bg-muted/40 px-4 text-center text-xs text-muted-foreground sm:text-sm"
+                className="washi-control-bar flex min-h-12 items-center justify-center border-dashed px-4 text-center text-xs text-foreground sm:text-sm"
               >
                 Nhấn thẻ hoặc Space để lật rồi đánh giá mức nhớ (1–4)
               </p>
             )}
           </div>
 
-          <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:mt-4 sm:flex sm:items-center sm:justify-between sm:gap-3">
+          <div className="washi-control-bar mt-2.5 grid grid-cols-2 gap-2.5 p-2.5 sm:mt-4 sm:flex sm:items-center sm:justify-between sm:gap-3 sm:p-3">
             <Button
               type="button"
               variant="outline"
@@ -813,13 +771,13 @@ export default function VocabularyPage() {
               <span
                 data-ocid="vocabulary.position"
                 aria-live="polite"
-                className="font-mono text-sm tabular-nums text-muted-foreground"
+                className="font-mono text-sm font-medium tabular-nums text-foreground"
               >
                 {`${safeIndex + 1} / ${deck.length}`}
               </span>
               <Button
                 type="button"
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 data-ocid="vocabulary.shuffle_button"
                 className="min-h-11 sm:min-h-9"
@@ -845,7 +803,7 @@ export default function VocabularyPage() {
             </Button>
           </div>
 
-          <p className="mt-3 hidden text-center text-xs text-muted-foreground sm:block">
+          <p className="washi-floating-pill mx-auto mt-3 hidden w-fit rounded-full px-3.5 py-1 text-center text-xs text-muted-foreground sm:block">
             Phím tắt: Space lật thẻ · 1–4 đánh giá FSRS · ← / → chuyển thẻ
           </p>
         </div>

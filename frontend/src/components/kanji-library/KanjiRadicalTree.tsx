@@ -59,7 +59,7 @@ function RadicalBranch({
 }) {
   return (
     <li className={depth > 0 ? "ml-4 border-l border-border/60 pl-3" : ""}>
-      <div className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/40 px-2 py-1 text-xs">
+      <div className="washi-subtle-panel inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs">
         <span
           lang="ja"
           className="font-jp text-base font-semibold text-foreground"

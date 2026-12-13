@@ -11,26 +11,31 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useContent } from "./useContent";
 
+const PENDING_OWNER = "__pending__";
+
 export function useIsSignedIn() {
-  const { session } = useAuth();
+  const { session, authReady } = useAuth();
   return {
     principal: session?.user.id ?? null,
     isSignedIn: !!session,
-    isInitializing: false,
+    isInitializing: authReady === false,
   };
 }
 
-function useScope(): ProgressScope {
+function useAuthScope() {
   const { level } = useContent();
-  const { session } = useAuth();
-  return { owner: session?.user.id ?? GUEST_OWNER, level };
+  const { session, authReady, waitForAuthReady } = useAuth();
+  const ready = authReady !== false;
+  const owner = ready ? (session?.user.id ?? GUEST_OWNER) : PENDING_OWNER;
+  return { level, ready, owner, waitForAuthReady };
 }
 
 function useSummary<Result>(select: (summary: ProgressSummary) => Result) {
-  const scope = useScope();
+  const { owner, level, ready } = useAuthScope();
   return useQuery({
-    queryKey: ["progress", scope.owner, scope.level],
-    queryFn: () => progressStore.getSummary(scope),
+    queryKey: ["progress", owner, level],
+    queryFn: () => progressStore.getSummary({ owner, level }),
+    enabled: ready,
     select,
     networkMode: "always",
   });
@@ -49,15 +54,22 @@ export const useMyReadingResults = () =>
 function useSave<Input, Result>(
   write: (scope: ProgressScope, input: Input) => Promise<Result>,
 ) {
-  const scope = useScope();
+  const { level } = useContent();
+  const { session, authReady, waitForAuthReady } = useAuth();
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: (input: Input) => write(scope, input),
+    mutationFn: async (input: Input) => {
+      const owner =
+        authReady !== false
+          ? (session?.user.id ?? GUEST_OWNER)
+          : await waitForAuthReady();
+      const result = await write({ owner, level }, input);
+      await cache.invalidateQueries({
+        queryKey: ["progress", owner, level],
+      });
+      return result;
+    },
     networkMode: "always",
-    onSuccess: () =>
-      cache.invalidateQueries({
-        queryKey: ["progress", scope.owner, scope.level],
-      }),
     onError: () =>
       toast.error("Không lưu được tiến độ trên máy. Vui lòng thử lại."),
   });

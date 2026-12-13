@@ -7,26 +7,66 @@ import {
 import { HomeSmoothScroll } from "@/components/motion/HomeSmoothScroll";
 import { PaperTiltCard } from "@/components/motion/PaperTiltCard";
 import { Button } from "@/components/ui/button";
-import { useReadyPack } from "@/hooks/useContent";
-import { useMotionPreference } from "@/hooks/useMotionPreference";
+import { useContent, useReadyPack } from "@/hooks/useContent";
+import { prefetchExamIndex } from "@/hooks/useExams";
 import { useIsSignedIn, useMyProgress } from "@/hooks/useProgress";
 import { useDueSrsCount } from "@/hooks/useSrs";
-import { DeskHeroStage } from "@/scene/DeskHeroStage";
+import { getCorridorGateById } from "@/scene/corridorMap";
+import { QueryClientContext } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import gsap from "gsap";
 import { ArrowUpRight } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo } from "react";
+
+const HOME_GATE = getCorridorGateById("home");
+const VOCAB_GATE = getCorridorGateById("vocabulary");
 
 export default function HomePage() {
   const pack = useReadyPack();
+  const { hasExamsByLevel } = useContent();
+  const queryClient = useContext(QueryClientContext);
   const levelCode = pack.manifest.level;
+  const hasExamsHint = hasExamsByLevel?.[levelCode];
   const level = levelCode.toUpperCase();
   const studySections = useMemo(() => getStudySections(pack), [pack]);
   const { isInitializing } = useIsSignedIn();
   const progress = useMyProgress();
   const { data: dueCount } = useDueSrsCount("vocab");
-  const { mode } = useMotionPreference();
-  const pageRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!queryClient) return;
+    let cancelled = false;
+    const run = () => {
+      if (cancelled) return;
+      try {
+        void prefetchExamIndex(queryClient, levelCode, hasExamsHint).catch(
+          () => {},
+        );
+      } catch {
+        // Ignore idle prefetch errors
+      }
+    };
+    const idleWindow = globalThis.window as
+      | (Window & {
+          requestIdleCallback?: (
+            cb: () => void,
+            options?: { timeout: number },
+          ) => number;
+          cancelIdleCallback?: (id: number) => void;
+        })
+      | undefined;
+    if (typeof idleWindow?.requestIdleCallback === "function") {
+      const id = idleWindow.requestIdleCallback(run, { timeout: 1_500 });
+      return () => {
+        cancelled = true;
+        idleWindow.cancelIdleCallback?.(id);
+      };
+    }
+    const timer = globalThis.setTimeout(run, 300);
+    return () => {
+      cancelled = true;
+      globalThis.clearTimeout(timer);
+    };
+  }, [queryClient, levelCode, hasExamsHint]);
 
   const stats = useMemo(
     () => (progress.data ? computeSectionStats(progress.data, pack) : null),
@@ -37,29 +77,45 @@ export default function HomePage() {
     isInitializing ||
     ((progress.isPending || !progress.data) && !progress.isError);
 
-  useEffect(() => {
-    const root = pageRef.current;
-    if (!root || mode === "reduced") return;
-    const ctx = gsap.context(() => {
-      gsap.from("[data-home-reveal]", {
-        opacity: 0,
-        y: 12,
-        duration: 0.45,
-        stagger: 0.06,
-        ease: "power2.out",
-        clearProps: "transform,opacity",
-      });
-    }, root);
-    return () => ctx.revert();
-  }, [mode]);
-
   return (
     <HomeSmoothScroll>
-      <div ref={pageRef} data-ocid="home.page">
-        <section className="bg-paper relative overflow-hidden border-b">
-          <div className="relative mx-auto grid max-w-6xl gap-8 px-4 py-10 md:px-6 md:py-16 lg:grid-cols-[1.08fr_1fr] lg:items-center lg:gap-12">
-            <div data-home-reveal="">
-              <h1 className="text-4xl font-semibold leading-tight md:text-6xl">
+      <div data-ocid="home.page">
+        <section className="relative overflow-hidden bg-transparent">
+          <div className="relative mx-auto grid max-w-6xl gap-5 px-4 py-4 md:px-6 md:py-8 lg:grid-cols-[1.08fr_1fr] lg:items-center lg:gap-10 lg:py-10">
+            <div className="flex min-h-[6.5rem] min-w-0 flex-col items-center justify-end gap-2 pb-2 lg:order-2 lg:min-h-[16rem]">
+              <p
+                data-ocid="home.gate1.identity"
+                className="washi-floating-badge inline-flex max-w-full items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold shadow-subtle"
+              >
+                <span>Cổng {HOME_GATE.number}</span>
+                <span aria-hidden="true" className="opacity-65">
+                  ·
+                </span>
+                <span className="font-jp" lang="ja">
+                  {HOME_GATE.hengaku}
+                </span>
+                <span aria-hidden="true" className="opacity-65">
+                  ·
+                </span>
+                <span>{HOME_GATE.labelVi}</span>
+              </p>
+              <Link
+                to={VOCAB_GATE.path}
+                data-ocid="home.gate1.portal_button"
+                className="washi-floating-pill inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border px-4 py-2 text-center text-sm font-semibold shadow-subtle transition-smooth hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="min-w-0 break-words">
+                  Đi đến {VOCAB_GATE.labelVi}
+                </span>
+                <ArrowUpRight
+                  className="size-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+              </Link>
+            </div>
+
+            <div className="washi-header-panel min-w-0 rounded-2xl border p-5 shadow-card md:p-8 lg:order-1">
+              <h1 className="break-words text-4xl font-semibold leading-tight md:text-6xl">
                 Chinh phục JLPT {level} mỗi ngày
               </h1>
               <p className="mt-5 max-w-xl text-base text-muted-foreground md:text-lg">
@@ -99,10 +155,6 @@ export default function HomePage() {
                 </Button>
               </div>
             </div>
-
-            <div data-home-reveal="" className="min-w-0">
-              <DeskHeroStage level={levelCode} className="w-full" />
-            </div>
           </div>
         </section>
 
@@ -111,8 +163,8 @@ export default function HomePage() {
           className="mx-auto max-w-6xl px-4 py-12 md:px-6 md:py-16"
         >
           <div className="grid gap-10 lg:grid-cols-[1.55fr_1fr] lg:items-start">
-            <div>
-              <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="min-w-0">
+              <div className="washi-header-panel flex flex-wrap items-end justify-between gap-4 rounded-2xl border p-5 shadow-subtle">
                 <div>
                   <h2 id="home-sections-title" className="text-2xl md:text-3xl">
                     Lộ trình học tập
@@ -128,7 +180,7 @@ export default function HomePage() {
                 className="mt-6 grid gap-5 sm:grid-cols-2"
               >
                 {studySections.map((section, i) => (
-                  <div key={section.key} data-home-reveal="" className="h-full">
+                  <div key={section.key} className="h-full min-w-0">
                     <PaperTiltCard className="h-full">
                       <SectionCard
                         section={section}
@@ -140,10 +192,7 @@ export default function HomePage() {
                   </div>
                 ))}
               </div>
-              <div
-                data-home-reveal=""
-                className="mt-6 flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-card sm:flex-row sm:items-center sm:justify-between md:p-6"
-              >
+              <div className="mt-6 flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-card sm:flex-row sm:items-center sm:justify-between md:p-6">
                 <div className="min-w-0">
                   <h3 className="text-xl font-semibold text-foreground">
                     Đề thi thử JLPT {level}
@@ -165,7 +214,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div data-home-reveal="" className="lg:sticky lg:top-32">
+            <div className="min-w-0 lg:sticky lg:top-32">
               <ProgressPanel
                 level={level}
                 sections={studySections}

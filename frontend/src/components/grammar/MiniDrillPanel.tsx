@@ -53,7 +53,7 @@ export function MiniDrillPanel({
           <button
             type="button"
             data-ocid="grammar_mini_drill.toggle_button"
-            className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-smooth hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:px-5"
+            className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-smooth hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:px-5"
           >
             <span className="flex min-w-0 items-center gap-3">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -78,7 +78,7 @@ export function MiniDrillPanel({
           </button>
         </CollapsibleTrigger>
 
-        <CollapsibleContent className="border-t border-border bg-muted/30 p-4 md:p-6">
+        <CollapsibleContent className="washi-subtle-panel border-t p-4 md:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
               Chọn đáp án đúng để xem giải thích chi tiết ngay bên dưới.

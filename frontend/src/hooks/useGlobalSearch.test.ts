@@ -1,5 +1,7 @@
+import { sharedExtensionCache } from "@/adapters/extensions/extensionCache";
 import { enqueuePackMutation } from "@/components/account/ExtensionPackManagerCard";
 import type { ContentPack } from "@/core/content/types";
+import * as dictionarySearch from "@/core/dictionary/search";
 import type { DictPack } from "@/core/dictionary/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useGlobalSearch } from "./useGlobalSearch";
@@ -194,6 +196,28 @@ const sampleDictPack = {
 
 let installedDict: DictPack | null = null;
 
+const storeMocks = vi.hoisted(() => ({
+  getMeta: vi.fn(async (packId: string) => {
+    if (packId === "dict-javi-core" && installedDict) {
+      return {
+        packId: "dict-javi-core" as const,
+        version: installedDict.version,
+        sha256: installedDict.sha256,
+        sizeBytes: 128,
+        installedAt: "2026-12-08T00:00:00Z",
+        storageBackend: "dexie" as const,
+      };
+    }
+    return null;
+  }),
+  getEntryJson: vi.fn(async (packId: string, entryKey: string) => {
+    if (packId === "dict-javi-core" && entryKey === "pack.json") {
+      return installedDict;
+    }
+    return null;
+  }),
+}));
+
 vi.mock("@/hooks/useContent", () => ({
   useContent: () => ({
     level: "n4",
@@ -207,14 +231,8 @@ vi.mock("@/hooks/useContent", () => ({
 }));
 
 vi.mock("@/adapters/extensions", () => ({
-  extensionPackStore: {
-    getEntryJson: vi.fn(async (packId: string, entryKey: string) => {
-      if (packId === "dict-javi-core" && entryKey === "pack.json") {
-        return installedDict;
-      }
-      return null;
-    }),
-  },
+  extensionPackStore: storeMocks,
+  createDexieExtensionStore: () => storeMocks,
 }));
 
 async function flushMicrotasks(): Promise<void> {
@@ -226,13 +244,71 @@ async function flushMicrotasks(): Promise<void> {
 describe("useGlobalSearch live extension pack reactivity", () => {
   beforeEach(() => {
     installedDict = null;
+    sharedExtensionCache.clear();
+    storeMocks.getMeta.mockClear();
+    storeMocks.getEntryJson.mockClear();
     hookHarness.reset();
     vi.stubGlobal("window", {});
   });
 
   afterEach(() => {
+    sharedExtensionCache.clear();
     hookHarness.reset();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it("performs 0 extension reads and 0 index builds when enabled is false, and reuses shared cache when enabled is true", async () => {
+    installedDict = sampleDictPack;
+    const buildSpy = vi.spyOn(dictionarySearch, "buildUnifiedSearchIndex");
+
+    const render = (query: string, enabled: boolean) => {
+      hookHarness.active = true;
+      hookHarness.cursor = 0;
+      const result = useGlobalSearch(query, 20, undefined, enabled);
+      hookHarness.active = false;
+      hookHarness.runEffects();
+      return result;
+    };
+
+    const disabledFirst = render("図書館", false);
+    await flushMicrotasks();
+    const disabledSecond = render("図書館", false);
+    expect(disabledFirst).toEqual({
+      hits: [],
+      hasExtDict: false,
+      ready: false,
+    });
+    expect(disabledSecond).toEqual({
+      hits: [],
+      hasExtDict: false,
+      ready: false,
+    });
+    expect(storeMocks.getMeta).toHaveBeenCalledTimes(0);
+    expect(storeMocks.getEntryJson).toHaveBeenCalledTimes(0);
+    expect(buildSpy).toHaveBeenCalledTimes(0);
+
+    render("図書館", true);
+    await flushMicrotasks();
+    const enabledResult = render("図書館", true);
+    expect(enabledResult.ready).toBe(true);
+    expect(enabledResult.hasExtDict).toBe(true);
+    expect(enabledResult.hits.some((h) => h.primary === "図書館")).toBe(true);
+    expect(storeMocks.getEntryJson).toHaveBeenCalledTimes(1);
+    expect(buildSpy).toHaveBeenCalledTimes(1);
+
+    // A second consumer mounting with enabled = true hits the shared cache without re-reading or rebuilding.
+    hookHarness.reset();
+    render("図書館", true);
+    await flushMicrotasks();
+    const secondMountResult = render("図書館", true);
+    expect(secondMountResult.ready).toBe(true);
+    expect(secondMountResult.hasExtDict).toBe(true);
+    expect(secondMountResult.hits.some((h) => h.primary === "図書館")).toBe(
+      true,
+    );
+    expect(storeMocks.getEntryJson).toHaveBeenCalledTimes(1);
+    expect(buildSpy).toHaveBeenCalledTimes(1);
   });
 
   it("flips hasExtDict false -> true on dict-javi-core install and back to false on remove", async () => {
@@ -270,5 +346,46 @@ describe("useGlobalSearch live extension pack reactivity", () => {
     const afterRemove = render("図書館");
     expect(afterRemove.hasExtDict).toBe(false);
     expect(afterRemove.hits).toHaveLength(0);
+  });
+
+  it("immediately hides removed dict-javi-core entries during reindexing after packVersion bumps (#6)", async () => {
+    installedDict = sampleDictPack;
+    const render = (query: string) => {
+      hookHarness.active = true;
+      hookHarness.cursor = 0;
+      const result = useGlobalSearch(query);
+      hookHarness.active = false;
+      hookHarness.runEffects();
+      return result;
+    };
+
+    render("図書館");
+    await flushMicrotasks();
+    const installedResult = render("図書館");
+    expect(installedResult.hasExtDict).toBe(true);
+    expect(installedResult.hits.some((h) => h.primary === "図書館")).toBe(true);
+
+    let resolvePendingMeta!: (value: null) => void;
+    const pendingMeta = new Promise<null>((resolve) => {
+      resolvePendingMeta = resolve;
+    });
+
+    await enqueuePackMutation("dict-javi-core", "remove", async () => {
+      installedDict = null;
+      storeMocks.getMeta.mockImplementationOnce(() => pendingMeta);
+    });
+
+    // Render BEFORE the async reindex resolves: removed entries must disappear immediately.
+    const duringReindex = render("図書館");
+    expect(duringReindex.hasExtDict).toBe(false);
+    expect(duringReindex.ready).toBe(false);
+    expect(duringReindex.hits).toHaveLength(0);
+
+    resolvePendingMeta(null);
+    await flushMicrotasks();
+    const settled = render("図書館");
+    expect(settled.ready).toBe(true);
+    expect(settled.hasExtDict).toBe(false);
+    expect(settled.hits).toHaveLength(0);
   });
 });

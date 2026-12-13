@@ -172,12 +172,14 @@ it("builds and verifies public-open from a clean checkout without personal N4/N3
             version: openN4Ver,
             path: `n4/${openN4Ver}`,
             profile: "public-open",
+            hasExams: false,
           },
           {
             level: "n3",
             version: openN3Ver,
             path: `n3/${openN3Ver}`,
             profile: "public-open",
+            hasExams: false,
           },
         ],
       });
@@ -446,6 +448,7 @@ it.runIf(canRunPersonal)(
             version: "1.2.3",
             path: "n4/1.2.3",
             profile: "personal-study",
+            hasExams: false,
           },
         ],
       });
@@ -620,12 +623,14 @@ it.runIf(canRunPersonal)(
             version: n4Version,
             path: `n4/${n4Version}`,
             profile: "personal-study",
+            hasExams: false,
           },
           {
             level: "n3",
             version: "1.0.0",
             path: "n3/1.0.0",
             profile: "personal-study",
+            hasExams: false,
           },
         ],
       });
@@ -679,5 +684,205 @@ it.runIf(canRunPersonal)(
     expect(() =>
       verifyPacks(root, { profile: "personal-study", allowPartial: true }),
     ).toThrow(/cross-level ID collision with N4/i);
+  },
+);
+
+it("rejects mismatched hasExams in public-open index.json", () => {
+  buildPacks(root, { profile: "public-open" });
+  verifyPacks(root, { profile: "public-open" });
+
+  for (const dir of ["infra/packs", published]) {
+    const indexPath = join(root, dir, "index.json");
+    const index = JSON.parse(readFileSync(indexPath, "utf8")) as {
+      profile: string;
+      levels: Array<Record<string, unknown>>;
+    };
+    index.levels[0] = { ...index.levels[0], hasExams: true };
+    writeFileSync(indexPath, JSON.stringify(index, null, 1));
+  }
+
+  expect(() => verifyPacks(root, { profile: "public-open" })).toThrow(
+    /packs\/index\.json/i,
+  );
+});
+
+it.runIf(canRunPersonal)(
+  "emits hasExams: true for N4 when exams exist, false for N3 without exams, and rejects hasExams mismatches in verifyPacks",
+  () => {
+    const n3Dir = join(root, "infra/content/n3");
+    rmSync(n3Dir, { recursive: true, force: true });
+    cpSync(join(root, "infra/content/n3-sample"), n3Dir, { recursive: true });
+    writeFileSync(join(n3Dir, "VERSION"), "1.0.0\n");
+
+    const examsDir = join(root, "infra/dataset_n4_exams/exams");
+    mkdirSync(examsDir, { recursive: true });
+    writeFileSync(
+      join(examsDir, "n4-2024-07.json"),
+      JSON.stringify({
+        id: "n4-2024-07",
+        level: "n4",
+        year: 2024,
+        month: 7,
+        code: "2024-07",
+        title: "Đề thi JLPT N4 tháng 7/2024",
+        answerSourceSummary: "official_key",
+        hasListeningScript: false,
+        hasSourceAudio: false,
+        sections: [
+          {
+            key: "vocab",
+            title: "Từ vựng",
+            titleJa: "言語知識（文字・語彙）",
+            durationSeconds: 1500,
+            audioAvailable: false,
+            groups: [
+              {
+                id: "v-m1",
+                label: "問題1",
+                instructionJa: "読み方をえらびなさい。",
+                instructionVi: "Chọn cách đọc đúng.",
+                questions: [
+                  {
+                    id: "n4-2024-07-v1",
+                    number: 1,
+                    prompt: "[[学校]]へ行きます。",
+                    promptRuby: "[[{学校|がっこう}]]へ{行|い}きます。",
+                    choices: ["がっこう", "かっこう", "がくこう", "かくこう"],
+                    answerIndex: 0,
+                    answerSource: "official_key",
+                    translation: "Đi đến trường.",
+                    explanation: "学校 là がっこう.",
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            key: "grammar_reading",
+            title: "Ngữ pháp & Đọc hiểu",
+            titleJa: "言語知識（文法）・読解",
+            durationSeconds: 3300,
+            audioAvailable: false,
+            groups: [
+              {
+                id: "g-m1",
+                label: "問題1",
+                instructionJa: "（　）に入るものをえらびなさい。",
+                instructionVi: "Chọn đáp án điền vào chỗ trống.",
+                questions: [
+                  {
+                    id: "n4-2024-07-g1",
+                    number: 1,
+                    prompt: "雨が降って（　）ます。",
+                    promptRuby: "{雨|あめ}が{降|ふ}って（　）ます。",
+                    choices: ["い", "あ", "お", "し"],
+                    answerIndex: 0,
+                    answerSource: "official_key",
+                    translation: "Trời đang mưa.",
+                    explanation: "Dùng ています.",
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            key: "listening",
+            title: "Nghe hiểu",
+            titleJa: "聴解",
+            durationSeconds: 2100,
+            audioAvailable: false,
+            groups: [],
+          },
+        ],
+      }),
+    );
+
+    buildPacks(root, {
+      profile: "personal-study",
+      experimental: false,
+      allowPartial: true,
+    });
+    verifyPacks(root, { profile: "personal-study", allowPartial: true });
+
+    for (const dir of ["infra/packs", published]) {
+      expect(
+        JSON.parse(readFileSync(join(root, dir, "index.json"), "utf8")),
+      ).toEqual({
+        profile: "personal-study",
+        levels: [
+          {
+            level: "n4",
+            version: n4Version,
+            path: `n4/${n4Version}`,
+            profile: "personal-study",
+            hasExams: true,
+          },
+          {
+            level: "n3",
+            version: "1.0.0",
+            path: "n3/1.0.0",
+            profile: "personal-study",
+            hasExams: false,
+          },
+        ],
+      });
+    }
+
+    // Flipping N4 hasExams to false when exams are emitted must fail verifyPacks
+    for (const dir of ["infra/packs", published]) {
+      const indexPath = join(root, dir, "index.json");
+      const index = JSON.parse(readFileSync(indexPath, "utf8")) as {
+        profile: string;
+        levels: Array<Record<string, unknown>>;
+      };
+      index.levels[0] = { ...index.levels[0], hasExams: false };
+      writeFileSync(indexPath, JSON.stringify(index, null, 1));
+    }
+    expect(() =>
+      verifyPacks(root, { profile: "personal-study", allowPartial: true }),
+    ).toThrow(/packs\/index\.json/i);
+
+    // Restoring index and removing emitted exam index must also fail verifyPacks
+    buildPacks(root, {
+      profile: "personal-study",
+      experimental: false,
+      allowPartial: true,
+    });
+    rmSync(join(root, published, "n4/exams/index.json"));
+    expect(() =>
+      verifyPacks(root, { profile: "personal-study", allowPartial: true }),
+    ).toThrow(/Inconsistent emitted exams/i);
+  },
+);
+
+it.runIf(canRunPersonal)(
+  "throws explicitly when infra/packs and frontend/public/packs disagree on emitted exams (M8)",
+  () => {
+    buildPacks(root, {
+      profile: "personal-study",
+      experimental: false,
+      allowPartial: true,
+    });
+
+    // Stage an emitted exam index in infra/packs ONLY (not in frontend/public/packs)
+    mkdirSync(join(root, "infra/packs/n4/exams"), { recursive: true });
+    writeFileSync(
+      join(root, "infra/packs/n4/exams/index.json"),
+      JSON.stringify({ exams: [{ id: "n4-2024-07" }] }),
+    );
+
+    // Even though both index.json files currently have hasExams: false, verifyPacks must fail
+    expect(() =>
+      verifyPacks(root, { profile: "personal-study", allowPartial: true }),
+    ).toThrow(/Inconsistent emitted exams for n4/i);
+
+    // buildPacks must also refuse to silently emit hasExams: false when staging trees disagree
+    expect(() =>
+      buildPacks(root, {
+        profile: "personal-study",
+        experimental: false,
+        allowPartial: true,
+      }),
+    ).toThrow(/Inconsistent emitted exams for n4/i);
   },
 );

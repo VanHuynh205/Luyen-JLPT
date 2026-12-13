@@ -6,7 +6,7 @@ Android dùng ID `vn.luyenjlpt.app`, hỗ trợ Android 8.0 (API 26) trở lên.
 
 Kênh phát trực tiếp giữ ID `vn.luyenjlpt.app`. Bản thử cũ dùng `.mobile` là ứng dụng khác: không gỡ nếu còn tiến độ chưa đồng bộ. Khi chuyển ID, sinh lại project Android/iOS trong checkout sạch để Gradle và Xcode không giữ namespace cũ.
 
-Từ root, cài dependency của workspace và build frontend (`pnpm --filter @luyen/frontend build`). Sau đó:
+Từ root, cài dependency của workspace và build frontend với tier mobile (`VITE_ASSET_TIER=mobile pnpm --filter @luyen/frontend build`, đồng thời được cấu hình tự động trong `build.beforeBuildCommand` của `mobile/src-tauri/tauri.conf.json` để lược texture 2K desktop-only và kiểm tra bằng `node infra/scripts/src/verify-3d-assets.mjs --check-dist --mobile`). Sau đó:
 
 ```sh
 node --test tests/mobile/android-release.test.mjs

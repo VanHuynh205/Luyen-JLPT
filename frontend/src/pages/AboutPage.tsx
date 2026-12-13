@@ -33,7 +33,7 @@ export default function AboutPage() {
       data-ocid="about.page"
       className="mx-auto max-w-3xl space-y-6 px-4 py-8 md:px-6 md:py-14"
     >
-      <div className="space-y-2">
+      <div className="washi-header-panel space-y-2 p-5 md:p-6">
         <h1 className="font-display text-3xl font-semibold md:text-4xl">
           Giới thiệu
         </h1>
@@ -80,6 +80,13 @@ export default function AboutPage() {
             Gói tách từ hình thái học tiếng Nhật ngoại tuyến (tùy chọn tải rời)
             sử dụng NINJAL UniDic CWJ 2.1.2 và NAIST-jdic 0.6.3b phát hành theo
             giấy phép BSD-3-Clause.
+          </p>
+          <p>
+            Tài nguyên 3D nền (texture đường đá <code>stone_pavers</code> của
+            Amal Kumar cùng môi trường HDRI <code>greenwich_park</code> của
+            Andreas Mischok và <code>moonlit_golf</code> của Greg Zaal) lấy từ
+            Poly Haven theo giấy phép CC0 1.0 Public Domain, được đóng gói cục
+            bộ hoàn toàn ngoại tuyến.
           </p>
           <p>
             Âm thanh tổng hợp VOICEVOX Nemo không được phân phối trong bản dựng{" "}
@@ -133,6 +140,12 @@ export default function AboutPage() {
             </ExternalLink>
             <ExternalLink href="https://creativecommons.org/licenses/by-sa/3.0/">
               Giấy phép CC BY-SA 3.0
+            </ExternalLink>
+            <ExternalLink href="https://polyhaven.com/">
+              Nguồn Poly Haven (CC0)
+            </ExternalLink>
+            <ExternalLink href="https://creativecommons.org/publicdomain/zero/1.0/">
+              Giấy phép CC0 1.0
             </ExternalLink>
             <ExternalLink href="https://creativecommons.org/licenses/by/4.0/">
               Giấy phép CC BY 4.0

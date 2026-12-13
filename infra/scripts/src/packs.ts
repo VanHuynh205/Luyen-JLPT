@@ -55,6 +55,7 @@ interface ReleaseEntry {
   version: string;
   path: string;
   profile: PackProfile;
+  hasExams?: boolean;
 }
 
 const sampleBase = {
@@ -95,6 +96,36 @@ export function resolvePackProfile(
 
 function hasExamDataset(root: string): boolean {
   return existsSync(join(root, "infra/dataset_n4_exams/exams"));
+}
+
+function hasEmittedExams(dir: string, level: Level): boolean {
+  const indexPath = join(dir, level, "exams/index.json");
+  if (!existsSync(indexPath)) return false;
+  try {
+    const parsed = JSON.parse(readFileSync(indexPath, "utf8")) as {
+      exams?: unknown;
+    };
+    return Array.isArray(parsed.exams) && parsed.exams.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+function resolveConsistentHasExams(
+  profile: PackProfile,
+  output: string,
+  published: string,
+  level: Level,
+): boolean {
+  if (profile !== "personal-study") return false;
+  const outputHasExams = hasEmittedExams(output, level);
+  const publishedHasExams = hasEmittedExams(published, level);
+  if (outputHasExams !== publishedHasExams) {
+    throw new Error(
+      `Inconsistent emitted exams for ${level}: infra/packs hasExams=${outputHasExams}, frontend/public/packs hasExams=${publishedHasExams}`,
+    );
+  }
+  return outputHasExams;
 }
 
 function isPersonalArtifactFile(filename: string): boolean {
@@ -423,19 +454,29 @@ export function buildPacks(
     console.log(formatKnowledgeGraphReport(release.level, packForGraph));
   }
 
+  if (profile === "personal-study" && hasExamDataset(root)) {
+    buildExams(root);
+  }
+
+  const indexedReleases: ReleaseEntry[] = releases.map((release) => ({
+    ...release,
+    hasExams: resolveConsistentHasExams(
+      profile,
+      output,
+      published,
+      release.level,
+    ),
+  }));
+
   for (const dir of [output, published]) {
-    writeIndex(dir, releases, profile);
+    writeIndex(dir, indexedReleases, profile);
     if (profile === "public-open") {
-      cleanPublicOpenStaleArtifacts(dir, releases);
+      cleanPublicOpenStaleArtifacts(dir, indexedReleases);
     } else if (!n3Real && !experimental) {
       for (const file of packFiles) {
         rmSync(join(dir, sampleBase.path, file), { force: true });
       }
     }
-  }
-
-  if (profile === "personal-study" && hasExamDataset(root)) {
-    buildExams(root);
   }
 }
 
@@ -462,26 +503,46 @@ export function verifyPacks(
     JSON.parse(readFileSync(join(dir, "index.json"), "utf8"));
   const index = readIndex(output);
 
+  const expectedHasExams = (level: Level): boolean =>
+    resolveConsistentHasExams(profile, output, published, level);
+
   let n4: ReleaseEntry;
   let n3: ReleaseEntry | null;
   let releases: ReleaseEntry[];
   if (profile === "public-open") {
-    n4 = readRelease(root, "n4", "infra/content/n4-open-sample", "public-open");
-    n3 = readRelease(root, "n3", "infra/content/n3-open-sample", "public-open");
+    n4 = {
+      ...readRelease(root, "n4", "infra/content/n4-open-sample", "public-open"),
+      hasExams: false,
+    };
+    n3 = {
+      ...readRelease(root, "n3", "infra/content/n3-open-sample", "public-open"),
+      hasExams: false,
+    };
     releases = [n4, n3];
   } else {
-    n4 = readRelease(root, "n4", "infra/content/n4", "personal-study");
+    n4 = {
+      ...readRelease(root, "n4", "infra/content/n4", "personal-study"),
+      hasExams: expectedHasExams("n4"),
+    };
     if (strictPersonal) {
-      n3 = readRelease(root, "n3", "infra/content/n3", "personal-study");
+      n3 = {
+        ...readRelease(root, "n3", "infra/content/n3", "personal-study"),
+        hasExams: expectedHasExams("n3"),
+      };
       releases = [n4, n3];
     } else {
-      n3 = readOptionalRelease(
+      const rawN3 = readOptionalRelease(
         root,
         "n3",
         "infra/content/n3",
         "personal-study",
       );
-      const sample: ReleaseEntry = { ...sampleBase, profile: "personal-study" };
+      n3 = rawN3 ? { ...rawN3, hasExams: expectedHasExams("n3") } : null;
+      const sample: ReleaseEntry = {
+        ...sampleBase,
+        profile: "personal-study",
+        hasExams: expectedHasExams("n3"),
+      };
       releases = n3
         ? [n4, n3]
         : [

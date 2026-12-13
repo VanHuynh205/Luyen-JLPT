@@ -14,6 +14,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { toast } from "sonner";
@@ -37,15 +38,16 @@ const AccountProgressContext = createContext<{
 export const useAccountProgress = () => useContext(AccountProgressContext);
 
 export function AccountProgress({ children }: { children: ReactNode }) {
-  const { session } = useAuth();
+  const { session, authReady = true } = useAuth();
   if (isQuickLookupOverlayWindow()) return <>{children}</>;
-  const owner = session?.user.id;
-  const confirmed = !!session?.user.email_confirmed_at;
+  const owner = authReady ? session?.user.id : undefined;
+  const confirmed = authReady && !!session?.user.email_confirmed_at;
   return (
     <OwnerProgress
-      key={`${owner ?? "guest"}:${confirmed}`}
+      key={authReady ? `${owner ?? "guest"}:${confirmed}` : "pending"}
       owner={owner}
       confirmed={confirmed}
+      authReady={authReady}
     >
       {children}
     </OwnerProgress>
@@ -55,8 +57,14 @@ export function AccountProgress({ children }: { children: ReactNode }) {
 function OwnerProgress({
   owner,
   confirmed,
+  authReady,
   children,
-}: { owner?: string; confirmed: boolean; children: ReactNode }) {
+}: {
+  owner?: string;
+  confirmed: boolean;
+  authReady: boolean;
+  children: ReactNode;
+}) {
   const cache = useQueryClient();
   const [prompt, setPrompt] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -66,6 +74,7 @@ function OwnerProgress({
   const [queued, setQueued] = useState<number | null>(null);
   const [rejected, setRejected] = useState(0);
   const [pulled, setPulled] = useState(false);
+  const syncRef = useRef<ReturnType<typeof createProgressSync> | null>(null);
 
   useEffect(() => {
     const update = () => {
@@ -81,31 +90,8 @@ function OwnerProgress({
   }, []);
 
   useEffect(() => {
-    if (!owner || !confirmed || !supabase) return;
+    if (!authReady || !owner || !confirmed || !supabase) return;
     let active = true;
-    const subscription = liveQuery(() =>
-      db.progressOutbox.where("owner").equals(owner).count(),
-    ).subscribe({
-      next: (count) => {
-        setQueued(count);
-        if (count > 0) setPulled(false);
-      },
-      error: () => setQueued(null),
-    });
-    const rejectedSubscription = liveQuery(() =>
-      db.settings.get(outboxRejectedKey(owner)),
-    ).subscribe({
-      next: (row) => {
-        setRejected(Array.isArray(row?.value) ? row.value.length : 0);
-      },
-      error: () => setRejected(0),
-    });
-    void progressStore
-      .hasGuestProgress()
-      .then((hasGuest) => {
-        if (active) setPrompt(hasGuest);
-      })
-      .catch(() => toast.error("Không đọc được tiến độ khách."));
     const remote = createSupabaseProgressRemote(supabase);
     let errorShown = false;
     const sync = createProgressSync({
@@ -142,9 +128,47 @@ function OwnerProgress({
         }
       },
     });
+    syncRef.current = sync;
+    let seenOpIds: Set<string> | null = null;
+    const subscription = liveQuery(() =>
+      db.progressOutbox.where("owner").equals(owner).primaryKeys(),
+    ).subscribe({
+      next: (opIds) => {
+        const count = opIds.length;
+        setQueued(count);
+        if (count > 0) setPulled(false);
+        if (seenOpIds === null) {
+          if (count > 0) {
+            syncRef.current?.notifyLocalMutation();
+          }
+        } else {
+          const hasNewOp = opIds.some((opId) => !seenOpIds?.has(opId));
+          if (hasNewOp) {
+            syncRef.current?.notifyLocalMutation();
+          }
+        }
+        seenOpIds = new Set(opIds);
+      },
+      error: () => setQueued(null),
+    });
+    const rejectedSubscription = liveQuery(() =>
+      db.settings.get(outboxRejectedKey(owner)),
+    ).subscribe({
+      next: (row) => {
+        setRejected(Array.isArray(row?.value) ? row.value.length : 0);
+      },
+      error: () => setRejected(0),
+    });
+    void progressStore
+      .hasGuestProgress()
+      .then((hasGuest) => {
+        if (active) setPrompt(hasGuest);
+      })
+      .catch(() => toast.error("Không đọc được tiến độ khách."));
     sync.start();
     return () => {
       active = false;
+      syncRef.current = null;
       toast.dismiss("progress-sync-error");
       subscription.unsubscribe();
       rejectedSubscription.unsubscribe();
@@ -156,12 +180,13 @@ function OwnerProgress({
       cache.removeQueries({ queryKey: ["activity", owner] });
       cache.removeQueries({ queryKey: ["kanji-mnemonics", owner] });
     };
-  }, [owner, confirmed, cache]);
+  }, [authReady, owner, confirmed, cache]);
   const merge = async () => {
-    if (!owner) return;
+    if (!authReady || !owner) return;
     setBusy(true);
     try {
       await progressStore.mergeGuest(owner, true);
+      syncRef.current?.notifyLocalMutation();
       await cache.invalidateQueries({ queryKey: ["progress"] });
       await cache.invalidateQueries({ queryKey: ["exam-attempts"] });
       await cache.invalidateQueries({ queryKey: ["exam-draft"] });
@@ -178,7 +203,7 @@ function OwnerProgress({
   return (
     <AccountProgressContext.Provider
       value={{
-        enabled: !!(owner && confirmed && supabase),
+        enabled: !!(authReady && owner && confirmed && supabase),
         online,
         queued,
         rejected,

@@ -55,7 +55,7 @@ export default function GrammarVerbPairsPage() {
       data-ocid="grammar_verb_pairs.page"
       className="mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-14"
     >
-      <header className="max-w-2xl space-y-3">
+      <header className="washi-header-panel max-w-2xl space-y-3 p-5 md:p-6">
         <p className="flex items-center gap-2 text-sm font-medium text-primary">
           <span className="font-jp text-lg" lang="ja">
             自他動詞
@@ -152,7 +152,7 @@ export default function GrammarVerbPairsPage() {
       </div>
 
       <p
-        className="mt-3 text-sm text-muted-foreground tabular-nums"
+        className="washi-floating-pill mt-3 inline-flex rounded-full px-3.5 py-1 text-sm text-foreground tabular-nums"
         aria-live="polite"
       >
         Hiển thị {filtered.length} / {verbPairs.length} cặp

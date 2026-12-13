@@ -19,13 +19,90 @@ import {
   type PackIndexEntry,
   compareVersions,
   fetchPack,
+  onReadIndexCacheClear,
   readIndex,
 } from "./packTransport";
 
 export type { PackIndexEntry } from "./packTransport";
 
+export interface AvailableLevelMeta {
+  levels: Level[];
+  hasExamsByLevel: Partial<Record<Level, boolean>>;
+  profile?: PackProfile;
+  sourceKey: string;
+}
+
+export interface LoadPackOptions {
+  preferCache?: boolean;
+  onBackgroundUpdate?: (pack: ContentPack) => void;
+}
+
 const bundled = "/packs";
 const PACK_PROFILE_KEY = "contentPackProfile";
+
+const verifiedPackCache = new Map<string, ContentPack>();
+const inflightVerifications = new Map<
+  string,
+  Promise<ContentPack | undefined>
+>();
+const backgroundRefreshInflight = new Map<
+  string,
+  {
+    task: Promise<void>;
+    subscribers: Set<(pack: ContentPack) => void>;
+    rerunRequested: boolean;
+  }
+>();
+let packCacheGeneration = 0;
+
+onReadIndexCacheClear(() => {
+  for (const entry of backgroundRefreshInflight.values()) {
+    entry.rerunRequested = true;
+  }
+});
+
+function verifiedCacheKey(
+  level: Level,
+  version: string,
+  digest: string,
+): string {
+  return `${level}:${version}:${digest}`;
+}
+
+function invalidateVerifiedPack(level?: Level, version?: string): void {
+  packCacheGeneration += 1;
+  if (!level || !version) {
+    verifiedPackCache.clear();
+    inflightVerifications.clear();
+    return;
+  }
+  const prefix = `${level}:${version}:`;
+  for (const key of verifiedPackCache.keys()) {
+    if (key.startsWith(prefix)) verifiedPackCache.delete(key);
+  }
+  for (const key of inflightVerifications.keys()) {
+    if (key.startsWith(prefix)) inflightVerifications.delete(key);
+  }
+}
+
+export function clearVerifiedPackCache(): void {
+  invalidateVerifiedPack();
+}
+
+// Keep RAM cache strictly in sync with any Dexie mutation so tampering/deletes are never masked.
+db.packs.hook("creating", (_primKey, obj) => {
+  invalidateVerifiedPack(obj?.level, obj?.version);
+});
+db.packs.hook("updating", (_mods, primKey, obj) => {
+  const level = Array.isArray(primKey) ? (primKey[0] as Level) : obj?.level;
+  const version = Array.isArray(primKey) ? String(primKey[1]) : obj?.version;
+  invalidateVerifiedPack(level, version);
+});
+db.packs.hook("deleting", (primKey, obj) => {
+  const level = Array.isArray(primKey) ? (primKey[0] as Level) : obj?.level;
+  const version = Array.isArray(primKey) ? String(primKey[1]) : obj?.version;
+  invalidateVerifiedPack(level, version);
+});
 
 async function checksum(pack: ContentPack): Promise<string> {
   const bytes = new TextEncoder().encode(JSON.stringify(pack));
@@ -144,6 +221,45 @@ async function syncCachedProfile(profile: PackProfile): Promise<void> {
     .catch(() => undefined);
 }
 
+async function verifyCachedRow(
+  level: Level,
+  version: string,
+  row: { pack: ContentPack; checksum: string } | undefined,
+): Promise<ContentPack | undefined> {
+  if (!row || typeof row.checksum !== "string") return undefined;
+  const cacheKey = verifiedCacheKey(level, version, row.checksum);
+  const fromRam = verifiedPackCache.get(cacheKey);
+  if (fromRam) return fromRam;
+
+  const inflight = inflightVerifications.get(cacheKey);
+  if (inflight) return inflight;
+
+  const generation = packCacheGeneration;
+  const verification = (async (): Promise<ContentPack | undefined> => {
+    const result = validatePack(row.pack);
+    if (
+      !result.ok ||
+      result.value.manifest.level !== level ||
+      result.value.manifest.version !== version
+    ) {
+      return undefined;
+    }
+    const digest = await checksum(result.value).catch(() => undefined);
+    if (digest !== row.checksum) return undefined;
+    if (packCacheGeneration === generation) {
+      verifiedPackCache.set(cacheKey, result.value);
+    }
+    return result.value;
+  })().finally(() => {
+    if (inflightVerifications.get(cacheKey) === verification) {
+      inflightVerifications.delete(cacheKey);
+    }
+  });
+
+  inflightVerifications.set(cacheKey, verification);
+  return verification;
+}
+
 async function latestCached(
   level: Level,
   expectedProfile?: PackProfile,
@@ -154,17 +270,13 @@ async function latestCached(
     versions.sort((left, right) => compareVersions(right, left));
     for (const version of versions) {
       const row = await db.packs.get([level, version]).catch(() => undefined);
-      const result = validatePack(row?.pack);
+      const verified = await verifyCachedRow(level, version, row);
       if (
-        result.ok &&
-        result.value.manifest.level === level &&
-        result.value.manifest.version === version &&
+        verified &&
         (expectedProfile === undefined ||
-          result.value.manifest.profile === expectedProfile) &&
-        typeof row?.checksum === "string" &&
-        (await checksum(result.value).catch(() => undefined)) === row.checksum
+          verified.manifest.profile === expectedProfile)
       ) {
-        return result.value;
+        return verified;
       }
     }
   } catch {
@@ -172,11 +284,16 @@ async function latestCached(
   }
 }
 
-async function validCachedLevels(profile?: PackProfile): Promise<Level[]> {
+async function validCachedPacks(profile?: PackProfile): Promise<ContentPack[]> {
   const packs = await Promise.all(
     LEVELS.map((level) => latestCached(level, profile)),
   );
-  return packs.flatMap((pack) => (pack ? [pack.manifest.level] : []));
+  return packs.filter((pack): pack is ContentPack => pack !== undefined);
+}
+
+async function validCachedLevels(profile?: PackProfile): Promise<Level[]> {
+  const packs = await validCachedPacks(profile);
+  return packs.map((pack) => pack.manifest.level);
 }
 
 async function cachedLevelsForProfile(profile?: PackProfile): Promise<Level[]> {
@@ -184,10 +301,23 @@ async function cachedLevelsForProfile(profile?: PackProfile): Promise<Level[]> {
   return levels.length ? levels : ["n4"];
 }
 
-async function resolveLevelsFromEntries(
+function extractHasExamsByLevel(
+  entries: readonly PackIndexEntry[],
+): Partial<Record<Level, boolean>> {
+  const hasExamsByLevel: Partial<Record<Level, boolean>> = {};
+  for (const entry of entries) {
+    if (entry.hasExams !== undefined) {
+      hasExamsByLevel[entry.level] = entry.hasExams;
+    }
+  }
+  return hasExamsByLevel;
+}
+
+async function resolveMetaFromEntries(
   entries: readonly PackIndexEntry[],
   expectedProfile: PackProfile | undefined,
-): Promise<Level[] | null> {
+  sourceKey: string,
+): Promise<AvailableLevelMeta | null> {
   try {
     const remoteProfile = resolveIndexProfile(entries);
     if (expectedProfile) {
@@ -197,18 +327,29 @@ async function resolveLevelsFromEntries(
     } else if (remoteProfile) {
       await syncCachedProfile(remoteProfile);
     }
-    return [...new Set(entries.map((entry) => entry.level))];
+    return {
+      levels: [...new Set(entries.map((entry) => entry.level))],
+      hasExamsByLevel: extractHasExamsByLevel(entries),
+      profile: remoteProfile ?? expectedProfile,
+      sourceKey,
+    };
   } catch {
     if (expectedProfile) {
       return null;
     }
-    return [...new Set(entries.map((entry) => entry.level))];
+    return {
+      levels: [...new Set(entries.map((entry) => entry.level))],
+      hasExamsByLevel: extractHasExamsByLevel(entries),
+      profile: undefined,
+      sourceKey,
+    };
   }
 }
 
-export async function listAvailableLevels(
+export async function listAvailableLevelMeta(
   baseUrl = configuredSource(),
-): Promise<Level[]> {
+): Promise<AvailableLevelMeta> {
+  const sourceKey = baseUrl.trim();
   const expectedProfile = effectiveExpectedProfile(baseUrl);
   if (expectedProfile) {
     await syncCachedProfile(expectedProfile);
@@ -219,48 +360,93 @@ export async function listAvailableLevels(
       ? []
       : await readIndex(baseUrl).catch(() => []);
   if (entries.length) {
-    const resolved = await resolveLevelsFromEntries(entries, expectedProfile);
-    return resolved ?? cachedLevelsForProfile(expectedProfile);
+    const resolved = await resolveMetaFromEntries(
+      entries,
+      expectedProfile,
+      sourceKey,
+    );
+    if (resolved) return resolved;
+    return {
+      levels: await cachedLevelsForProfile(expectedProfile),
+      hasExamsByLevel: {},
+      profile: expectedProfile,
+      sourceKey,
+    };
   }
   const activeProfile = expectedProfile ?? (await readStoredPackProfile());
-  const cachedLevels = await validCachedLevels(activeProfile);
+  const cachedPacks = await validCachedPacks(activeProfile);
+  const cachedLevels = cachedPacks.map((pack) => pack.manifest.level);
+  const cachedProfileByLevel = new Map(
+    cachedPacks.map((pack) => [pack.manifest.level, pack.manifest.profile]),
+  );
   if (!isBundled) {
     const bundledEntries = await readIndex(bundled).catch(() => []);
     if (bundledEntries.length) {
       let bundledLevels: Level[] = [];
+      let bundledProfile: PackProfile | undefined;
+      let acceptedBundled: readonly PackIndexEntry[] = [];
       try {
-        const bundledProfile = resolveIndexProfile(bundledEntries);
+        bundledProfile = resolveIndexProfile(bundledEntries);
         if (
           expectedProfile === undefined ||
           bundledProfile === expectedProfile
         ) {
+          acceptedBundled = bundledEntries;
           bundledLevels = bundledEntries.map((entry) => entry.level);
         }
       } catch {
         if (expectedProfile === undefined) {
+          acceptedBundled = bundledEntries;
           bundledLevels = bundledEntries.map((entry) => entry.level);
         }
       }
       const merged = [...new Set([...cachedLevels, ...bundledLevels])];
-      if (merged.length) return merged;
+      if (merged.length) {
+        const hasExamsEntries = acceptedBundled.filter((entry) => {
+          const levelProfile =
+            activeProfile ?? cachedProfileByLevel.get(entry.level);
+          return levelProfile === undefined || entry.profile === levelProfile;
+        });
+        return {
+          levels: merged,
+          hasExamsByLevel: extractHasExamsByLevel(hasExamsEntries),
+          profile: activeProfile ?? bundledProfile,
+          sourceKey,
+        };
+      }
     }
   }
-  return cachedLevels.length ? cachedLevels : ["n4"];
+  return {
+    levels: cachedLevels.length ? cachedLevels : ["n4"],
+    hasExamsByLevel: {},
+    profile: activeProfile,
+    sourceKey,
+  };
 }
 
-export async function loadPack(
-  level: Level,
+export async function listAvailableLevels(
   baseUrl = configuredSource(),
-): Promise<Result<ContentPack, PackError>> {
-  const expectedProfile = effectiveExpectedProfile(baseUrl);
-  if (expectedProfile) {
-    await syncCachedProfile(expectedProfile);
-  }
-  const storedProfile = await readStoredPackProfile();
-  const activeProfile = expectedProfile ?? storedProfile;
-  let cached = await latestCached(level, activeProfile);
-  const isBundled = isBundledPackSource(baseUrl);
-  const sources = isBundled || cached ? [baseUrl] : [baseUrl, bundled];
+): Promise<Level[]> {
+  const meta = await listAvailableLevelMeta(baseUrl);
+  return meta.levels;
+}
+
+async function fetchFromSources(params: {
+  level: Level;
+  baseUrl: string;
+  isBundled: boolean;
+  sources: readonly string[];
+  expectedProfile: PackProfile | undefined;
+  storedProfile: PackProfile | undefined;
+  cached: ContentPack | undefined;
+}): Promise<{
+  pack?: ContentPack;
+  updated: boolean;
+  cached: ContentPack | undefined;
+  detail: string;
+}> {
+  const { level, isBundled, sources, expectedProfile, storedProfile } = params;
+  let cached = params.cached;
   let detail = `No pack for ${level}`;
   for (const source of sources) {
     if (!isBundledPackSource(source) && isNavigatorOffline()) {
@@ -317,8 +503,9 @@ export async function loadPack(
         throw new Error("Pack profile mismatch");
       }
       if (preserveStoredProfile) {
-        return { ok: true, value: pack };
+        return { pack, updated: true, cached, detail };
       }
+      let savedDigest: string | undefined;
       await checksum(pack)
         .then((digest) =>
           db.transaction(
@@ -346,16 +533,125 @@ export async function loadPack(
                 pack,
                 checksum: digest,
               });
+              savedDigest = digest;
             },
           ),
         )
         .catch(() => undefined);
-      return { ok: true, value: pack };
+      if (savedDigest) {
+        verifiedPackCache.set(
+          verifiedCacheKey(level, latest.version, savedDigest),
+          pack,
+        );
+      }
+      return { pack, updated: true, cached, detail };
     } catch (error) {
       detail = error instanceof Error ? error.message : String(error);
     }
   }
-  return cached
-    ? { ok: true, value: cached }
-    : { ok: false, error: { code: "schema", detail } };
+  return { updated: false, cached, detail };
+}
+
+function startBackgroundRefresh(
+  refreshKey: string,
+  args: Parameters<typeof fetchFromSources>[0],
+  subscribers: Set<(pack: ContentPack) => void>,
+): void {
+  const entry = {
+    task: Promise.resolve(),
+    subscribers,
+    rerunRequested: false,
+  };
+  let latestPack: ContentPack | undefined;
+  const task = fetchFromSources(args)
+    .then((outcome) => {
+      if (outcome.updated && outcome.pack) {
+        latestPack = outcome.pack;
+        for (const notify of entry.subscribers) {
+          try {
+            notify(outcome.pack);
+          } catch {
+            // Keep delivering updates to remaining subscribers.
+          }
+        }
+      }
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      if (backgroundRefreshInflight.get(refreshKey) === entry) {
+        backgroundRefreshInflight.delete(refreshKey);
+        if (entry.rerunRequested) {
+          entry.rerunRequested = false;
+          const nextArgs = { ...args, cached: latestPack ?? args.cached };
+          startBackgroundRefresh(
+            refreshKey,
+            nextArgs,
+            new Set(entry.subscribers),
+          );
+        }
+      }
+    });
+  entry.task = task;
+  backgroundRefreshInflight.set(refreshKey, entry);
+}
+
+export async function loadPack(
+  level: Level,
+  baseUrl = configuredSource(),
+  options?: LoadPackOptions,
+): Promise<Result<ContentPack, PackError>> {
+  const expectedProfile = effectiveExpectedProfile(baseUrl);
+  if (expectedProfile) {
+    await syncCachedProfile(expectedProfile);
+  }
+  const storedProfile = await readStoredPackProfile();
+  const activeProfile = expectedProfile ?? storedProfile;
+  const cached = await latestCached(level, activeProfile);
+  const isBundled = isBundledPackSource(baseUrl);
+  const sources = isBundled || cached ? [baseUrl] : [baseUrl, bundled];
+
+  if (options?.preferCache && cached) {
+    const refreshKey = `${baseUrl.trim()}:${level}`;
+    const existing = backgroundRefreshInflight.get(refreshKey);
+    if (existing) {
+      if (options.onBackgroundUpdate) {
+        existing.subscribers.add(options.onBackgroundUpdate);
+      }
+    } else {
+      const subscribers = new Set<(pack: ContentPack) => void>();
+      if (options.onBackgroundUpdate) {
+        subscribers.add(options.onBackgroundUpdate);
+      }
+      startBackgroundRefresh(
+        refreshKey,
+        {
+          level,
+          baseUrl,
+          isBundled,
+          sources,
+          expectedProfile,
+          storedProfile,
+          cached,
+        },
+        subscribers,
+      );
+    }
+    return { ok: true, value: cached };
+  }
+
+  const outcome = await fetchFromSources({
+    level,
+    baseUrl,
+    isBundled,
+    sources,
+    expectedProfile,
+    storedProfile,
+    cached,
+  });
+  if (outcome.pack) {
+    return { ok: true, value: outcome.pack };
+  }
+  return outcome.cached
+    ? { ok: true, value: outcome.cached }
+    : { ok: false, error: { code: "schema", detail: outcome.detail } };
 }

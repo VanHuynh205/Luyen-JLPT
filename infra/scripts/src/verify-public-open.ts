@@ -42,6 +42,7 @@ export interface PublicOpenGateOptions {
   stagingDirs?: string[];
   allowExperimentalSample?: boolean;
   allowExtensionPayloads?: boolean;
+  assetTier?: "desktop" | "mobile";
   strictWorkspace?: boolean;
   trackedFiles?: string[];
   checkHistoryRefs?: string[];
@@ -63,6 +64,17 @@ interface CatalogExtensionEntry {
   sizeBytes: number;
   format: string;
 }
+
+interface Manifest3dEntry {
+  rel: string;
+  bytes: number;
+  sha256: string;
+  tier?: string;
+}
+
+const MAX_3D_ASSETS_TOTAL_BYTES = 12 * 1024 * 1024;
+const ALLOWED_3D_ASSET_EXT_RE = /\.(glb|jpg|hdr)$/i;
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/;
 
 const PACK_TABLE_FILENAMES = PACK_TABLES.map(tableFilename);
 const ALLOWED_PACK_FILES = new Set(["manifest.json", ...PACK_TABLE_FILENAMES]);
@@ -152,6 +164,8 @@ const PUBLIC_STATIC_EXACT = new Set([
   "_headers",
   "icons/pwa-192.png",
   "icons/pwa-512.png",
+  "assets/backgrounds/torii-corridor-landscape.webp",
+  "assets/backgrounds/torii-corridor-portrait.webp",
   "assets/fonts/Fraunces.woff2",
   "assets/fonts/PlusJakartaSans.woff2",
 ]);
@@ -705,6 +719,129 @@ function classifyStagingDir(root: string, absDir: string): StagingDirKind {
   return "infra-packs";
 }
 
+function loadAllowed3dAssets(root: string): {
+  assets: Set<string>;
+  entries: Manifest3dEntry[];
+  hasManifest: boolean;
+  errors: string[];
+} {
+  const manifestPath = join(
+    root,
+    "frontend/public/assets/3d/asset-manifest.json",
+  );
+  if (!existsSync(manifestPath)) {
+    return {
+      assets: new Set<string>(),
+      entries: [],
+      hasManifest: false,
+      errors: [],
+    };
+  }
+  try {
+    const raw = safeJsonParse(readFileSync(manifestPath, "utf8"));
+    if (
+      !isRecord(raw) ||
+      raw.schemaVersion !== 1 ||
+      !Array.isArray(raw.entries)
+    ) {
+      return {
+        assets: new Set<string>(),
+        entries: [],
+        hasManifest: true,
+        errors: [
+          "frontend/public/assets/3d/asset-manifest.json: invalid 3D asset manifest format",
+        ],
+      };
+    }
+    const assets = new Set<string>(["assets/3d/asset-manifest.json"]);
+    const entries: Manifest3dEntry[] = [];
+    const seenPaths = new Set<string>();
+    const errors: string[] = [];
+    let declaredTotalBytes = 0;
+    for (let i = 0; i < raw.entries.length; i++) {
+      const entry = raw.entries[i];
+      if (!isRecord(entry) || typeof entry.path !== "string") {
+        errors.push(
+          `frontend/public/assets/3d/asset-manifest.json: entries[${i}] missing valid path`,
+        );
+        continue;
+      }
+      const rel = normalizeRelPath(entry.path);
+      if (!rel || rel.startsWith("/") || rel.split("/").includes("..")) {
+        errors.push(
+          `frontend/public/assets/3d/asset-manifest.json: entries[${i}].path "${entry.path}" is invalid`,
+        );
+        continue;
+      }
+      if (!ALLOWED_3D_ASSET_EXT_RE.test(rel)) {
+        errors.push(
+          `frontend/public/assets/3d/asset-manifest.json: entries[${i}].path "${entry.path}" has disallowed extension (allowed: .glb, .jpg, .hdr)`,
+        );
+        continue;
+      }
+      if (seenPaths.has(rel)) {
+        errors.push(
+          `frontend/public/assets/3d/asset-manifest.json: duplicate entry path "${rel}"`,
+        );
+        continue;
+      }
+      seenPaths.add(rel);
+      if (
+        typeof entry.bytes !== "number" ||
+        !Number.isInteger(entry.bytes) ||
+        entry.bytes < 0
+      ) {
+        errors.push(
+          `frontend/public/assets/3d/asset-manifest.json: entries[${i}].bytes must be a non-negative integer`,
+        );
+        continue;
+      }
+      if (
+        typeof entry.sha256 !== "string" ||
+        !SHA256_HEX_RE.test(entry.sha256)
+      ) {
+        errors.push(
+          `frontend/public/assets/3d/asset-manifest.json: entries[${i}].sha256 must be a 64-char lowercase hex sha256 digest`,
+        );
+        continue;
+      }
+      declaredTotalBytes += entry.bytes;
+      const assetRel = `assets/3d/${rel}`;
+      const tier = typeof entry.tier === "string" ? entry.tier : undefined;
+      assets.add(assetRel);
+      entries.push({
+        rel: assetRel,
+        bytes: entry.bytes,
+        sha256: entry.sha256,
+        tier,
+      });
+    }
+    if (
+      typeof raw.totalBytes === "number" &&
+      raw.totalBytes !== declaredTotalBytes
+    ) {
+      errors.push(
+        `frontend/public/assets/3d/asset-manifest.json: totalBytes (${raw.totalBytes}) does not match sum of entries (${declaredTotalBytes})`,
+      );
+    }
+    if (declaredTotalBytes > MAX_3D_ASSETS_TOTAL_BYTES) {
+      errors.push(
+        `frontend/public/assets/3d/asset-manifest.json: declared totalBytes (${declaredTotalBytes}) exceeds 12 MB ceiling (${MAX_3D_ASSETS_TOTAL_BYTES})`,
+      );
+    }
+    return { assets, entries, hasManifest: true, errors };
+  } catch (error) {
+    return {
+      assets: new Set<string>(),
+      entries: [],
+      hasManifest: true,
+      errors: [
+        `frontend/public/assets/3d/asset-manifest.json: failed to parse (${error instanceof Error ? error.message : String(error)})`,
+      ],
+    };
+  }
+}
+
 function loadViteDistInventory(root: string): {
   assets: Set<string>;
   errors: string[];
@@ -813,6 +950,7 @@ function isAllowedStagingRelPath(
   allowExtensionPayloads: boolean,
   viteInventoryAssets: ReadonlySet<string>,
   workboxRuntimes: ReadonlySet<string>,
+  allowed3dAssets: ReadonlySet<string>,
 ): { allowed: boolean; reason?: string } {
   if (kind === "infra-packs") {
     return isAllowedPackRelPath(rel, allowExtensionPayloads);
@@ -824,7 +962,11 @@ function isAllowedStagingRelPath(
     );
   }
   if (kind === "frontend-public") {
-    if (PUBLIC_STATIC_EXACT.has(rel) || ALLOWED_FONT_RE.test(rel)) {
+    if (
+      PUBLIC_STATIC_EXACT.has(rel) ||
+      ALLOWED_FONT_RE.test(rel) ||
+      allowed3dAssets.has(rel)
+    ) {
       return { allowed: true };
     }
     return {
@@ -832,7 +974,7 @@ function isAllowedStagingRelPath(
       reason: "stray file outside frontend/public allowlist",
     };
   }
-  if (DIST_STATIC_EXACT.has(rel)) {
+  if (DIST_STATIC_EXACT.has(rel) || allowed3dAssets.has(rel)) {
     return { allowed: true };
   }
   if (ALLOWED_DIST_WORKBOX_RE.test(rel) && workboxRuntimes.has(rel)) {
@@ -939,6 +1081,7 @@ export function auditPublicOpenStagingDir(
   options?: {
     allowExperimentalSample?: boolean;
     allowExtensionPayloads?: boolean;
+    assetTier?: "desktop" | "mobile";
   },
 ): string[] {
   const absDir = isAbsolute(stagingDir) ? stagingDir : join(root, stagingDir);
@@ -954,9 +1097,31 @@ export function auditPublicOpenStagingDir(
 
   const kind = classifyStagingDir(root, absDir);
   const allowExtensionPayloads = options?.allowExtensionPayloads !== false;
+  const effectiveAssetTier =
+    options?.assetTier ??
+    (process.env.VITE_ASSET_TIER === "mobile" ? "mobile" : "desktop");
+  const isMobileDist =
+    kind === "frontend-dist" && effectiveAssetTier === "mobile";
   const violations: string[] = [];
   let viteInventoryAssets = new Set<string>();
   let workboxRuntimes = new Set<string>();
+  let allowed3dAssets = new Set<string>();
+  let declared3dEntries: Manifest3dEntry[] = [];
+  let has3dManifest = false;
+  if (kind === "frontend-public" || kind === "frontend-dist") {
+    const assets3d = loadAllowed3dAssets(root);
+    declared3dEntries = isMobileDist
+      ? assets3d.entries.filter((entry) => entry.tier !== "desktop-only")
+      : assets3d.entries;
+    allowed3dAssets = isMobileDist
+      ? new Set([
+          "assets/3d/asset-manifest.json",
+          ...declared3dEntries.map((entry) => entry.rel),
+        ])
+      : assets3d.assets;
+    has3dManifest = assets3d.hasManifest;
+    violations.push(...assets3d.errors);
+  }
   if (kind === "frontend-dist") {
     const inventory = loadViteDistInventory(root);
     viteInventoryAssets = inventory.assets;
@@ -999,6 +1164,7 @@ export function auditPublicOpenStagingDir(
           allowExtensionPayloads,
           viteInventoryAssets,
           workboxRuntimes,
+          allowed3dAssets,
         );
         if (!check.allowed) {
           violations.push(`${stagingDir}/${rel}: ${check.reason}`);
@@ -1023,6 +1189,81 @@ export function auditPublicOpenStagingDir(
     }
   };
   walk(absDir);
+
+  if (
+    (kind === "frontend-public" || kind === "frontend-dist") &&
+    has3dManifest
+  ) {
+    const stagedManifestPath = join(absDir, "assets/3d/asset-manifest.json");
+    if (!existsSync(stagedManifestPath)) {
+      violations.push(
+        `${stagingDir}/assets/3d/asset-manifest.json: missing 3D asset manifest`,
+      );
+    } else {
+      const manifestStat = lstatSync(stagedManifestPath);
+      if (manifestStat.isSymbolicLink() || !manifestStat.isFile()) {
+        violations.push(
+          `${stagingDir}/assets/3d/asset-manifest.json: must be a regular file`,
+        );
+      } else if (kind === "frontend-dist") {
+        const publicManifestPath = join(
+          root,
+          "frontend/public/assets/3d/asset-manifest.json",
+        );
+        if (existsSync(publicManifestPath)) {
+          const stagedManifestBytes = readFileSync(stagedManifestPath);
+          const publicManifestBytes = readFileSync(publicManifestPath);
+          if (Buffer.compare(stagedManifestBytes, publicManifestBytes) !== 0) {
+            violations.push(
+              `${stagingDir}/assets/3d/asset-manifest.json: differs from frontend/public/assets/3d/asset-manifest.json`,
+            );
+          }
+        }
+      }
+    }
+
+    let measured3dBytes = 0;
+    for (const entry of declared3dEntries) {
+      const targetPath = join(absDir, entry.rel);
+      if (!existsSync(targetPath)) {
+        violations.push(
+          `${stagingDir}/${entry.rel}: missing declared 3D asset`,
+        );
+        continue;
+      }
+      const fileStat = lstatSync(targetPath);
+      if (fileStat.isSymbolicLink() || !fileStat.isFile()) {
+        violations.push(
+          `${stagingDir}/${entry.rel}: declared 3D asset must be a regular file`,
+        );
+        continue;
+      }
+      measured3dBytes += fileStat.size;
+      if (fileStat.size > MAX_3D_ASSETS_TOTAL_BYTES) {
+        violations.push(
+          `${stagingDir}/${entry.rel}: file size (${fileStat.size} bytes) exceeds 12 MB ceiling (${MAX_3D_ASSETS_TOTAL_BYTES} bytes)`,
+        );
+        continue;
+      }
+      const raw = readFileSync(targetPath);
+      if (raw.byteLength !== entry.bytes) {
+        violations.push(
+          `${stagingDir}/${entry.rel}: size mismatch (expected ${entry.bytes} bytes, got ${raw.byteLength})`,
+        );
+      }
+      const actualSha = createHash("sha256").update(raw).digest("hex");
+      if (actualSha !== entry.sha256) {
+        violations.push(
+          `${stagingDir}/${entry.rel}: sha256 mismatch (expected ${entry.sha256}, got ${actualSha})`,
+        );
+      }
+    }
+    if (measured3dBytes > MAX_3D_ASSETS_TOTAL_BYTES) {
+      violations.push(
+        `${stagingDir}/assets/3d: total size (${measured3dBytes} bytes) exceeds 12 MB ceiling (${MAX_3D_ASSETS_TOTAL_BYTES} bytes)`,
+      );
+    }
+  }
 
   for (const { rel, fullPath } of tarFiles) {
     const fileSize = statSync(fullPath).size;
@@ -1065,6 +1306,11 @@ export function auditPublicOpenStagingDir(
           `${packsDisplay}/index.json: profile must be "public-open", got "${String(index.profile)}"`,
         );
       }
+      if (index.hasExams === true) {
+        violations.push(
+          `${packsDisplay}/index.json: hasExams must not be true in public-open`,
+        );
+      }
       if (!Array.isArray(index.levels) || index.levels.length === 0) {
         violations.push(
           `${packsDisplay}/index.json: levels must be a non-empty array`,
@@ -1101,6 +1347,11 @@ export function auditPublicOpenStagingDir(
           if (entry.profile !== "public-open") {
             violations.push(
               `${packsDisplay}/index.json: levels[${i}].profile must be "public-open"`,
+            );
+          }
+          if (entry.hasExams === true) {
+            violations.push(
+              `${packsDisplay}/index.json: levels[${i}].hasExams must not be true in public-open`,
             );
           }
           activeByLevel.set(level, version);
@@ -1520,6 +1771,7 @@ export function verifyPublicOpenGate(
       ...auditPublicOpenStagingDir(options.root, dir, {
         allowExperimentalSample: options.allowExperimentalSample,
         allowExtensionPayloads: options.allowExtensionPayloads,
+        assetTier: options.assetTier,
       }),
     );
   }

@@ -116,7 +116,16 @@ Ghi nhận nguồn dữ liệu và tài nguyên bên thứ ba:
    URL: https://www.tanos.co.uk/jlpt/
    Giấy phép: Creative Commons Attribution (CC-BY)
 
-9. Mục tùy chọn ngoài cấu hình public-open (chỉ dùng cho cấu hình cục bộ personal-study)
+9. Tài nguyên 3D nền (Poly Haven — CC0 1.0 Public Domain)
+   Nguồn: Poly Haven (https://polyhaven.com/)
+   Giấy phép: Creative Commons Zero v1.0 Universal (CC0-1.0)
+   URL giấy phép: https://creativecommons.org/publicdomain/zero/1.0/
+   Thành phần sử dụng (đóng gói cục bộ dưới frontend/public/assets/3d/):
+   - Texture PBR đường đá: stone_pavers — tác giả Amal Kumar
+   - Môi trường HDRI sáng: greenwich_park — tác giả Andreas Mischok
+   - Môi trường HDRI đêm: moonlit_golf — tác giả Greg Zaal
+
+10. Mục tùy chọn ngoài cấu hình public-open (chỉ dùng cho cấu hình cục bộ personal-study)
    Các mục dưới đây KHÔNG bao giờ được đóng gói hoặc phân phối trong cấu hình public-open:
    a) VOICEVOX Nemo (tổng hợp giọng nói tùy chọn cục bộ)
       URL điều khoản: https://voicevox.hiroshiba.jp/nemo/term/

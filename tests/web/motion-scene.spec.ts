@@ -8,10 +8,11 @@ test.use({
 });
 test.describe.configure({ mode: "default", timeout: 45_000 });
 
-const sceneScript = /\/(?:scene-three|DeskHeroCanvas)-[^/]+\.js$/;
-const fallback = 'svg:has([id="desk-wood-surface"])';
+const sceneScript =
+  /(?:\/(?:three-vendor|ToriiCorridorCanvas)-[^/]+\.js$|\/assets\/3d\/)/;
+const fallback = '[data-ocid="torii.fallback"]';
 const fallbackLayer = (page: Page) =>
-  page.locator(fallback).locator("xpath=../..");
+  page.locator(fallback).locator("xpath=..");
 
 async function trackWebGLProbes(page: Page) {
   await page.addInitScript(() => {
@@ -29,7 +30,7 @@ async function trackWebGLProbes(page: Page) {
   });
 }
 
-test("a study route loads without requesting the optional 3D bundle", async ({
+test("/tra-nhanh loads without requesting the optional 3D bundle or probing WebGL", async ({
   page,
 }) => {
   await trackWebGLProbes(page);
@@ -39,23 +40,28 @@ test("a study route loads without requesting the optional 3D bundle", async ({
     return route.abort();
   });
 
-  await page.goto("/tu-vung");
-  await expect(page.getByRole("button", { name: /Nhấn để lật/ })).toBeVisible();
+  await page.goto("/tra-nhanh");
+  await expect(page.locator('[data-ocid="quick_lookup.input"]')).toBeVisible();
+  await page.waitForTimeout(750);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
   await expect(page.locator("html")).not.toHaveAttribute(
     "data-webgl-requested",
     "true",
   );
+  await expect(page.locator("canvas")).toHaveCount(0);
   expect(sceneRequests).toEqual([]);
 });
 
-test("OS reduced motion overrides saved full effects and restores the scene when cleared", async ({
+test("OS reduced motion defaults auto to static2d and allows explicit in-app 3D override", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await trackWebGLProbes(page);
-  await page.addInitScript(() =>
-    localStorage.setItem("jlpt:motionPreference", "full"),
-  );
   const sceneRequests: string[] = [];
   page.on("request", (request) => {
     if (sceneScript.test(request.url())) sceneRequests.push(request.url());
@@ -71,16 +77,28 @@ test("OS reduced motion overrides saved full effects and restores the scene when
   );
   expect(sceneRequests).toEqual([]);
 
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+  // User can explicitly enable 3D in Settings without changing OS Animation settings.
+  await page.goto("/tai-khoan");
+  const motionSwitch = page.locator('[data-ocid="account.motion.switch"]');
+  await expect(motionSwitch).toBeEnabled();
+  await motionSwitch.click();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-motion-override",
+    "full",
+  );
   await expect(fallbackLayer(page)).toHaveCSS("opacity", "0", {
-    timeout: 15_000,
+    timeout: 20_000,
   });
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("canvas")).toHaveCount(1);
+
+  // Turning the in-app switch back off returns immediately to reduced static2d.
+  await motionSwitch.click();
   await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(fallbackLayer(page)).toHaveCSS("opacity", "1");
 });
 
 for (const failure of ["webgl1-only", "renderer-init"] as const) {
-  test(`${failure} keeps the SVG fallback and study link without page errors`, async ({
+  test(`${failure} keeps the 2D fallback and study link without page errors`, async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -154,12 +172,13 @@ test("losing a live WebGL2 context restores the fallback and preserves navigatio
 test("sustained slow active frames switch the scene to the static fallback", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   await page.addInitScript(() => {
     const requestFrame = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (callback) =>
       requestFrame((time) => {
         if (document.documentElement.dataset.slowFrames === "true") {
-          window.setTimeout(() => callback(performance.now()), 310);
+          window.setTimeout(() => callback(performance.now()), 95);
         } else {
           callback(time);
         }
@@ -172,23 +191,24 @@ test("sustained slow active frames switch the scene to the static fallback", asy
 
   await page.evaluate(() => {
     document.documentElement.dataset.slowFrames = "true";
-    let right = false;
-    const pointer = window.setInterval(() => {
-      if (!document.querySelector("canvas")) {
-        window.clearInterval(pointer);
-        return;
-      }
-      right = !right;
-      window.dispatchEvent(
-        new PointerEvent("pointermove", {
-          pointerType: "mouse",
-          clientX: right ? window.innerWidth : 0,
-        }),
-      );
-    }, 350);
   });
 
-  await expect(page.locator("canvas")).toHaveCount(0, { timeout: 15_000 });
+  const navTargets = [
+    page.locator('[data-ocid="nav.vocabulary.link"]'),
+    page.locator('[data-ocid="nav.kanji.link"]'),
+  ];
+  const deadline = Date.now() + 75_000;
+  let step = 0;
+  while (Date.now() < deadline) {
+    if ((await page.locator("canvas").count()) === 0) {
+      break;
+    }
+    await navTargets[step % navTargets.length].click();
+    step += 1;
+    await page.waitForTimeout(800);
+  }
+
+  await expect(page.locator("canvas")).toHaveCount(0);
   await expect(fallbackLayer(page)).toHaveCSS("opacity", "1");
 });
 

@@ -10,7 +10,7 @@ function CompoundCardBase({ entry, index }: CompoundCardProps) {
   return (
     <article
       data-ocid={`kanji_library.compound.item.${index}`}
-      className="ink-rule flex flex-col rounded-lg border border-border bg-card p-5 transition-smooth hover:-translate-y-0.5 hover:shadow-md"
+      className="hover-lift flex flex-col rounded-xl border border-border bg-card p-5 shadow-subtle"
     >
       <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
         <p

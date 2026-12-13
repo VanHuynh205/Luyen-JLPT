@@ -1,5 +1,6 @@
 import type { ExtensionPackId } from "@/core/extensions/types";
 import { useSyncExternalStore } from "react";
+import { resetExtensionCacheForPack } from "./extensionCache";
 import { resetKanjiVgCache } from "./kanjivgSource";
 import { resetRadicalsCache } from "./radicalsSource";
 
@@ -11,7 +12,9 @@ const packMutationQueues = new Map<ExtensionPackId, Promise<void>>();
 const activePackMutations = new Map<ExtensionPackId, PackMutationKind>();
 const pendingPackMutationCounts = new Map<ExtensionPackId, number>();
 const packMutationListeners = new Set<(packId?: ExtensionPackId) => void>();
+const kanjivgMutationListeners = new Set<() => void>();
 let packMutationVersion = 0;
+let kanjivgMutationVersion = 0;
 let broadcastChannel: BroadcastChannel | null = null;
 let broadcastCtor: typeof BroadcastChannel | undefined;
 
@@ -21,9 +24,19 @@ function notifyPackMutationListeners(packId?: ExtensionPackId): void {
   }
 }
 
-function resetCachesForPack(packId?: ExtensionPackId): void {
+function bumpKanjiVgMutationVersion(packId?: ExtensionPackId): void {
   if (!packId || packId.startsWith("kanjivg-")) {
-    resetKanjiVgCache();
+    kanjivgMutationVersion += 1;
+    for (const listener of kanjivgMutationListeners) {
+      listener();
+    }
+  }
+}
+
+function resetCachesForPack(packId?: ExtensionPackId): void {
+  resetExtensionCacheForPack(packId);
+  if (!packId || packId.startsWith("kanjivg-")) {
+    resetKanjiVgCache(packId);
   }
   if (!packId || packId === "radicals-edrdg") {
     resetRadicalsCache();
@@ -54,6 +67,7 @@ function ensureBroadcastChannel(): BroadcastChannel | null {
           : undefined;
       resetCachesForPack(mutatedPackId);
       packMutationVersion += 1;
+      bumpKanjiVgMutationVersion(mutatedPackId);
       notifyPackMutationListeners(mutatedPackId);
     };
     broadcastChannel = channel;
@@ -80,6 +94,18 @@ function broadcastPackMutated(packId?: ExtensionPackId): void {
 
 export function getPackMutationVersion(): number {
   return packMutationVersion;
+}
+
+export function getKanjiVgMutationVersion(): number {
+  return kanjivgMutationVersion;
+}
+
+export function subscribeKanjiVgMutations(listener: () => void): () => void {
+  ensureBroadcastChannel();
+  kanjivgMutationListeners.add(listener);
+  return () => {
+    kanjivgMutationListeners.delete(listener);
+  };
 }
 
 export function subscribePackMutations(
@@ -134,6 +160,7 @@ export function enqueuePackMutation<T>(
         }
         resetCachesForPack(packId);
         packMutationVersion += 1;
+        bumpKanjiVgMutationVersion(packId);
         notifyPackMutationListeners(packId);
         broadcastPackMutated(packId);
       }

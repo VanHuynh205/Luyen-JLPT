@@ -1,32 +1,42 @@
 import { useAuth } from "@/adapters/auth/session";
 import { srsStore } from "@/adapters/local-store/srs";
-import { GUEST_OWNER, type ProgressScope } from "@/core/progress";
+import { GUEST_OWNER } from "@/core/progress";
 import type { SrsCardType, SrsRating } from "@/core/srs/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useContent } from "./useContent";
 
-function useSrsScope(): ProgressScope {
+const PENDING_OWNER = "__pending__";
+
+function useSrsAuthScope() {
   const { level } = useContent();
-  const { session } = useAuth();
-  return { owner: session?.user.id ?? GUEST_OWNER, level };
+  const { session, authReady, waitForAuthReady } = useAuth();
+  const ready = authReady !== false;
+  const owner = ready ? (session?.user.id ?? GUEST_OWNER) : PENDING_OWNER;
+  return { level, ready, owner, waitForAuthReady };
 }
 
 export function useSrsCards(cardType?: SrsCardType) {
-  const scope = useSrsScope();
+  const { owner, level, ready } = useSrsAuthScope();
   return useQuery({
-    queryKey: ["srs", scope.owner, scope.level, "cards", cardType ?? "all"],
-    queryFn: () => srsStore.listCards(scope, cardType),
+    queryKey: ["srs", owner, level, "cards", cardType ?? "all"],
+    queryFn: () => srsStore.listCards({ owner, level }, cardType),
+    enabled: ready,
     networkMode: "always",
   });
 }
 
 export function useDueSrsCards(cardType?: SrsCardType) {
-  const scope = useSrsScope();
+  const { owner, level, ready } = useSrsAuthScope();
   return useQuery({
-    queryKey: ["srs", scope.owner, scope.level, "due", cardType ?? "all"],
+    queryKey: ["srs", owner, level, "due", cardType ?? "all"],
     queryFn: () =>
-      srsStore.listDueCards(scope, new Date().toISOString(), cardType),
+      srsStore.listDueCards(
+        { owner, level },
+        new Date().toISOString(),
+        cardType,
+      ),
+    enabled: ready,
     networkMode: "always",
   });
 }
@@ -40,53 +50,66 @@ export function useDueSrsCount(cardType?: SrsCardType) {
 }
 
 export function useSrsReviews(sinceIso?: string) {
-  const scope = useSrsScope();
+  const { owner, level, ready } = useSrsAuthScope();
   return useQuery({
-    queryKey: ["srs", scope.owner, scope.level, "reviews", sinceIso ?? "all"],
-    queryFn: () => srsStore.listReviews(scope, sinceIso),
+    queryKey: ["srs", owner, level, "reviews", sinceIso ?? "all"],
+    queryFn: () => srsStore.listReviews({ owner, level }, sinceIso),
+    enabled: ready,
     networkMode: "always",
   });
 }
 
 export function useEnsureSrsSoftMigrated() {
-  const scope = useSrsScope();
+  const { level } = useContent();
+  const { session, authReady, waitForAuthReady } = useAuth();
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: () => srsStore.ensureSoftMigrated(scope),
-    networkMode: "always",
-    onSuccess: (count) => {
+    mutationFn: async () => {
+      const owner =
+        authReady !== false
+          ? (session?.user.id ?? GUEST_OWNER)
+          : await waitForAuthReady();
+      const count = await srsStore.ensureSoftMigrated({ owner, level });
       if (count > 0) {
         void cache.invalidateQueries({
-          queryKey: ["srs", scope.owner, scope.level],
+          queryKey: ["srs", owner, level],
         });
       }
+      return count;
     },
+    networkMode: "always",
   });
 }
 
 export function useReviewSrsCard() {
-  const scope = useSrsScope();
+  const { level } = useContent();
+  const { session, authReady, waitForAuthReady } = useAuth();
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: (input: {
+    mutationFn: async (input: {
       cardType: SrsCardType;
       itemId: string;
       rating: SrsRating;
       durationMs: number;
       nowIso?: string;
-    }) => srsStore.reviewCard(scope, input),
-    networkMode: "always",
-    onSuccess: () => {
+    }) => {
+      const owner =
+        authReady !== false
+          ? (session?.user.id ?? GUEST_OWNER)
+          : await waitForAuthReady();
+      const result = await srsStore.reviewCard({ owner, level }, input);
       void cache.invalidateQueries({
-        queryKey: ["srs", scope.owner, scope.level],
+        queryKey: ["srs", owner, level],
       });
       void cache.invalidateQueries({
-        queryKey: ["progress", scope.owner, scope.level],
+        queryKey: ["progress", owner, level],
       });
       void cache.invalidateQueries({
-        queryKey: ["activity", scope.owner, scope.level],
+        queryKey: ["activity", owner, level],
       });
+      return result;
     },
+    networkMode: "always",
     onError: () =>
       toast.error("Không lưu được kết quả ôn tập. Vui lòng thử lại."),
   });

@@ -676,7 +676,7 @@ export function ExtensionPackManagerCard({
       {content && (
         <div
           data-ocid="account.extensions.content_sync"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-xs"
+          className="washi-subtle-panel flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-xs"
         >
           <p className="text-muted-foreground tabular-nums">
             {content.pack
@@ -745,7 +745,7 @@ export function ExtensionPackManagerCard({
                 <li
                   key={entry.id}
                   data-ocid={`account.extensions.item.${entry.id}`}
-                  className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                  className="washi-subtle-panel flex flex-col gap-3 rounded-lg border p-3.5 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -887,7 +887,7 @@ export function ExtensionPackManagerCard({
             <li
               key={meta.packId}
               data-ocid={`account.extensions.item.${meta.packId}`}
-              className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+              className="washi-subtle-panel flex flex-col gap-3 rounded-lg border p-3.5 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -929,7 +929,7 @@ export function ExtensionPackManagerCard({
       {supportsLocalTarImport && (
         <div
           data-ocid="account.extensions.local_tar.audio-n4-exams"
-          className="flex flex-col gap-3 rounded-lg border border-dashed border-border bg-muted/20 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+          className="washi-subtle-panel flex flex-col gap-3 rounded-lg border border-dashed p-3.5 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">

@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { miniPack } from "../../core/content/__fixtures__/mini-pack";
 import { PACK_TABLES } from "../../core/content/types";
-import { compareVersions, fetchPack, readIndex } from "./packTransport";
+import {
+  clearReadIndexCache,
+  compareVersions,
+  fetchPack,
+  readIndex,
+} from "./packTransport";
 
 const entry = { level: "n4", version: "1.0.0", path: "n4/1.0.0" } as const;
 
@@ -36,6 +41,7 @@ function serve(base: string, contents: Map<string, string>) {
 }
 
 afterEach(() => {
+  clearReadIndexCache();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -94,6 +100,9 @@ describe("pack transport", () => {
         },
       ],
     },
+    { levels: [{ ...entry, hasExams: "yes" }] },
+    { levels: [{ ...entry, hasExams: 1 }] },
+    { levels: [{ ...entry, hasExams: null }] },
   ])("rejects malformed index %#", async (index) => {
     serve("/packs", new Map([["index.json", JSON.stringify(index)]]));
     await expect(readIndex("/packs")).rejects.toThrow();
@@ -115,6 +124,140 @@ describe("pack transport", () => {
     expect(await readIndex("/packs")).toEqual([
       { ...entry, profile: "public-open" },
     ]);
+  });
+
+  it("accepts hasExams true, false, or omitted in index entries", async () => {
+    const entries = [
+      { level: "n5", version: "1.0.0", path: "n5/1.0.0", hasExams: false },
+      { level: "n4", version: "1.0.0", path: "n4/1.0.0", hasExams: true },
+      { level: "n3", version: "1.0.0", path: "n3/1.0.0" },
+    ];
+    serve(
+      "/packs",
+      new Map([["index.json", JSON.stringify({ levels: entries })]]),
+    );
+    expect(await readIndex("/packs")).toEqual(entries);
+  });
+
+  it("deduplicates simultaneous readIndex calls and caches within TTL", async () => {
+    let resolveFetch!: (response: Response) => void;
+    const fetchSpy = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const first = readIndex("/packs");
+    const second = readIndex("/packs");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    resolveFetch(new Response(JSON.stringify({ levels: [entry] })));
+    const [a, b] = await Promise.all([first, second]);
+    expect(a).toEqual([entry]);
+    expect(b).toEqual([entry]);
+
+    // Consecutive call within TTL reuses cached index without another fetch
+    expect(await readIndex("/packs")).toEqual([entry]);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // Clearing cache forces a fresh fetch
+    clearReadIndexCache();
+    const third = readIndex("/packs");
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    resolveFetch(new Response(JSON.stringify({ levels: [entry] })));
+    expect(await third).toEqual([entry]);
+  });
+
+  it("times out readIndex after 5s by default and respects custom timeoutMs", async () => {
+    vi.useFakeTimers();
+    const signals: Array<AbortSignal | undefined> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, options: RequestInit = {}) => {
+        signals.push(options.signal ?? undefined);
+        return new Promise<Response>(() => {});
+      }),
+    );
+
+    const pendingDefault = readIndex("/packs");
+    const defaultRejection = expect(pendingDefault).rejects.toThrow(
+      "Pack request timed out",
+    );
+    await vi.advanceTimersByTimeAsync(5_100);
+    await defaultRejection;
+    expect(signals[0]?.aborted).toBe(true);
+
+    clearReadIndexCache();
+    const pendingCustom = readIndex("/packs", 1_000);
+    const customRejection = expect(pendingCustom).rejects.toThrow(
+      "Pack request timed out",
+    );
+    await vi.advanceTimersByTimeAsync(1_100);
+    await customRejection;
+    expect(signals[1]?.aborted).toBe(true);
+  });
+
+  it("fetches all 9 pack tables concurrently in fetchPack", async () => {
+    const { pack, result } = await files();
+    const pendingTables: Array<{ url: string; resolve: () => void }> = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const name = url.slice(url.lastIndexOf("/") + 1);
+        if (name === "manifest.json") {
+          return new Response(result.get(name));
+        }
+        await new Promise<void>((resolve) => {
+          pendingTables.push({ url, resolve });
+        });
+        return new Response(result.get(name));
+      }),
+    );
+
+    const loading = fetchPack("/packs", entry);
+    await vi.waitFor(() => {
+      expect(pendingTables).toHaveLength(PACK_TABLES.length);
+    });
+    for (const item of pendingTables) item.resolve();
+    expect(await loading).toEqual(pack);
+  });
+
+  it("aborts sibling table downloads immediately when one parallel table fetch fails", async () => {
+    const { result } = await files();
+    const siblingSignals: AbortSignal[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options: RequestInit = {}) => {
+        const name = url.slice(url.lastIndexOf("/") + 1);
+        if (name === "manifest.json") {
+          return new Response(result.get(name));
+        }
+        if (name === "vocabulary.json") {
+          return new Response("boom", { status: 500 });
+        }
+        const signal = options.signal;
+        if (signal) siblingSignals.push(signal);
+        return new Promise<Response>((_resolve, reject) => {
+          if (signal?.aborted) {
+            reject(new DOMException("Aborted", "AbortError"));
+            return;
+          }
+          signal?.addEventListener(
+            "abort",
+            () => reject(new DOMException("Aborted", "AbortError")),
+            { once: true },
+          );
+        });
+      }),
+    );
+
+    await expect(fetchPack("/packs", entry)).rejects.toThrow("500");
+    expect(siblingSignals.length).toBeGreaterThan(0);
+    expect(siblingSignals.every((signal) => signal.aborted)).toBe(true);
   });
 
   it("rejects an oversized streamed table", async () => {
@@ -230,7 +373,7 @@ describe("pack transport", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
-        await new Promise((resolve) => setTimeout(resolve, 5_000));
+        await new Promise((resolve) => setTimeout(resolve, 16_000));
         const name = url.slice(url.lastIndexOf("/") + 1);
         return new Response(result.get(name));
       }),

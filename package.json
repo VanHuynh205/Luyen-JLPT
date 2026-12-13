@@ -30,7 +30,8 @@
   },
   "pnpm": {
     "overrides": {
-      "seroval": ">=1.6.8"
+      "seroval": ">=1.6.8",
+      "cross-spawn": ">=7.1.1"
     }
   }
 }

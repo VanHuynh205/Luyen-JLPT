@@ -24,7 +24,6 @@ import {
   type ExamSectionMetaInput,
   buildExamAttemptSnapshot,
   canAccessSection,
-  computeRemainingSeconds,
   countSectionQuestions,
   formatCountdown,
   gradeSection,
@@ -128,7 +127,6 @@ interface HydratedSessionState {
   deadlineMs: Partial<Record<ExamSectionKey, number>>;
   elapsedBySection: Partial<Record<ExamSectionKey, number>>;
   submittedAtBySection: Partial<Record<ExamSectionKey, string>>;
-  remainingSeconds: number;
   listeningScriptMode: boolean;
   finalizedKeys: ExamSectionKey[];
   staleDraftDetected: boolean;
@@ -212,21 +210,15 @@ function hydrateSessionState(
     deadlineMs[draftSection!.key] !== undefined;
 
   let activeIndex = 0;
-  let remainingSeconds = exam.sections[0]?.durationSeconds ?? 0;
 
   if (draft && draftSection && draftCanResume) {
     statuses[draft.activeIndex] = "in_progress";
     activeIndex = draft.activeIndex;
-    remainingSeconds = computeRemainingSeconds(
-      deadlineMs[draftSection.key]!,
-      Date.now(),
-    );
   } else {
     const firstUnlocked = statuses.findIndex(
       (status) => !isSectionLocked(status),
     );
     activeIndex = firstUnlocked >= 0 ? firstUnlocked : 0;
-    remainingSeconds = exam.sections[activeIndex]?.durationSeconds ?? 0;
   }
 
   const allLocked =
@@ -244,7 +236,6 @@ function hydrateSessionState(
     deadlineMs,
     elapsedBySection,
     submittedAtBySection,
-    remainingSeconds,
     listeningScriptMode,
     finalizedKeys,
     staleDraftDetected,
@@ -256,7 +247,7 @@ function BackToListLink() {
     <Link
       to="/luyen-de"
       data-ocid="exam_runner.back.link"
-      className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground transition-smooth hover:text-primary"
+      className="washi-floating-pill inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-foreground transition-smooth hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />
       Quay lại danh sách đề
@@ -318,7 +309,7 @@ function SectionIntro({
       </div>
 
       {section.groups.length > 0 && (
-        <ul className="mt-5 grid gap-2 rounded-lg border border-border bg-muted/40 p-4 text-sm">
+        <ul className="washi-subtle-panel mt-5 grid gap-2 rounded-lg border p-4 text-sm">
           {section.groups.map((group) => (
             <li
               key={group.id}
@@ -341,7 +332,7 @@ function SectionIntro({
       {isListeningSection ? (
         <div className="mt-6 space-y-4">
           {isListeningNoAudio && (
-            <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/60 p-4 text-sm text-foreground">
+            <div className="washi-subtle-panel flex items-start gap-3 rounded-lg border p-4 text-sm text-foreground">
               <Headphones
                 className="mt-0.5 size-5 shrink-0 text-primary"
                 aria-hidden="true"
@@ -455,18 +446,22 @@ function SectionIntro({
 
 function ExamRunnerSession({
   exam,
+  examSha256,
   owner,
   pack,
   initialActiveAttempt,
   initialDraft,
   attempts,
+  onAttemptInProgressChange,
 }: {
   exam: ExamDocument;
+  examSha256?: string;
   owner: string;
   pack: ContentPack | null;
   initialActiveAttempt: ExamAttemptRecord | null;
   initialDraft: ActiveExamDraft | null;
   attempts: readonly ExamAttemptRecord[];
+  onAttemptInProgressChange?: (inProgress: boolean) => void;
 }) {
   const { mode } = useMotionPreference();
   const packVersion = useExtensionPackVersion();
@@ -527,9 +522,6 @@ function ExamRunnerSession({
   const [submittedAtBySection, setSubmittedAtBySection] = useState<
     Partial<Record<ExamSectionKey, string>>
   >(initialState.submittedAtBySection);
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(
-    initialState.remainingSeconds,
-  );
   const [listeningScriptMode, setListeningScriptMode] = useState<boolean>(
     initialState.listeningScriptMode,
   );
@@ -565,6 +557,11 @@ function ExamRunnerSession({
   submittedAtRef.current = submittedAtBySection;
   const listeningScriptModeRef = useRef(listeningScriptMode);
   listeningScriptModeRef.current = listeningScriptMode;
+  const saveProgressMutateRef = useRef(saveProgress.mutate);
+  saveProgressMutateRef.current = saveProgress.mutate;
+  const examSha256Ref = useRef(examSha256);
+  examSha256Ref.current = examSha256;
+  const reviewingHistoryRef = useRef(false);
   const finalizedSectionsRef = useRef<Set<ExamSectionKey>>(
     new Set(initialState.finalizedKeys),
   );
@@ -602,10 +599,12 @@ function ExamRunnerSession({
       if (status !== "in_progress") return;
 
       const epoch = draftEpochRef.current;
+      const activeSha = examSha256Ref.current;
       const draft: ActiveExamDraft = {
         owner,
         level: exam.level,
         examId: exam.id,
+        ...(activeSha ? { examSha256: activeSha } : {}),
         attemptId: attemptIdRef.current,
         activeIndex: targetIdx,
         answers: overrides?.answers ?? answersRef.current,
@@ -715,9 +714,6 @@ function ExamRunnerSession({
       setStatuses(nextStatuses);
       setElapsedBySection(nextElapsed);
       setSubmittedAtBySection(nextSubmittedAt);
-      if (finalStatus === "timed_out") {
-        setRemainingSeconds(0);
-      }
       if (openSummaryAfter) {
         setViewingSummary(true);
       }
@@ -748,24 +744,27 @@ function ExamRunnerSession({
         completedAt: allLocked ? submittedIso : null,
       });
 
+      setDraftState("idle");
       if (allLocked) {
         setLastCompletedSnapshot(snapshot);
+        void examStore
+          .clearPinnedSha?.(owner, exam.level, exam.id)
+          .catch(() => {});
+        void examStore.clearDraft(owner, exam.level, exam.id).catch(() => {});
+      } else if (examSha256Ref.current && examStore.savePinnedSha) {
+        void examStore
+          .savePinnedSha(owner, exam.level, exam.id, examSha256Ref.current)
+          .then(() => examStore.clearDraft(owner, exam.level, exam.id))
+          .catch(() => {});
+      } else {
+        void examStore.clearDraft(owner, exam.level, exam.id).catch(() => {});
       }
-
-      setDraftState("idle");
-      void examStore.clearDraft(owner, exam.level, exam.id).catch(() => {});
-      saveProgress.mutate(snapshot);
+      saveProgressMutateRef.current(snapshot);
     },
-    [cancelPendingDraftSave, exam, owner, saveProgress],
+    [cancelPendingDraftSave, exam, owner],
   );
 
-  // Live deadline-based countdown so real time & Playwright clock fast-forward stay exact.
   const runningIndex = statuses.findIndex((s) => s === "in_progress");
-  const runningSection =
-    runningIndex >= 0 ? exam.sections[runningIndex] : undefined;
-  const runningDeadline = runningSection
-    ? deadlineMs[runningSection.key]
-    : undefined;
 
   useEffect(() => {
     setExamTimedLock(runningIndex >= 0);
@@ -774,24 +773,15 @@ function ExamRunnerSession({
     };
   }, [runningIndex]);
 
-  useEffect(() => {
-    if (runningIndex < 0 || !runningSection || runningDeadline === undefined) {
-      return;
-    }
-
-    const tick = () => {
-      const now = Date.now();
-      const rem = computeRemainingSeconds(runningDeadline, now);
-      setRemainingSeconds(rem);
-      if (rem <= 0) {
-        finalizeSection(runningIndex, "timed_out", now);
+  const handleTimeout = useCallback(
+    (nowMs: number) => {
+      const idx = statusesRef.current.findIndex((s) => s === "in_progress");
+      if (idx >= 0) {
+        finalizeSection(idx, "timed_out", nowMs);
       }
-    };
-
-    tick();
-    const timer = window.setInterval(tick, 250);
-    return () => window.clearInterval(timer);
-  }, [runningIndex, runningSection, runningDeadline, finalizeSection]);
+    },
+    [finalizeSection],
+  );
 
   const currentRunSnapshot = useMemo(() => {
     if (!allDone) return null;
@@ -860,6 +850,7 @@ function ExamRunnerSession({
 
   const reviewingHistory =
     selectedHistoryAttemptId !== null && displayedSummaryAttempt !== null;
+  reviewingHistoryRef.current = reviewingHistory;
 
   const displayedStatuses: ExamSectionStatus[] = useMemo(() => {
     if (reviewingHistory && displayedSummaryAttempt) {
@@ -914,6 +905,11 @@ function ExamRunnerSession({
     runningIndex >= 0 ||
     statuses.some((status) => isSectionLocked(status)) ||
     Object.keys(answers).length > 0;
+  const attemptInProgress = hasStartedCurrentRun && !allDone;
+
+  useEffect(() => {
+    onAttemptInProgressChange?.(attemptInProgress);
+  }, [attemptInProgress, onAttemptInProgressChange]);
 
   const handleStartSection = (scriptAssisted = false) => {
     if (!activeSection || activeStatus !== "ready") return;
@@ -942,7 +938,6 @@ function ExamRunnerSession({
 
     setStartedAtMs(nextStartedAtMs);
     setDeadlineMs(nextDeadlineMs);
-    setRemainingSeconds(activeSection.durationSeconds);
     setStatuses(nextStatuses);
 
     void persistDraftNow({
@@ -966,20 +961,34 @@ function ExamRunnerSession({
     scrollToTop();
   };
 
-  const handleSelectChoice = (questionId: string, choiceIndex: number) => {
-    if (activeStatus !== "in_progress" || reviewingHistory) return;
-    const nextAnswers = { ...answersRef.current, [questionId]: choiceIndex };
-    answersRef.current = nextAnswers;
-    setAnswers(nextAnswers);
-    setDraftState("dirty");
-    if (draftDebounceRef.current !== null) {
-      window.clearTimeout(draftDebounceRef.current);
-    }
-    draftDebounceRef.current = window.setTimeout(() => {
-      draftDebounceRef.current = null;
-      void persistDraftNow({ answers: nextAnswers });
-    }, DRAFT_DEBOUNCE_MS);
-  };
+  const handleSelectChoice = useCallback(
+    (questionId: string, choiceIndex: number) => {
+      const currentStatus = statusesRef.current[activeIndexRef.current];
+      if (currentStatus !== "in_progress" || reviewingHistoryRef.current) {
+        return;
+      }
+      const nextAnswers = { ...answersRef.current, [questionId]: choiceIndex };
+      answersRef.current = nextAnswers;
+      setAnswers(nextAnswers);
+      setDraftState("dirty");
+      if (draftDebounceRef.current !== null) {
+        window.clearTimeout(draftDebounceRef.current);
+      }
+      draftDebounceRef.current = window.setTimeout(() => {
+        draftDebounceRef.current = null;
+        void persistDraftNow({ answers: nextAnswers });
+      }, DRAFT_DEBOUNCE_MS);
+    },
+    [persistDraftNow],
+  );
+
+  const handleJumpCue = useCallback((startSec: number, endSec: number) => {
+    setShadowingLoop({
+      startSec,
+      endSec,
+      enabled: true,
+    });
+  }, []);
 
   const handleSubmitSection = () => {
     if (activeStatus !== "in_progress" || reviewingHistory) return;
@@ -1038,7 +1047,6 @@ function ExamRunnerSession({
     setDeadlineMs({});
     setElapsedBySection({});
     setSubmittedAtBySection({});
-    setRemainingSeconds(exam.sections[0]?.durationSeconds ?? 0);
     setListeningScriptMode(false);
     setDraftState("idle");
 
@@ -1050,12 +1058,13 @@ function ExamRunnerSession({
     ? gradeSection(activeSection, displayedAnswers)
     : { score: 0, total: 0, answered: 0 };
 
-  const activeRemaining =
-    activeStatus === "in_progress"
-      ? remainingSeconds
-      : activeStatus === "timed_out"
-        ? 0
-        : (activeSection?.durationSeconds ?? 0);
+  const activeDeadlineMs =
+    activeStatus === "in_progress" && activeSection
+      ? deadlineMs[activeSection.key]
+      : undefined;
+
+  const fallbackRemainingSeconds =
+    activeStatus === "timed_out" ? 0 : (activeSection?.durationSeconds ?? 0);
 
   return (
     <section
@@ -1065,7 +1074,7 @@ function ExamRunnerSession({
     >
       <BackToListLink />
 
-      <header className="mb-6 mt-2">
+      <header className="washi-header-panel mb-6 mt-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="font-display text-2xl font-semibold text-foreground sm:text-3xl md:text-4xl">
             {exam.title}
@@ -1083,7 +1092,7 @@ function ExamRunnerSession({
         !hasStartedCurrentRun &&
         !reviewingHistory &&
         completedAttempts.length > 0 && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm">
+          <div className="washi-control-bar mb-5 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
             <span className="text-muted-foreground">
               Bạn đã hoàn thành đề này{" "}
               <strong className="font-semibold text-foreground">
@@ -1141,12 +1150,12 @@ function ExamRunnerSession({
               className={cn(
                 "flex min-h-11 flex-col items-start justify-center rounded-xl border px-3.5 py-2.5 text-left transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 isCurrent
-                  ? "border-primary bg-primary/5 text-foreground"
+                  ? "washi-selected-card"
                   : locked
-                    ? "border-border bg-card text-foreground hover:border-primary/40"
+                    ? "border-border bg-card text-foreground hover:border-primary/50 hover:bg-secondary"
                     : accessible
-                      ? "border-border bg-card text-foreground hover:border-primary/40"
-                      : "cursor-not-allowed border-border bg-muted/40 text-muted-foreground opacity-70",
+                      ? "border-border bg-card text-foreground hover:border-primary/50 hover:bg-secondary"
+                      : "cursor-not-allowed border-border bg-muted text-muted-foreground opacity-85",
               )}
             >
               <div className="flex w-full items-center justify-between gap-2">
@@ -1328,7 +1337,7 @@ function ExamRunnerSession({
               return (
                 <div
                   key={secSummary.key}
-                  className="flex flex-col gap-3 rounded-xl border border-border bg-muted/35 p-4"
+                  className="washi-subtle-panel flex flex-col gap-3 rounded-xl border p-4"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -1435,8 +1444,10 @@ function ExamRunnerSession({
               sectionTitleJa={activeSection.titleJa}
               answered={activeGraded.answered}
               total={activeGraded.total}
-              remainingSeconds={activeRemaining}
+              remainingSeconds={fallbackRemainingSeconds}
+              deadlineMs={activeDeadlineMs}
               status={activeStatus}
+              onTimeout={handleTimeout}
             />
 
             {activeSection.key === "listening" &&
@@ -1458,7 +1469,7 @@ function ExamRunnerSession({
               <div
                 role="alert"
                 data-ocid="exam_runner.timeout_notice"
-                className="mb-6 flex flex-col gap-4 rounded-xl border border-destructive/50 bg-destructive/10 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+                className="washi-answer-wrong mb-6 flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
               >
                 <div className="flex items-start gap-3">
                   <AlertTriangle
@@ -1496,7 +1507,7 @@ function ExamRunnerSession({
             {activeStatus === "submitted" && (
               <div
                 data-ocid="exam_runner.section_result"
-                className="mb-6 flex flex-col gap-4 rounded-xl border border-success/40 bg-success/10 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+                className="washi-answer-correct mb-6 flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
               >
                 <div className="flex items-start gap-3">
                   <CheckCircle2
@@ -1541,7 +1552,7 @@ function ExamRunnerSession({
                     aria-labelledby={`group-heading-${group.id}`}
                     className="space-y-4"
                   >
-                    <header className="rounded-xl border border-border bg-muted/45 px-4 py-3.5 sm:px-5">
+                    <header className="washi-header-panel px-4 py-3.5 sm:px-5">
                       <h3
                         id={`group-heading-${group.id}`}
                         className="font-display text-lg font-semibold text-foreground"
@@ -1560,7 +1571,7 @@ function ExamRunnerSession({
                         <div className="space-y-4 lg:sticky lg:top-[11.5rem]">
                           <article
                             data-ocid={`exam_runner.passage.${group.id}`}
-                            className="rounded-xl border border-border bg-card p-5 sm:p-6"
+                            className="washi-paper-solid rounded-xl border p-5 sm:p-6"
                           >
                             <InteractiveJaText
                               text={passageText}
@@ -1583,7 +1594,7 @@ function ExamRunnerSession({
                           {activeLocked && group.passageTranslation && (
                             <div
                               data-ocid={`exam_runner.passage_translation.${group.id}`}
-                              className="rounded-xl border border-border bg-muted/50 p-4 text-sm leading-relaxed text-foreground sm:p-5"
+                              className="washi-subtle-panel rounded-xl border p-4 text-sm leading-relaxed text-foreground sm:p-5"
                             >
                               <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                 Dịch đoạn văn
@@ -1607,21 +1618,14 @@ function ExamRunnerSession({
                                 listeningScriptMode
                               }
                               sourceLabel={`${exam.title} · Câu ${question.number}`}
-                              onSelect={(choiceIndex) =>
-                                handleSelectChoice(question.id, choiceIndex)
-                              }
+                              onSelectChoice={handleSelectChoice}
                               onLookupWord={
                                 activeLocked ? setLookupSelection : undefined
                               }
                               onJumpCue={
                                 activeLocked &&
                                 activeSection.key === "listening"
-                                  ? (startSec, endSec) =>
-                                      setShadowingLoop({
-                                        startSec,
-                                        endSec,
-                                        enabled: true,
-                                      })
+                                  ? handleJumpCue
                                   : undefined
                               }
                             />
@@ -1641,20 +1645,13 @@ function ExamRunnerSession({
                               listeningScriptMode
                             }
                             sourceLabel={`${exam.title} · Câu ${question.number}`}
-                            onSelect={(choiceIndex) =>
-                              handleSelectChoice(question.id, choiceIndex)
-                            }
+                            onSelectChoice={handleSelectChoice}
                             onLookupWord={
                               activeLocked ? setLookupSelection : undefined
                             }
                             onJumpCue={
                               activeLocked && activeSection.key === "listening"
-                                ? (startSec, endSec) =>
-                                    setShadowingLoop({
-                                      startSec,
-                                      endSec,
-                                      enabled: true,
-                                    })
+                                ? handleJumpCue
                                 : undefined
                             }
                           />
@@ -1722,53 +1719,171 @@ function ExamRunnerSession({
   );
 }
 
+type UseExamDocumentFn = (
+  examId: string | undefined,
+  options?: { pinnedSha256?: string },
+) => ReturnType<typeof useExamDocument>;
+
 export default function ExamRunnerPage() {
   const { examId } = useParams({ from: "/luyen-de/$examId" });
-  const { session } = useAuth();
-  const { pack } = useContent();
-  const owner = session?.user.id ?? GUEST_OWNER;
+  const { session, authReady = true } = useAuth();
+  const { pack, level } = useContent();
+  const owner = authReady ? (session?.user.id ?? GUEST_OWNER) : "__pending__";
 
   const indexQuery = useExamIndex();
   const entry = indexQuery.data?.exams.find((item) => item.id === examId);
-  const docQuery = useExamDocument(examId);
   const activeAttemptQuery = useActiveExamAttempt(examId);
   const draftQuery = useExamDraft(examId);
   const attemptsQuery = useExamAttempts(examId);
 
-  if (
-    indexQuery.isPending ||
-    (Boolean(entry) && docQuery.isPending) ||
-    activeAttemptQuery.isPending ||
-    draftQuery.isPending ||
-    attemptsQuery.isPending ||
-    !activeAttemptQuery.isFetchedAfterMount ||
-    !draftQuery.isFetchedAfterMount ||
-    !attemptsQuery.isFetchedAfterMount
-  ) {
-    return (
-      <section
-        data-ocid="exam_runner.page"
-        className="mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-12"
-      >
-        <BackToListLink />
-        <div
-          data-ocid="exam_runner.loading_state"
-          aria-label="Đang tải đề thi"
-          className="mt-4 space-y-4"
-        >
-          <Skeleton className="h-9 w-2/3 max-w-md" />
-          <div className="grid gap-2 sm:grid-cols-3">
-            <Skeleton className="h-16 rounded-xl" />
-            <Skeleton className="h-16 rounded-xl" />
-            <Skeleton className="h-16 rounded-xl" />
-          </div>
-          <Skeleton className="h-56 rounded-xl" />
-        </div>
-      </section>
-    );
-  }
+  const scopeKey = `${owner}:${examId}`;
+  const [persistedPinState, setPersistedPinState] = useState<{
+    scope: string;
+    ready: boolean;
+    error: boolean;
+    sha256: string | null;
+  }>({ scope: "", ready: false, error: false, sha256: null });
+  const [pinRetryToken, setPinRetryToken] = useState(0);
 
-  if (indexQuery.isError || docQuery.isError) {
+  useEffect(() => {
+    void pinRetryToken;
+    if (!authReady || !examId) return;
+    let active = true;
+    const loader = examStore.loadPinnedSha;
+    if (typeof loader !== "function") {
+      setPersistedPinState({
+        scope: scopeKey,
+        ready: true,
+        error: false,
+        sha256: null,
+      });
+      return;
+    }
+    void loader(owner, level, examId)
+      .then((sha) => {
+        if (active) {
+          setPersistedPinState({
+            scope: scopeKey,
+            ready: true,
+            error: false,
+            sha256: sha ?? null,
+          });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setPersistedPinState({
+            scope: scopeKey,
+            ready: true,
+            error: true,
+            sha256: null,
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [authReady, examId, level, owner, pinRetryToken, scopeKey]);
+
+  const [pinnedState, setPinnedState] = useState<{
+    scope: string;
+    sha256: string | null;
+  } | null>(null);
+  const loadedSha256Ref = useRef<string | undefined>(undefined);
+
+  const persistedPinReady =
+    persistedPinState.scope === scopeKey && persistedPinState.ready;
+  const persistedPinError =
+    persistedPinState.scope === scopeKey && persistedPinState.error;
+  const persistedPinFromStore =
+    persistedPinState.scope === scopeKey
+      ? (persistedPinState.sha256 ?? undefined)
+      : undefined;
+
+  const draftReady =
+    authReady &&
+    !draftQuery.isPending &&
+    !draftQuery.isError &&
+    draftQuery.isFetchedAfterMount &&
+    !activeAttemptQuery.isPending &&
+    !activeAttemptQuery.isError &&
+    activeAttemptQuery.isFetchedAfterMount &&
+    persistedPinReady &&
+    !persistedPinError;
+
+  const draftSha256 = draftQuery.data?.examSha256 ?? persistedPinFromStore;
+  const hasPersistedInProgress = Boolean(
+    activeAttemptQuery.data || draftQuery.data,
+  );
+  const persistedPinSha256 = draftSha256 ?? entry?.sha256;
+  const scopedPin = pinnedState?.scope === scopeKey ? pinnedState : undefined;
+  const activePinnedSha256 = scopedPin?.sha256 ?? undefined;
+  const effectivePinnedSha256 = !draftReady
+    ? undefined
+    : scopedPin !== undefined
+      ? activePinnedSha256
+      : hasPersistedInProgress
+        ? persistedPinSha256
+        : undefined;
+
+  const docQuery = (useExamDocument as UseExamDocumentFn)(
+    draftReady ? examId : undefined,
+    effectivePinnedSha256 ? { pinnedSha256: effectivePinnedSha256 } : undefined,
+  );
+
+  useEffect(() => {
+    if (!docQuery.data) return;
+    if (effectivePinnedSha256) {
+      loadedSha256Ref.current = effectivePinnedSha256;
+    } else if (!activePinnedSha256 && entry?.sha256) {
+      loadedSha256Ref.current = entry.sha256;
+    }
+  }, [activePinnedSha256, docQuery.data, effectivePinnedSha256, entry?.sha256]);
+
+  useEffect(() => {
+    if (
+      draftReady &&
+      hasPersistedInProgress &&
+      scopedPin === undefined &&
+      persistedPinSha256
+    ) {
+      setPinnedState({ scope: scopeKey, sha256: persistedPinSha256 });
+    }
+  }, [
+    draftReady,
+    hasPersistedInProgress,
+    persistedPinSha256,
+    scopeKey,
+    scopedPin,
+  ]);
+
+  const handleAttemptInProgressChange = useCallback(
+    (inProgress: boolean) => {
+      if (inProgress) {
+        setPinnedState((prev) => {
+          if (prev?.scope === scopeKey && prev.sha256 !== null) return prev;
+          const sha = loadedSha256Ref.current ?? draftSha256 ?? entry?.sha256;
+          return sha ? { scope: scopeKey, sha256: sha } : prev;
+        });
+      } else {
+        setPinnedState((prev) =>
+          prev?.scope === scopeKey && prev.sha256 === null
+            ? prev
+            : { scope: scopeKey, sha256: null },
+        );
+      }
+    },
+    [draftSha256, entry?.sha256, scopeKey],
+  );
+
+  if (
+    indexQuery.isError ||
+    docQuery.isError ||
+    draftQuery.isError ||
+    activeAttemptQuery.isError ||
+    attemptsQuery.isError ||
+    persistedPinError
+  ) {
     return (
       <section
         data-ocid="exam_runner.page"
@@ -1801,6 +1916,10 @@ export default function ExamRunnerPage() {
             onClick={() => {
               if (indexQuery.isError) void indexQuery.refetch();
               if (docQuery.isError) void docQuery.refetch();
+              if (draftQuery.isError) void draftQuery.refetch();
+              if (activeAttemptQuery.isError) void activeAttemptQuery.refetch();
+              if (attemptsQuery.isError) void attemptsQuery.refetch();
+              if (persistedPinError) setPinRetryToken((n) => n + 1);
             }}
           >
             <RefreshCw className="size-4" aria-hidden="true" />
@@ -1811,27 +1930,66 @@ export default function ExamRunnerPage() {
     );
   }
 
-  if (!entry || !docQuery.data) {
+  if (
+    !authReady ||
+    indexQuery.isPending ||
+    (draftReady &&
+      (Boolean(entry) || Boolean(effectivePinnedSha256)) &&
+      docQuery.isPending) ||
+    activeAttemptQuery.isPending ||
+    draftQuery.isPending ||
+    attemptsQuery.isPending ||
+    !activeAttemptQuery.isFetchedAfterMount ||
+    !draftQuery.isFetchedAfterMount ||
+    !attemptsQuery.isFetchedAfterMount ||
+    !persistedPinReady
+  ) {
     return (
       <section
         data-ocid="exam_runner.page"
-        className="mx-auto flex max-w-xl flex-col items-center px-4 py-16 text-center"
+        className="mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-12"
       >
-        <FileQuestion
-          className="mb-4 size-12 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <h1 className="font-display text-2xl font-semibold text-foreground">
-          Không tìm thấy đề thi
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Đề thi này không tồn tại ở cấp độ hiện tại hoặc đã thay đổi mã đề.
-        </p>
-        <Button asChild className="mt-6 min-h-11 rounded-md">
-          <Link to="/luyen-de" data-ocid="exam_runner.not_found.back_button">
-            Xem danh sách đề
-          </Link>
-        </Button>
+        <BackToListLink />
+        <div
+          data-ocid="exam_runner.loading_state"
+          aria-label="Đang tải đề thi"
+          className="mt-4 space-y-4"
+        >
+          <Skeleton className="h-9 w-2/3 max-w-md" />
+          <div className="grid gap-2 sm:grid-cols-3">
+            <Skeleton className="h-16 rounded-xl" />
+            <Skeleton className="h-16 rounded-xl" />
+            <Skeleton className="h-16 rounded-xl" />
+          </div>
+          <Skeleton className="h-56 rounded-xl" />
+        </div>
+      </section>
+    );
+  }
+
+  if ((!entry && !effectivePinnedSha256) || !docQuery.data) {
+    return (
+      <section
+        data-ocid="exam_runner.page"
+        className="mx-auto max-w-xl px-4 py-16"
+      >
+        <div className="washi-header-panel flex flex-col items-center p-8 text-center">
+          <FileQuestion
+            className="mb-4 size-12 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <h1 className="font-display text-2xl font-semibold text-foreground">
+            Không tìm thấy đề thi
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Đề thi này không tồn tại ở cấp độ hiện tại hoặc đã thay đổi mã đề.
+          </p>
+          <Button asChild className="mt-6 min-h-11 rounded-md">
+            <Link to="/luyen-de" data-ocid="exam_runner.not_found.back_button">
+              Xem danh sách đề
+            </Link>
+          </Button>
+        </div>
       </section>
     );
   }
@@ -1840,11 +1998,15 @@ export default function ExamRunnerPage() {
     <ExamRunnerSession
       key={`${owner}:${docQuery.data.id}`}
       exam={docQuery.data}
+      examSha256={
+        effectivePinnedSha256 ?? loadedSha256Ref.current ?? entry?.sha256
+      }
       owner={owner}
       pack={pack}
       initialActiveAttempt={activeAttemptQuery.data ?? null}
       initialDraft={draftQuery.data ?? null}
       attempts={attemptsQuery.data ?? []}
+      onAttemptInProgressChange={handleAttemptInProgressChange}
     />
   );
 }

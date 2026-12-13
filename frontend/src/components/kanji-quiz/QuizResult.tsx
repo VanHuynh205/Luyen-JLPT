@@ -106,13 +106,13 @@ export function QuizResult({
       <QuizHistory />
 
       <section data-ocid="kanji_quiz.wrong.section" className="space-y-3">
-        <h2 className="text-xl font-semibold">
+        <h2 className="washi-floating-pill inline-flex rounded-full px-4 py-1.5 text-lg font-semibold text-foreground">
           Câu trả lời sai {wrong.length > 0 && `(${wrong.length})`}
         </h2>
         {wrong.length === 0 ? (
           <p
             data-ocid="kanji_quiz.wrong.empty_state"
-            className="rounded-lg border bg-success/10 p-5 text-sm text-foreground"
+            className="washi-answer-correct rounded-lg border p-5 text-sm text-foreground"
           >
             Tuyệt vời! Bạn không trả lời sai câu nào.
           </p>

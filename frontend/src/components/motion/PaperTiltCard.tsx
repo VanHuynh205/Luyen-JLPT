@@ -9,7 +9,7 @@ const MAX_SHEEN_OPACITY = 0.07;
 export function PaperTiltCard({
   children,
   className,
-  maxTiltDeg = 3,
+  maxTiltDeg: _maxTiltDeg = 3,
 }: {
   children: ReactNode;
   className?: string;
@@ -17,20 +17,17 @@ export function PaperTiltCard({
 }) {
   const { mode } = useMotionPreference();
   const containerRef = useRef<HTMLDivElement>(null);
-  const surfaceRef = useRef<HTMLDivElement>(null);
   const sheenRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const container = containerRef.current;
-    const surface = surfaceRef.current;
     const sheen = sheenRef.current;
-    if (!container || !surface || !sheen || typeof window === "undefined") {
+    if (!container || !sheen || typeof window === "undefined") {
       return;
     }
 
     const resetVisuals = () => {
-      gsap.killTweensOf([surface, sheen]);
-      gsap.set(surface, { clearProps: "transform,willChange" });
+      gsap.killTweensOf(sheen);
       gsap.set(sheen, { opacity: 0 });
     };
 
@@ -40,32 +37,15 @@ export function PaperTiltCard({
     }
 
     const hoverMql = window.matchMedia(FINE_HOVER_QUERY);
-    const limit = Math.max(0, maxTiltDeg);
-
     let detachListeners: (() => void) | null = null;
 
     const attach = () => {
       if (detachListeners) return;
 
-      const rotateXTo = gsap.quickTo(surface, "rotationX", {
-        duration: 0.34,
-        ease: "power2.out",
-      });
-      const rotateYTo = gsap.quickTo(surface, "rotationY", {
-        duration: 0.34,
-        ease: "power2.out",
-      });
       const sheenOpacityTo = gsap.quickTo(sheen, "opacity", {
         duration: 0.26,
         ease: "power2.out",
       });
-
-      const onPointerEnter = (event: PointerEvent) => {
-        if (event.pointerType !== "mouse" && event.pointerType !== "pen") {
-          return;
-        }
-        surface.style.willChange = "transform";
-      };
 
       const onPointerMove = (event: PointerEvent) => {
         if (event.pointerType !== "mouse" && event.pointerType !== "pen") {
@@ -83,8 +63,6 @@ export function PaperTiltCard({
           Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2),
         );
 
-        rotateXTo(-ny * limit);
-        rotateYTo(nx * limit);
         sheen.style.setProperty(
           "--paper-sheen-x",
           `${((nx + 1) * 50).toFixed(1)}%`,
@@ -97,18 +75,13 @@ export function PaperTiltCard({
       };
 
       const onPointerLeave = () => {
-        rotateXTo(0);
-        rotateYTo(0);
         sheenOpacityTo(0);
-        surface.style.willChange = "";
       };
 
-      container.addEventListener("pointerenter", onPointerEnter);
       container.addEventListener("pointermove", onPointerMove);
       container.addEventListener("pointerleave", onPointerLeave);
 
       detachListeners = () => {
-        container.removeEventListener("pointerenter", onPointerEnter);
         container.removeEventListener("pointermove", onPointerMove);
         container.removeEventListener("pointerleave", onPointerLeave);
         detachListeners = null;
@@ -117,7 +90,7 @@ export function PaperTiltCard({
     };
 
     const syncCapability = () => {
-      if (hoverMql.matches && limit > 0) {
+      if (hoverMql.matches) {
         attach();
       } else {
         detachListeners?.();
@@ -126,7 +99,6 @@ export function PaperTiltCard({
     };
 
     syncCapability();
-
     hoverMql.addEventListener?.("change", syncCapability);
 
     return () => {
@@ -134,17 +106,14 @@ export function PaperTiltCard({
       detachListeners?.();
       resetVisuals();
     };
-  }, [mode, maxTiltDeg]);
+  }, [mode]);
 
   return (
     <div
       ref={containerRef}
-      className={cn("relative [perspective:900px]", className)}
+      className={cn("relative", mode === "full" && "hover-lift", className)}
     >
-      <div
-        ref={surfaceRef}
-        className="relative h-full w-full rounded-[inherit] [transform-style:preserve-3d]"
-      >
+      <div className="relative h-full w-full rounded-[inherit]">
         {children}
         <span
           ref={sheenRef}

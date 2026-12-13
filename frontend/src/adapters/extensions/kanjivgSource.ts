@@ -11,6 +11,10 @@ import {
   normalizeDrawnStrokes,
 } from "../../core/kanji/strokeMatcher";
 import { validateKanjiVgEntry } from "../../core/kanji/svgSanitizer";
+import {
+  resetExtensionCacheForPack,
+  sharedExtensionCache,
+} from "./extensionCache";
 import { extensionPackStore } from "./index";
 
 const KANJIVG_PACK_IDS: readonly ExtensionPackId[] = [
@@ -26,6 +30,12 @@ interface CachedPack {
 }
 
 const packCache = new Map<ExtensionPackId, CachedPack | null>();
+const packRevisions = new Map<ExtensionPackId, number>();
+const inFlightPacks = new Map<string, Promise<CachedPack | null>>();
+
+function getPackRevision(packId: ExtensionPackId): number {
+  return packRevisions.get(packId) ?? 0;
+}
 
 const EXPECTED_STROKE_SAMPLES = 16;
 
@@ -105,7 +115,11 @@ function isValidStrokeIndexEntry(
 }
 
 async function loadPack(packId: ExtensionPackId): Promise<CachedPack | null> {
-  const meta = await extensionPackStore.getMeta(packId);
+  const startRev = getPackRevision(packId);
+  const meta = await sharedExtensionCache.getMeta(packId);
+  if (getPackRevision(packId) !== startRev) {
+    return null;
+  }
   if (!meta) {
     packCache.delete(packId);
     return null;
@@ -116,61 +130,108 @@ async function loadPack(packId: ExtensionPackId): Promise<CachedPack | null> {
     return cached;
   }
 
-  const rawPack = await extensionPackStore.getEntryJson<KanjiVgPack>(
-    packId,
-    "pack.json",
-  );
-  if (!rawPack || typeof rawPack !== "object" || !rawPack.entries) {
-    packCache.set(packId, null);
-    return null;
+  const inFlightKey = `${packId}:${startRev}`;
+  const inflight = inFlightPacks.get(inFlightKey);
+  if (inflight) {
+    return inflight;
   }
 
-  const entries = new Map<string, KanjiVgEntry>();
-  for (const [key, rawEntry] of Object.entries(rawPack.entries)) {
-    const validated = validateKanjiVgEntry(rawEntry);
-    if (validated.ok) {
-      entries.set(key, validated.value);
-    }
-  }
-
-  const isBbox100 = rawPack.coordSpace === "bbox-100";
-  const strokeIndex: StrokeIndexEntry[] = [];
-  if (Array.isArray(rawPack.strokeIndex)) {
-    for (const rawItem of rawPack.strokeIndex) {
-      if (!isValidStrokeIndexEntry(rawItem, isBbox100)) continue;
-      if (isBbox100) {
-        strokeIndex.push(rawItem);
-        continue;
-      }
-      const normalized = normalizeDrawnStrokes(
-        rawItem.vectors as DrawnStroke[],
-        EXPECTED_STROKE_SAMPLES,
-      ).map((stroke) =>
-        stroke.map(([x, y]) => [clampInt100(x), clampInt100(y)]),
+  let loadPromise!: Promise<CachedPack | null>;
+  loadPromise = (async (): Promise<CachedPack | null> => {
+    try {
+      const rawPack = await extensionPackStore.getEntryJson<KanjiVgPack>(
+        packId,
+        "pack.json",
       );
-      const normalizedEntry: StrokeIndexEntry = {
-        kanji: rawItem.kanji,
-        strokeCount: rawItem.strokeCount,
-        vectors: normalized,
-      };
-      if (isValidStrokeIndexEntry(normalizedEntry, true)) {
-        strokeIndex.push(normalizedEntry);
+      if (getPackRevision(packId) !== startRev) {
+        return null;
+      }
+      if (!rawPack || typeof rawPack !== "object" || !rawPack.entries) {
+        packCache.set(packId, null);
+        return null;
+      }
+
+      const entries = new Map<string, KanjiVgEntry>();
+      for (const [key, rawEntry] of Object.entries(rawPack.entries)) {
+        const validated = validateKanjiVgEntry(rawEntry);
+        if (validated.ok) {
+          entries.set(key, validated.value);
+        }
+      }
+
+      const isBbox100 = rawPack.coordSpace === "bbox-100";
+      const strokeIndex: StrokeIndexEntry[] = [];
+      if (Array.isArray(rawPack.strokeIndex)) {
+        for (const rawItem of rawPack.strokeIndex) {
+          if (!isValidStrokeIndexEntry(rawItem, isBbox100)) continue;
+          if (isBbox100) {
+            strokeIndex.push(rawItem);
+            continue;
+          }
+          const normalized = normalizeDrawnStrokes(
+            rawItem.vectors as DrawnStroke[],
+            EXPECTED_STROKE_SAMPLES,
+          ).map((stroke) =>
+            stroke.map(([x, y]) => [clampInt100(x), clampInt100(y)]),
+          );
+          const normalizedEntry: StrokeIndexEntry = {
+            kanji: rawItem.kanji,
+            strokeCount: rawItem.strokeCount,
+            vectors: normalized,
+          };
+          if (isValidStrokeIndexEntry(normalizedEntry, true)) {
+            strokeIndex.push(normalizedEntry);
+          }
+        }
+      }
+
+      const next: CachedPack = { key: cacheKey, entries, strokeIndex };
+      if (getPackRevision(packId) !== startRev) {
+        return null;
+      }
+      packCache.set(packId, next);
+      return next;
+    } finally {
+      if (inFlightPacks.get(inFlightKey) === loadPromise) {
+        inFlightPacks.delete(inFlightKey);
       }
     }
-  }
+  })();
 
-  const next: CachedPack = { key: cacheKey, entries, strokeIndex };
-  packCache.set(packId, next);
-  return next;
+  inFlightPacks.set(inFlightKey, loadPromise);
+  return loadPromise;
 }
 
-export function resetKanjiVgCache(): void {
+export function resetKanjiVgCache(packId?: ExtensionPackId): void {
+  if (packId) {
+    packRevisions.set(packId, getPackRevision(packId) + 1);
+    packCache.delete(packId);
+    const prefix = `${packId}:`;
+    for (const key of inFlightPacks.keys()) {
+      if (key.startsWith(prefix)) {
+        inFlightPacks.delete(key);
+      }
+    }
+    resetExtensionCacheForPack(packId);
+    return;
+  }
+  const ids = new Set<ExtensionPackId>([
+    ...KANJIVG_PACK_IDS,
+    ...packRevisions.keys(),
+  ]);
+  for (const id of ids) {
+    packRevisions.set(id, getPackRevision(id) + 1);
+  }
   packCache.clear();
+  inFlightPacks.clear();
+  for (const id of KANJIVG_PACK_IDS) {
+    resetExtensionCacheForPack(id);
+  }
 }
 
 export async function isKanjiVgInstalled(): Promise<boolean> {
   for (const packId of KANJIVG_PACK_IDS) {
-    const meta = await extensionPackStore.getMeta(packId);
+    const meta = await sharedExtensionCache.getMeta(packId);
     if (meta) return true;
   }
   return false;
@@ -183,10 +244,7 @@ export async function loadKanjiVgEntry(
   for (const packId of KANJIVG_PACK_IDS) {
     const pack = await loadPack(packId);
     const entry = pack?.entries.get(kanji);
-    if (entry) {
-      const checked = validateKanjiVgEntry(entry);
-      if (checked.ok) return checked.value;
-    }
+    if (entry) return entry;
   }
   return null;
 }

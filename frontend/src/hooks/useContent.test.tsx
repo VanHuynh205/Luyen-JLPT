@@ -1,11 +1,15 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import type {
+  AvailableLevelMeta,
+  LoadPackOptions,
+} from "@/adapters/content-pack/packSource";
 import { miniPack } from "@/core/content/__fixtures__/mini-pack";
 import type { ContentPack, Level, PackProfile } from "@/core/content/types";
 import { QueryClient } from "@tanstack/react-query";
 import { createElement, isValidElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ContentProvider } from "./useContent";
+import { ContentProvider, type ContentState } from "./useContent";
 
 type Cleanup = () => void;
 type EffectEntry = {
@@ -19,6 +23,7 @@ const hookHarness = vi.hoisted(() => ({
   active: false,
   cursor: 0,
   states: [] as unknown[],
+  refs: [] as Array<{ current: unknown }>,
   effects: new Map<number, EffectEntry>(),
   queryClient: null as QueryClient | null,
   scheduleRender: null as (() => void) | null,
@@ -43,6 +48,7 @@ const hookHarness = vi.hoisted(() => ({
     this.active = false;
     this.cursor = 0;
     this.states = [];
+    this.refs = [];
     this.effects.clear();
     this.queryClient = null;
     this.scheduleRender = null;
@@ -63,6 +69,7 @@ vi.mock("react", async (importOriginal) => {
   const realUseState = actual.useState;
   const realUseEffect = actual.useEffect;
   const realUseContext = actual.useContext;
+  const realUseRef = actual.useRef;
   return {
     ...actual,
     useState: <T,>(initial: T | (() => T)) => {
@@ -82,6 +89,14 @@ vi.mock("react", async (importOriginal) => {
         }
       };
       return [hookHarness.states[idx] as T, setState] as const;
+    },
+    useRef: <T,>(initial: T) => {
+      if (!hookHarness.active) return realUseRef(initial);
+      const idx = hookHarness.cursor++;
+      if (!(idx in hookHarness.refs)) {
+        hookHarness.refs[idx] = { current: initial };
+      }
+      return hookHarness.refs[idx] as { current: T };
     },
     useEffect: (
       effect: () => Cleanup | undefined,
@@ -106,55 +121,86 @@ vi.mock("react", async (importOriginal) => {
 });
 
 const mocks = vi.hoisted(() => ({
-  listAvailableLevels: vi.fn<() => Promise<Level[]>>(),
+  authState: {
+    session: null as {
+      user: { id: string; email_confirmed_at?: string | null };
+    } | null,
+    authReady: true,
+  },
+  supabase: null as Record<string, unknown> | null,
+  listAvailableLevelMeta: vi.fn<() => Promise<AvailableLevelMeta>>(),
   loadPack:
     vi.fn<
       (
         level: Level,
+        baseUrl?: string,
+        options?: LoadPackOptions,
       ) => Promise<
         | { ok: true; value: ContentPack }
         | { ok: false; error: { code: "schema"; detail: string } }
       >
     >(),
+  readLevelPreference: vi.fn<
+    (owner?: string) => Promise<{ level: Level; pending: boolean } | null>
+  >(async () => null),
+  saveLevelPreference: vi.fn(async () => undefined),
+  syncLevelPreference: vi.fn(async () => true),
+  preferenceSubscriber: null as
+    | ((value: { level: Level; pending: boolean } | null) => void)
+    | null,
 }));
 
-vi.mock("@/adapters/auth/client", () => ({ supabase: null }));
+vi.mock("@/adapters/auth/client", () => ({
+  get supabase() {
+    return mocks.supabase;
+  },
+}));
 vi.mock("@/adapters/auth/session", () => ({
-  useAuth: () => ({ session: null }),
+  useAuth: () => mocks.authState,
 }));
 vi.mock("@/adapters/content-pack/packSource", () => ({
-  listAvailableLevels: mocks.listAvailableLevels,
+  listAvailableLevelMeta: mocks.listAvailableLevelMeta,
   loadPack: mocks.loadPack,
 }));
 vi.mock("dexie", () => ({
   liveQuery: (fn: () => Promise<unknown>) => ({
-    subscribe: (observer: { next: (value: unknown) => void }) => {
-      void fn().then((value) => observer.next(value));
-      return { unsubscribe: () => {} };
+    subscribe: (observer: {
+      next: (value: { level: Level; pending: boolean } | null) => void;
+    }) => {
+      mocks.preferenceSubscriber = observer.next;
+      void fn().then((value) =>
+        observer.next(
+          (value as { level: Level; pending: boolean } | null) ?? null,
+        ),
+      );
+      return {
+        unsubscribe: () => {
+          if (mocks.preferenceSubscriber === observer.next) {
+            mocks.preferenceSubscriber = null;
+          }
+        },
+      };
     },
   }),
 }));
 vi.mock("./levelPreference", () => ({
-  createLevelProfile: vi.fn(),
-  readLevelPreference: vi.fn(async () => null),
-  saveLevelPreference: vi.fn(async () => undefined),
-  syncLevelPreference: vi.fn(async () => false),
+  createLevelProfile: vi.fn(() => ({ read: vi.fn(), write: vi.fn() })),
+  readLevelPreference: mocks.readLevelPreference,
+  saveLevelPreference: mocks.saveLevelPreference,
+  syncLevelPreference: mocks.syncLevelPreference,
 }));
 
-function makePack(version: string, profile: PackProfile): ContentPack {
+function makePack(
+  version: string,
+  profile: PackProfile,
+  level: Level = "n4",
+): ContentPack {
   const pack: ContentPack = structuredClone(miniPack);
-  pack.manifest.level = "n4";
+  pack.manifest.level = level;
   pack.manifest.version = version;
   pack.manifest.profile = profile;
   return pack;
 }
-
-type ContentValue = {
-  level: Level;
-  available: Level[];
-  pack: ContentPack | null;
-  status: "loading" | "ready" | "error";
-};
 
 function createFakeWindow() {
   const listeners = new Map<string, Set<EventListener>>();
@@ -176,24 +222,28 @@ function createFakeWindow() {
       }
       return true;
     },
-    setInterval,
-    clearInterval,
+    setInterval: (...args: Parameters<typeof setInterval>) =>
+      globalThis.setInterval(...args),
+    clearInterval: (...args: Parameters<typeof clearInterval>) =>
+      globalThis.clearInterval(...args),
   };
   return fakeWindow;
 }
 
 function mountContentProvider() {
-  const snapshots: ContentValue[] = [];
+  const snapshots: ContentState[] = [];
+  const outerKeys: Array<string | null> = [];
   const render = () => {
     hookHarness.cursor = 0;
     const outer = ContentProvider({ children: createElement("div") });
     if (!isValidElement(outer)) throw new Error("Expected React element");
+    outerKeys.push(outer.key);
     const ownerFn = outer.type as (
       props: Record<string, unknown>,
     ) => ReturnType<typeof ContentProvider>;
     const inner = ownerFn(outer.props as Record<string, unknown>);
     if (!isValidElement(inner)) throw new Error("Expected provider element");
-    const value = (inner.props as { value: ContentValue }).value;
+    const value = (inner.props as { value: ContentState }).value;
     snapshots.push(value);
     hookHarness.runEffects();
     return value;
@@ -210,7 +260,7 @@ function mountContentProvider() {
   };
   hookHarness.active = true;
   render();
-  return { snapshots };
+  return { snapshots, outerKeys, rerender: render };
 }
 
 async function flushMicrotasks() {
@@ -222,8 +272,14 @@ async function flushMicrotasks() {
 beforeEach(() => {
   hookHarness.reset();
   vi.stubGlobal("window", createFakeWindow());
-  mocks.listAvailableLevels.mockReset();
+  mocks.authState = { session: null, authReady: true };
+  mocks.supabase = null;
+  mocks.preferenceSubscriber = null;
+  mocks.listAvailableLevelMeta.mockReset();
   mocks.loadPack.mockReset();
+  mocks.readLevelPreference.mockReset().mockResolvedValue(null);
+  mocks.saveLevelPreference.mockReset().mockResolvedValue(undefined);
+  mocks.syncLevelPreference.mockReset().mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -232,7 +288,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("ContentProvider online background refresh", () => {
+describe("ContentProvider online background refresh & atomic switching", () => {
   it("never nulls pack or unmounts children on online event with identical pack, and swaps smoothly on upgrade", async () => {
     const queryClient = new QueryClient();
     const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
@@ -241,7 +297,11 @@ describe("ContentProvider online background refresh", () => {
     const publicN4 = makePack("1.0.0", "public-open");
     const personalN4 = makePack("1.1.1", "personal-study");
 
-    mocks.listAvailableLevels.mockResolvedValue(["n4", "n3"]);
+    mocks.listAvailableLevelMeta.mockResolvedValue({
+      levels: ["n4", "n3"],
+      hasExamsByLevel: { n4: true, n3: false },
+      sourceKey: "/packs",
+    });
     mocks.loadPack.mockResolvedValue({ ok: true, value: publicN4 });
 
     const { snapshots } = mountContentProvider();
@@ -250,6 +310,10 @@ describe("ContentProvider online background refresh", () => {
     const readyIndex = snapshots.findIndex((s) => s.status === "ready");
     expect(readyIndex).toBeGreaterThanOrEqual(0);
     expect(snapshots[readyIndex].pack).toEqual(publicN4);
+    expect(snapshots[readyIndex].hasExamsByLevel).toEqual({
+      n4: true,
+      n3: false,
+    });
 
     // 1. Dispatch online with identical pack -> pack must NEVER become null
     const beforeOnlineCount = snapshots.length;
@@ -308,30 +372,268 @@ describe("ContentProvider online background refresh", () => {
     expect(layoutSource).not.toContain("pack.manifest.version");
   });
 
-  it("keeps pack non-null across 1.0.0 -> 1.1.1 upgrade on online without resetting level", async () => {
-    const publicN4 = makePack("1.0.0", "public-open");
-    const personalN4 = makePack("1.1.1", "personal-study");
+  it("keeps OwnerContentProvider unkeyed across session owner changes so children never remount", async () => {
+    const n4Pack = makePack("1.0.0", "public-open", "n4");
+    mocks.listAvailableLevelMeta.mockResolvedValue({
+      levels: ["n4"],
+      hasExamsByLevel: { n4: false },
+      sourceKey: "/packs",
+    });
+    mocks.loadPack.mockResolvedValue({ ok: true, value: n4Pack });
 
-    mocks.listAvailableLevels.mockResolvedValue(["n4", "n3"]);
-    mocks.loadPack.mockResolvedValue({ ok: true, value: publicN4 });
+    const { outerKeys, rerender } = mountContentProvider();
+    await flushMicrotasks();
+
+    mocks.authState = {
+      session: { user: { id: "u1", email_confirmed_at: "2026-01-01" } },
+      authReady: true,
+    };
+    rerender();
+    await flushMicrotasks();
+
+    mocks.authState = { session: null, authReady: true };
+    rerender();
+    await flushMicrotasks();
+
+    expect(outerKeys.every((key) => key === null)).toBe(true);
+  });
+
+  it("publishes { level, pack, profile, hasExamsByLevel } atomically during level switch with isRefreshing=true", async () => {
+    const n4Pack = makePack("1.0.0", "public-open", "n4");
+    const n3Pack = makePack("1.2.0", "personal-study", "n3");
+
+    let resolveN3:
+      | ((value: { ok: true; value: ContentPack }) => void)
+      | undefined;
+
+    mocks.listAvailableLevelMeta.mockResolvedValue({
+      levels: ["n4", "n3"],
+      hasExamsByLevel: { n4: true, n3: false },
+      sourceKey: "/packs",
+    });
+    mocks.loadPack.mockImplementation((level) => {
+      if (level === "n4") return Promise.resolve({ ok: true, value: n4Pack });
+      return new Promise((resolve) => {
+        resolveN3 = resolve;
+      });
+    });
 
     const { snapshots } = mountContentProvider();
     await flushMicrotasks();
 
-    expect(snapshots[snapshots.length - 1].pack?.manifest.version).toBe(
-      "1.0.0",
-    );
+    const readyN4 = snapshots[snapshots.length - 1];
+    expect(readyN4.level).toBe("n4");
+    expect(readyN4.pack?.manifest.level).toBe("n4");
+    expect(readyN4.isRefreshing).toBe(false);
 
-    const beforeUpgradeCount = snapshots.length;
-    mocks.loadPack.mockResolvedValue({ ok: true, value: personalN4 });
-    window.dispatchEvent(new Event("online"));
+    // Trigger preference change to n3 while loadPack("n3") is still pending
+    mocks.preferenceSubscriber?.({ level: "n3", pending: false });
     await flushMicrotasks();
 
-    const afterUpgrade = snapshots.slice(beforeUpgradeCount);
-    expect(afterUpgrade.every((s) => s.pack !== null)).toBe(true);
-    expect(afterUpgrade.every((s) => s.level === "n4")).toBe(true);
-    expect(snapshots[snapshots.length - 1].pack?.manifest.version).toBe(
-      "1.1.1",
+    const midSwitch = snapshots[snapshots.length - 1];
+    // Consumers must NEVER see level="n3" with n4Pack!
+    expect(midSwitch.level).toBe("n4");
+    expect(midSwitch.pack?.manifest.level).toBe("n4");
+    expect(midSwitch.profile).toBe("public-open");
+    expect(midSwitch.isRefreshing).toBe(true);
+    expect(midSwitch.status).toBe("ready");
+
+    // Now resolve n3 pack
+    resolveN3?.({ ok: true, value: n3Pack });
+    await flushMicrotasks();
+
+    const afterSwitch = snapshots[snapshots.length - 1];
+    expect(afterSwitch.level).toBe("n3");
+    expect(afterSwitch.pack?.manifest.level).toBe("n3");
+    expect(afterSwitch.profile).toBe("personal-study");
+    expect(afterSwitch.hasExamsByLevel).toEqual({ n4: true, n3: false });
+    expect(afterSwitch.isRefreshing).toBe(false);
+    expect(afterSwitch.status).toBe("ready");
+
+    // Invariant across ALL snapshots where pack is non-null: level === pack.manifest.level
+    for (const snap of snapshots) {
+      if (snap.pack) {
+        expect(snap.level).toBe(snap.pack.manifest.level);
+      }
+    }
+  });
+
+  it("blocks setLevel writes while authReady is false so guest preference is not mutated while pending", async () => {
+    mocks.authState = { session: null, authReady: false };
+    mocks.listAvailableLevelMeta.mockResolvedValue({
+      levels: ["n4", "n3"],
+      hasExamsByLevel: { n4: false, n3: false },
+      sourceKey: "/packs",
+    });
+    mocks.loadPack.mockResolvedValue({
+      ok: true,
+      value: makePack("1.0.0", "public-open", "n4"),
+    });
+
+    const { snapshots } = mountContentProvider();
+    await flushMicrotasks();
+
+    snapshots[snapshots.length - 1].setLevel("n3");
+    expect(mocks.saveLevelPreference).not.toHaveBeenCalled();
+  });
+
+  it("pauses level preference sync when document.hidden is true and uses 60s background interval", async () => {
+    vi.useFakeTimers();
+    const docListeners = new Map<string, Set<EventListener>>();
+    const fakeDocument = {
+      hidden: true,
+      addEventListener(type: string, listener: EventListener) {
+        let set = docListeners.get(type);
+        if (!set) {
+          set = new Set();
+          docListeners.set(type, set);
+        }
+        set.add(listener);
+      },
+      removeEventListener(type: string, listener: EventListener) {
+        docListeners.get(type)?.delete(listener);
+      },
+      dispatchEvent(event: Event) {
+        for (const listener of docListeners.get(event.type) ?? []) {
+          listener(event);
+        }
+        return true;
+      },
+    };
+    vi.stubGlobal("document", fakeDocument);
+    vi.stubGlobal("navigator", { onLine: true });
+
+    mocks.supabase = {};
+    mocks.authState = {
+      session: { user: { id: "u1", email_confirmed_at: "2026-01-01" } },
+      authReady: true,
+    };
+    mocks.listAvailableLevelMeta.mockResolvedValue({
+      levels: ["n4"],
+      hasExamsByLevel: {},
+      sourceKey: "/packs",
+    });
+    mocks.loadPack.mockResolvedValue({
+      ok: true,
+      value: makePack("1.0.0", "public-open", "n4"),
+    });
+
+    mountContentProvider();
+    await flushMicrotasks();
+
+    // Hidden for 180s -> 0 sync calls
+    vi.advanceTimersByTime(180_000);
+    await flushMicrotasks();
+    expect(mocks.syncLevelPreference).toHaveBeenCalledTimes(0);
+
+    // Become visible -> syncs immediately
+    fakeDocument.hidden = false;
+    fakeDocument.dispatchEvent(new Event("visibilitychange"));
+    await flushMicrotasks();
+    expect(mocks.syncLevelPreference).toHaveBeenCalledTimes(1);
+
+    // 10s later -> still 1 (not polling every 10s)
+    vi.advanceTimersByTime(10_000);
+    await flushMicrotasks();
+    expect(mocks.syncLevelPreference).toHaveBeenCalledTimes(1);
+
+    // 60s later -> 2nd background sync
+    vi.advanceTimersByTime(50_000);
+    await flushMicrotasks();
+    expect(mocks.syncLevelPreference).toHaveBeenCalledTimes(2);
+
+    vi.useRealTimers();
+  });
+
+  it("loads cached pack immediately in parallel with a stalled listAvailableLevelMeta and merges metadata when it settles", async () => {
+    const cachedN3 = makePack("1.0.0", "personal-study", "n3");
+    mocks.readLevelPreference.mockResolvedValue({
+      level: "n3",
+      pending: false,
+    });
+
+    let resolveMeta!: (meta: AvailableLevelMeta) => void;
+    mocks.listAvailableLevelMeta.mockImplementation(
+      () =>
+        new Promise<AvailableLevelMeta>((resolve) => {
+          resolveMeta = resolve;
+        }),
     );
+    mocks.loadPack.mockResolvedValue({ ok: true, value: cachedN3 });
+
+    const { snapshots } = mountContentProvider();
+    await flushMicrotasks();
+
+    // Even though listAvailableLevelMeta is still stalled, cached N3 pack is already ready
+    const readyBeforeMeta = snapshots[snapshots.length - 1];
+    expect(readyBeforeMeta.status).toBe("ready");
+    expect(readyBeforeMeta.level).toBe("n3");
+    expect(readyBeforeMeta.pack).toEqual(cachedN3);
+    expect(mocks.loadPack).toHaveBeenCalledTimes(1);
+    expect(mocks.loadPack).toHaveBeenCalledWith(
+      "n3",
+      undefined,
+      expect.objectContaining({ preferCache: true }),
+    );
+
+    // When metadata settles, levels and hasExamsByLevel merge without redundant loadPack
+    resolveMeta({
+      levels: ["n4", "n3"],
+      hasExamsByLevel: { n4: true, n3: true },
+      profile: "personal-study",
+      sourceKey: "/packs",
+    });
+    await flushMicrotasks();
+
+    const afterMeta = snapshots[snapshots.length - 1];
+    expect(afterMeta.status).toBe("ready");
+    expect(afterMeta.available).toEqual(["n4", "n3"]);
+    expect(afterMeta.hasExamsByLevel).toEqual({ n4: true, n3: true });
+    expect(afterMeta.pack).toEqual(cachedN3);
+    expect(mocks.loadPack).toHaveBeenCalledTimes(1);
+  });
+
+  it("reruns syncLevelPreference immediately in finally when triggered again while in-flight", async () => {
+    vi.stubGlobal("navigator", { onLine: true });
+    mocks.supabase = {};
+    mocks.authState = {
+      session: { user: { id: "u1", email_confirmed_at: "2026-01-01" } },
+      authReady: true,
+    };
+    mocks.listAvailableLevelMeta.mockResolvedValue({
+      levels: ["n4", "n3", "n5"],
+      hasExamsByLevel: {},
+      sourceKey: "/packs",
+    });
+    mocks.loadPack.mockResolvedValue({
+      ok: true,
+      value: makePack("1.0.0", "public-open", "n4"),
+    });
+
+    let resolveFirstSync!: (value: boolean) => void;
+    let callCount = 0;
+    mocks.syncLevelPreference.mockImplementation(async () => {
+      callCount += 1;
+      if (callCount === 1) {
+        return await new Promise<boolean>((resolve) => {
+          resolveFirstSync = resolve;
+        });
+      }
+      return true;
+    });
+
+    mountContentProvider();
+    await flushMicrotasks();
+    expect(mocks.syncLevelPreference).toHaveBeenCalledTimes(1);
+
+    // Rapid level switch triggers preference pending while first sync is still in-flight
+    mocks.preferenceSubscriber?.({ level: "n3", pending: true });
+    await flushMicrotasks();
+    expect(mocks.syncLevelPreference).toHaveBeenCalledTimes(1);
+
+    // Completing the first sync must immediately trigger the queued rerun
+    resolveFirstSync(true);
+    await flushMicrotasks();
+    expect(mocks.syncLevelPreference).toHaveBeenCalledTimes(2);
   });
 });

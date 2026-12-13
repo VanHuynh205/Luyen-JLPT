@@ -97,15 +97,23 @@ test.describe("Sumi dark mode & 5-tab mobile navigation", () => {
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await expect(darkBtn).toHaveAttribute("aria-pressed", "true");
 
-    // Verify home hero scene renders Sumi dark SVG palette and <= 1 .hanko seal.
+    // Verify Torii fallback renders Sumi dark 2D backdrop with night scrim and <= 1 .hanko seal.
     await page.getByRole("link", { name: "Ôn JLPT" }).click();
     await expect(page.locator('[data-ocid="home.page"]')).toBeVisible();
-    const darkScene = page.locator('[data-scene-theme="dark"]');
+    const darkScene = page.locator(
+      '[data-ocid="torii.fallback"][data-scene-theme="dark"]',
+    );
     await expect(darkScene).toBeVisible();
-    const darkWoodStop = await darkScene
-      .locator('#desk-wood-surface stop[offset="0.55"]')
-      .getAttribute("stop-color");
-    expect(darkWoodStop?.toUpperCase()).toBe("#4E3B2B");
+    await expect(darkScene).toHaveAttribute("data-scene-atmosphere", "night");
+    await expect(darkScene.locator("img")).toHaveAttribute(
+      "src",
+      "/assets/backgrounds/torii-corridor-landscape.webp",
+    );
+    const darkScrimBg = await darkScene
+      .locator('[data-ocid="torii.fallback.scrim"]')
+      .evaluate((el) => getComputedStyle(el).backgroundImage);
+    expect(darkScrimBg).toContain("linear-gradient");
+    expect(darkScrimBg).toContain("8, 14, 34");
     expect(await page.locator(".hanko").count()).toBeLessThanOrEqual(1);
 
     // Switch back to Sáng and confirm persistence across reload.
@@ -250,12 +258,12 @@ test.describe("Sumi dark mode & 5-tab mobile navigation", () => {
   });
 });
 
-test.describe("3D desk hero in Sumi dark mode", () => {
+test.describe("3D Torii corridor in Sumi dark mode", () => {
   test.use({
     reducedMotion: "no-preference",
   });
 
-  test("renders WebGL2 DeskHeroCanvas cleanly in dark mode without errors", async ({
+  test("renders WebGL2 ToriiCorridorCanvas cleanly in dark mode without errors", async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -264,9 +272,13 @@ test.describe("3D desk hero in Sumi dark mode", () => {
 
     await page.goto("/");
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await expect(page.locator('[data-ocid="torii.stage"]')).toHaveAttribute(
+      "data-scene-atmosphere",
+      "night",
+    );
     const fallbackLayer = page
-      .locator('svg:has([id="desk-wood-surface"])')
-      .locator("xpath=../..");
+      .locator('[data-ocid="torii.fallback"]')
+      .locator("xpath=..");
     await expect(fallbackLayer).toHaveCSS("opacity", "0", { timeout: 15_000 });
     await expect(page.locator("canvas")).toHaveCount(1);
     expect(await page.locator(".hanko").count()).toBeLessThanOrEqual(1);

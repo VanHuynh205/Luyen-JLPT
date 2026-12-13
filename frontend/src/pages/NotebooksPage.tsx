@@ -389,9 +389,9 @@ export default function NotebooksPage() {
     return (
       <section
         data-ocid="notebooks.fsrs.page"
-        className="mx-auto max-w-2xl px-4 py-8 md:px-6"
+        className="mx-auto max-w-2xl px-4 py-8 md:px-6 md:py-14"
       >
-        <div className="mb-6 flex items-center justify-between gap-3">
+        <div className="washi-header-panel mb-6 flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
           <div>
             <h1 className="text-2xl font-semibold">
               Ôn FSRS: {activeNotebook?.title}
@@ -467,7 +467,7 @@ export default function NotebooksPage() {
                 </Button>
               ) : (
                 <>
-                  <div className="rounded-md border bg-muted/30 p-4 text-center">
+                  <div className="washi-subtle-panel rounded-md border p-4 text-center">
                     <p className="text-lg font-medium">{current.meaning}</p>
                     {current.note ? (
                       <p className="mt-2 text-sm text-muted-foreground">
@@ -503,9 +503,9 @@ export default function NotebooksPage() {
   return (
     <section
       data-ocid="notebooks.page"
-      className="mx-auto max-w-6xl px-4 py-8 md:px-6"
+      className="mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-14"
     >
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="washi-header-panel mb-6 flex flex-wrap items-center justify-between gap-3 p-5 md:p-6">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">
             Sổ tay cá nhân
@@ -544,16 +544,25 @@ export default function NotebooksPage() {
                   key={nb.id}
                   className={`flex items-center justify-between gap-2 rounded-lg border p-3 transition-colors ${
                     selected
-                      ? "border-primary bg-primary/5"
-                      : "border-border bg-card hover:bg-muted/40"
+                      ? "washi-selected-card"
+                      : "border-border bg-card hover:border-primary/40 hover:bg-secondary"
                   }`}
                 >
                   <button
                     type="button"
-                    className="min-h-11 flex-1 text-left"
+                    aria-current={selected ? "true" : undefined}
+                    className="min-h-11 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={() => setSelectedId(nb.id)}
                   >
-                    <p className="font-medium leading-snug">{nb.title}</p>
+                    <p className="flex items-center gap-2 font-medium leading-snug text-foreground">
+                      {selected ? (
+                        <span
+                          aria-hidden="true"
+                          className="inline-block size-2 shrink-0 rounded-full bg-primary"
+                        />
+                      ) : null}
+                      <span className="truncate">{nb.title}</span>
+                    </p>
                     {nb.description ? (
                       <p className="line-clamp-1 text-xs text-muted-foreground">
                         {nb.description}

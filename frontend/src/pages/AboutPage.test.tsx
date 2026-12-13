@@ -20,6 +20,8 @@ const EXPECTED_URLS = [
   "https://creativecommons.org/licenses/by-sa/4.0/",
   "https://creativecommons.org/licenses/by-sa/3.0/",
   "https://creativecommons.org/licenses/by/4.0/",
+  "https://polyhaven.com/",
+  "https://creativecommons.org/publicdomain/zero/1.0/",
   "https://github.com/VanHuynh205/Luyen-JLPT/releases",
 ];
 
@@ -48,13 +50,13 @@ function extractLinks(html: string): RenderedLink[] {
 }
 
 describe("AboutPage", () => {
-  it("renders the exact 18 external URLs with min-h-11 and no duplicates", () => {
+  it("renders the exact 20 external URLs with min-h-11 and no duplicates", () => {
     const html = renderToStaticMarkup(<AboutPage />);
     const links = extractLinks(html);
     const hrefs = links.map((link) => link.href);
 
-    expect(links).toHaveLength(18);
-    expect(new Set(hrefs).size).toBe(18);
+    expect(links).toHaveLength(20);
+    expect(new Set(hrefs).size).toBe(20);
     expect([...hrefs].sort()).toEqual([...EXPECTED_URLS].sort());
 
     for (const link of links) {
@@ -98,6 +100,10 @@ describe("AboutPage", () => {
     expect(html).toContain("kVietnamese");
     expect(html).toContain("Tanos");
     expect(html).toContain("CC-BY");
+    expect(html).toContain("Poly Haven");
+    expect(html).toContain("stone_pavers");
+    expect(html).toContain("greenwich_park");
+    expect(html).toContain("moonlit_golf");
     expect(html).toContain("VOICEVOX Nemo");
   });
 });

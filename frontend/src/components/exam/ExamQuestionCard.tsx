@@ -15,7 +15,7 @@ import {
   Repeat,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { RubyText } from "./RubyText";
 
 export interface ExamQuestionCardProps {
@@ -24,18 +24,20 @@ export interface ExamQuestionCardProps {
   locked: boolean;
   showScriptControl?: boolean;
   sourceLabel?: string;
-  onSelect: (choiceIndex: number) => void;
+  onSelect?: (choiceIndex: number) => void;
+  onSelectChoice?: (questionId: string, choiceIndex: number) => void;
   onJumpCue?: (startSec: number, endSec: number) => void;
   onLookupWord?: (selection: LookupWordSelection) => void;
 }
 
-export function ExamQuestionCard({
+export const ExamQuestionCard = memo(function ExamQuestionCard({
   question,
   selected,
   locked,
   showScriptControl = false,
   sourceLabel,
   onSelect,
+  onSelectChoice,
   onJumpCue,
   onLookupWord,
 }: ExamQuestionCardProps) {
@@ -51,7 +53,7 @@ export function ExamQuestionCard({
   return (
     <article
       data-ocid={`exam_runner.question.${question.id}`}
-      className="rounded-xl border border-border bg-card p-4 sm:p-5 md:p-6"
+      className="washi-paper-solid rounded-xl border p-4 shadow-subtle sm:p-5 md:p-6"
     >
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1 text-base leading-relaxed text-foreground">
@@ -71,10 +73,10 @@ export function ExamQuestionCard({
         {locked && (
           <span
             className={cn(
-              "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium",
+              "inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium",
               isCorrect
-                ? "bg-success/15 text-success"
-                : "bg-destructive/10 text-destructive",
+                ? "washi-answer-correct text-success"
+                : "washi-answer-wrong text-destructive",
             )}
           >
             {isCorrect ? (
@@ -88,7 +90,7 @@ export function ExamQuestionCard({
       </div>
 
       {question.imageHint && (
-        <div className="mb-4 flex items-start gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2.5 text-sm text-muted-foreground">
+        <div className="washi-subtle-panel mb-4 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm text-muted-foreground">
           <ImageIcon
             className="mt-0.5 size-4 shrink-0 text-primary"
             aria-hidden="true"
@@ -119,7 +121,7 @@ export function ExamQuestionCard({
             )}
           </Button>
           {scriptOpen && (
-            <div className="mt-2.5 rounded-lg border border-border bg-muted/50 p-3.5 text-sm leading-relaxed text-foreground">
+            <div className="washi-subtle-panel mt-2.5 rounded-lg border p-3.5 text-sm leading-relaxed text-foreground">
               <RubyText
                 text={question.script}
                 as="p"
@@ -149,19 +151,26 @@ export function ExamQuestionCard({
               disabled={locked}
               aria-pressed={isSelected}
               data-ocid={`exam_runner.choice.${question.id}.${ci + 1}`}
-              onClick={() => onSelect(ci)}
+              onClick={() => {
+                if (onSelectChoice) {
+                  onSelectChoice(question.id, ci);
+                } else {
+                  onSelect?.(ci);
+                }
+              }}
               className={cn(
                 "flex min-h-11 w-full items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-base transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 !locked &&
-                  "cursor-pointer hover:border-primary/50 hover:bg-muted/50",
-                !locked && isSelected && "border-primary bg-primary/5",
+                  !isSelected &&
+                  "cursor-pointer border-border bg-card text-foreground hover:border-primary/60 hover:bg-secondary",
+                !locked && isSelected && "cursor-pointer washi-selected-card",
                 locked && "cursor-default",
-                locked && isAnswer && "border-success bg-success/10",
+                locked && isAnswer && "washi-answer-correct",
+                locked && isSelected && !isAnswer && "washi-answer-wrong",
                 locked &&
-                  isSelected &&
                   !isAnswer &&
-                  "border-destructive bg-destructive/10",
-                locked && !isAnswer && !isSelected && "opacity-75",
+                  !isSelected &&
+                  "border-border bg-muted text-muted-foreground",
               )}
             >
               <span
@@ -184,6 +193,12 @@ export function ExamQuestionCard({
               <span className="min-w-0 flex-1 break-words">
                 <RubyText text={choiceText} />
               </span>
+              {!locked && isSelected && (
+                <Check
+                  className="size-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+              )}
               {locked && isAnswer && (
                 <span className="shrink-0 text-xs font-medium text-success">
                   Đáp án đúng
@@ -202,7 +217,7 @@ export function ExamQuestionCard({
       {locked && (
         <div
           data-ocid={`exam_runner.explanation.${question.id}`}
-          className="mt-4 space-y-3 rounded-lg border border-border bg-muted/50 p-3.5 text-sm leading-relaxed text-foreground sm:p-4"
+          className="washi-subtle-panel mt-4 space-y-3 rounded-lg border p-3.5 text-sm leading-relaxed text-foreground sm:p-4"
         >
           <div className="flex items-start gap-2.5">
             <Lightbulb
@@ -285,4 +300,4 @@ export function ExamQuestionCard({
       )}
     </article>
   );
-}
+});

@@ -80,7 +80,7 @@ const sampleEntry: KanjiVgEntry = {
 
 let kanjivgInstalled = false;
 
-vi.mock("@/adapters/extensions/kanjivgSource", () => ({
+const kanjivgSourceMocks = vi.hoisted(() => ({
   isKanjiVgInstalled: vi.fn(async () => kanjivgInstalled),
   loadKanjiVgEntry: vi.fn(async (kanji: string) =>
     kanjivgInstalled && kanji === "日" ? sampleEntry : null,
@@ -88,12 +88,16 @@ vi.mock("@/adapters/extensions/kanjivgSource", () => ({
   resetKanjiVgCache: vi.fn(),
 }));
 
+vi.mock("@/adapters/extensions/kanjivgSource", () => kanjivgSourceMocks);
+
 describe("useKanjiVg live extension pack reactivity", () => {
   beforeEach(() => {
     kanjivgInstalled = false;
     queryClient = new QueryClient();
     pendingQueryPromise = null;
     hookHarness.reset();
+    kanjivgSourceMocks.isKanjiVgInstalled.mockClear();
+    kanjivgSourceMocks.loadKanjiVgEntry.mockClear();
   });
 
   afterEach(() => {
@@ -129,5 +133,78 @@ describe("useKanjiVg live extension pack reactivity", () => {
     const after = await renderAndSettle("日");
     expect(after.installed).toBe(true);
     expect(after.entry?.kanji).toBe("日");
+  });
+
+  it("ignores unrelated pitch-n4 and dict-javi-core mutations without refetching KanjiVG (#4)", async () => {
+    kanjivgInstalled = true;
+    const renderOnce = (kanji: string) => {
+      hookHarness.active = true;
+      hookHarness.cursor = 0;
+      const result = useKanjiVg(kanji);
+      hookHarness.active = false;
+      return result;
+    };
+
+    const renderAndSettle = async (kanji: string) => {
+      renderOnce(kanji);
+      if (pendingQueryPromise) {
+        await pendingQueryPromise;
+        pendingQueryPromise = null;
+      }
+      return renderOnce(kanji);
+    };
+
+    const initial = await renderAndSettle("日");
+    expect(initial.installed).toBe(true);
+    expect(initial.entry?.kanji).toBe("日");
+    expect(kanjivgSourceMocks.isKanjiVgInstalled).toHaveBeenCalledTimes(1);
+    expect(kanjivgSourceMocks.loadKanjiVgEntry).toHaveBeenCalledTimes(1);
+
+    await enqueuePackMutation("pitch-n4", "download", async () => {});
+    await enqueuePackMutation("dict-javi-core", "import", async () => {});
+
+    const afterUnrelated = await renderAndSettle("日");
+    expect(afterUnrelated.installed).toBe(true);
+    expect(afterUnrelated.entry?.kanji).toBe("日");
+    expect(kanjivgSourceMocks.isKanjiVgInstalled).toHaveBeenCalledTimes(1);
+    expect(kanjivgSourceMocks.loadKanjiVgEntry).toHaveBeenCalledTimes(1);
+  });
+
+  it("invalidates cached strokes when kanjivg-n4 is removed while useKanjiVg is unmounted (#4a)", async () => {
+    kanjivgInstalled = true;
+    const renderOnce = (kanji: string) => {
+      hookHarness.active = true;
+      hookHarness.cursor = 0;
+      const result = useKanjiVg(kanji);
+      hookHarness.active = false;
+      return result;
+    };
+
+    const renderAndSettle = async (kanji: string) => {
+      renderOnce(kanji);
+      if (pendingQueryPromise) {
+        await pendingQueryPromise;
+        pendingQueryPromise = null;
+      }
+      return renderOnce(kanji);
+    };
+
+    const initial = await renderAndSettle("日");
+    expect(initial.installed).toBe(true);
+    expect(initial.entry?.kanji).toBe("日");
+
+    // Unmount all subscribers (leaving the kanji screen) while keeping React Query cache intact.
+    hookHarness.reset();
+
+    // Remove kanjivg-n4 while unmounted.
+    await enqueuePackMutation("kanjivg-n4", "remove", async () => {
+      kanjivgInstalled = false;
+    });
+
+    // Remount before React Query cache eviction: must observe bumped revision and not reuse removed strokes.
+    const afterRemount = await renderAndSettle("日");
+    expect(afterRemount.installed).toBe(false);
+    expect(afterRemount.entry).toBeNull();
+    expect(kanjivgSourceMocks.isKanjiVgInstalled).toHaveBeenCalledTimes(2);
   });
 });

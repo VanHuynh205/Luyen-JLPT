@@ -1,7 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { N4_FIXTURE, N4_VERSION } from "./packProfile";
 
-test.use({ serviceWorkers: "allow" });
+test.use({
+  launchOptions: {
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  },
+  serviceWorkers: "allow",
+});
 
 test.describe("Web PWA offline & NetworkOnly Supabase boundary", () => {
   test("registers SW, serves valid manifest & icons, enforces NetworkOnly for supabase.co (SEC-T03), preserves /tai-khoan/?code=abc, and loads /tu-vung & / offline", async ({
@@ -179,5 +184,387 @@ test.describe("Web PWA offline & NetworkOnly Supabase boundary", () => {
     await expect(offlinePage.locator("h1")).toContainText("Chinh phục JLPT N4");
 
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe("Web PWA offline 3D asset fallback", () => {
+  test.describe.configure({ timeout: 120_000 });
+  test.use({
+    reducedMotion: "no-preference",
+    serviceWorkers: "allow",
+  });
+
+  test("falls back to static Torii backdrop when offline without cached 3D assets", async ({
+    page,
+    context,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+
+    await page.goto("/");
+    await expect(page.locator('[data-ocid="home.page"]')).toBeVisible();
+
+    await page.waitForFunction(() =>
+      navigator.serviceWorker.ready.then(() =>
+        Boolean(navigator.serviceWorker.controller),
+      ),
+    );
+
+    await page.evaluate(async () => {
+      const names = await caches.keys();
+      await Promise.all(
+        names
+          .filter((name) => name.startsWith("assets-3d-"))
+          .map((name) => caches.delete(name)),
+      );
+    });
+
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.locator('[data-ocid="home.page"]')).toBeVisible();
+    await page.waitForTimeout(600);
+    await expect(page.locator('[data-ocid="torii.fallback"]')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator("canvas")).toHaveCount(0, { timeout: 15_000 });
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("cold unsupported WebGL1-only visit with SW enabled downloads zero 3D chunks or assets", async ({
+    page,
+    context,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+
+    const forbidden3dRequests: string[] = [];
+    const forbidden3dPathnamePattern =
+      /(?:^\/assets\/(?:three-vendor|ToriiCorridorCanvas)-[^/]+\.js$|^\/assets\/3d\/)/;
+    const recordForbiddenRequest = (url: string) => {
+      try {
+        const pathname = new URL(url).pathname;
+        if (forbidden3dPathnamePattern.test(pathname)) {
+          forbidden3dRequests.push(url);
+        }
+      } catch {
+        // Ignore malformed non-URL strings.
+      }
+    };
+    context.on("request", (req) => recordForbiddenRequest(req.url()));
+    page.on("request", (req) => recordForbiddenRequest(req.url()));
+
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (
+        this: HTMLCanvasElement,
+        kind: string,
+        options?: unknown,
+      ) {
+        if (kind === "webgl2") {
+          return null;
+        }
+        return Reflect.apply(original, this, [kind, options]);
+      };
+    });
+
+    await page.goto("/");
+    await expect(page.locator('[data-ocid="home.page"]')).toBeVisible();
+    await page.waitForFunction(() =>
+      navigator.serviceWorker.ready.then(() =>
+        Boolean(navigator.serviceWorker.controller),
+      ),
+    );
+    await page.waitForTimeout(750);
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+
+    await expect(page.locator("canvas")).toHaveCount(0);
+    await expect(page.locator('[data-ocid="torii.fallback"]')).toBeVisible();
+    expect(forbidden3dRequests).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("falls back cleanly to 2D when offline with 3D assets cached but ToriiCorridorCanvas chunk missing, then recovers online", async ({
+    page,
+    context,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+
+    await page.goto("/");
+    await expect(page.locator('[data-ocid="home.page"]')).toBeVisible();
+    await page.waitForFunction(() =>
+      navigator.serviceWorker.ready.then(() =>
+        Boolean(navigator.serviceWorker.controller),
+      ),
+    );
+
+    // Reload once under active SW control so runtimeCaching populates assets-3d-* with 3D chunks + assets.
+    await page.reload();
+    await expect(page.locator('[data-ocid="home.page"]')).toBeVisible();
+    await expect(page.locator("canvas")).toHaveCount(1, { timeout: 25_000 });
+    await page.waitForFunction(() => {
+      const t = (
+        window as unknown as {
+          __toriiTelemetry?: { drawCalls?: number };
+        }
+      ).__toriiTelemetry;
+      return Boolean(t && typeof t.drawCalls === "number" && t.drawCalls > 0);
+    });
+
+    // Wait until EVERY required desktop morning 3D asset & chunk is cached and fresh in assets-3d-*.
+    const auditRequiredMorningCache = async () =>
+      page.evaluate(async () => {
+        const maxAgeMs = 30 * 24 * 60 * 60 * 1000;
+        const meta = document.querySelector('meta[name="torii-3d-chunks"]');
+        const chunks = (meta?.getAttribute("content") ?? "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const stoneTier =
+          document
+            .querySelector('[data-ocid="torii.stage"]')
+            ?.getAttribute("data-stone-tier") || "stone-2k";
+        const required = [
+          ...chunks,
+          "/assets/3d/models/torii-gate-lod0.glb",
+          "/assets/3d/models/stone-lantern-lod0.glb",
+          "/assets/3d/models/sakura-tree-lod0.glb",
+          "/assets/3d/models/shrine-fence-lod0.glb",
+          `/assets/3d/textures/${stoneTier}/stone_diff.jpg`,
+          `/assets/3d/textures/${stoneTier}/stone_nor.jpg`,
+          `/assets/3d/textures/${stoneTier}/stone_rough.jpg`,
+          "/assets/3d/env/morning-1k.hdr",
+        ];
+        const cacheNames = (await caches.keys()).filter((n) =>
+          n.startsWith("assets-3d-"),
+        );
+        const cache = cacheNames[0] ? await caches.open(cacheNames[0]) : null;
+        const missing: string[] = [];
+        const expired: string[] = [];
+        for (const url of required) {
+          const res = cache
+            ? await cache.match(url, { ignoreVary: true })
+            : undefined;
+          if (!res) {
+            missing.push(url);
+            continue;
+          }
+          const dateHeader = res.headers.get("date");
+          if (dateHeader) {
+            const parsed = Date.parse(dateHeader);
+            if (Number.isFinite(parsed) && Date.now() - parsed > maxAgeMs) {
+              expired.push(url);
+            }
+          }
+        }
+        return { chunks, required, missing, expired };
+      });
+
+    await expect
+      .poll(
+        async () => {
+          const audit = await auditRequiredMorningCache();
+          return audit.missing.length === 0 && audit.expired.length === 0;
+        },
+        { timeout: 25_000 },
+      )
+      .toBe(true);
+
+    const beforeAudit = await auditRequiredMorningCache();
+    expect(beforeAudit.missing).toEqual([]);
+    expect(beforeAudit.expired).toEqual([]);
+    const canvasChunkPath = beforeAudit.chunks.find((c) =>
+      /^\/assets\/ToriiCorridorCanvas-[^/]+\.js$/.test(c),
+    );
+    expect(canvasChunkPath).toBeTruthy();
+    expect(
+      beforeAudit.chunks.some((c) =>
+        /^\/assets\/three-vendor-[^/]+\.js$/.test(c),
+      ),
+    ).toBe(true);
+
+    // Delete ONLY ToriiCorridorCanvas-*.js from assets-3d-* and verify it is the single missing URL.
+    await page.evaluate(async (targetChunk: string) => {
+      const cacheNames = (await caches.keys()).filter((n) =>
+        n.startsWith("assets-3d-"),
+      );
+      for (const name of cacheNames) {
+        const cache = await caches.open(name);
+        await cache.delete(targetChunk, { ignoreVary: true });
+      }
+    }, canvasChunkPath as string);
+
+    const afterAudit = await auditRequiredMorningCache();
+    expect(afterAudit.missing).toEqual([canvasChunkPath]);
+    expect(afterAudit.expired).toEqual([]);
+
+    // Go offline and reload: must stay on 2D fallback WITHOUT attempting to fetch ToriiCorridorCanvas-*.js.
+    const offlineCanvasChunkRequests: string[] = [];
+    const onOfflineRequest = (req: { url: () => string }) => {
+      try {
+        const pathname = new URL(req.url()).pathname;
+        if (/^\/assets\/ToriiCorridorCanvas-[^/]+\.js$/.test(pathname)) {
+          offlineCanvasChunkRequests.push(pathname);
+        }
+      } catch {
+        // ignore non-URL
+      }
+    };
+    context.on("request", onOfflineRequest);
+    page.on("request", onOfflineRequest);
+
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.locator('[data-ocid="home.page"]')).toBeVisible();
+    await page.waitForTimeout(750);
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+
+    await expect(page.locator('[data-ocid="torii.fallback"]')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator("canvas")).toHaveCount(0);
+    expect(offlineCanvasChunkRequests).toEqual([]);
+    expect(pageErrors).toEqual([]);
+
+    context.off("request", onOfflineRequest);
+    page.off("request", onOfflineRequest);
+
+    // Reconnect online on the SAME document (no reload) -> dynamic import was never poisoned, so 3D recovers live.
+    await context.setOffline(false);
+    await expect(page.locator("canvas")).toHaveCount(1, { timeout: 25_000 });
+    await page.waitForFunction(() => {
+      const t = (
+        window as unknown as {
+          __toriiTelemetry?: { drawCalls?: number };
+        }
+      ).__toriiTelemetry;
+      return Boolean(t && typeof t.drawCalls === "number" && t.drawCalls > 0);
+    });
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("preserves the exact WebGL2 canvas DOM element across cached offline morning-to-night navigation", async ({
+    page,
+    context,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+
+    await page.goto("/");
+    await expect(page.locator('[data-ocid="home.page"]')).toBeVisible();
+    await page.waitForFunction(() =>
+      navigator.serviceWorker.ready.then(() =>
+        Boolean(navigator.serviceWorker.controller),
+      ),
+    );
+
+    // Reload under SW control so morning assets & chunks cache, then warm night HDRI on /luyen-de.
+    await page.reload();
+    await expect(page.locator("canvas")).toHaveCount(1, { timeout: 25_000 });
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async () => {
+            const names = (await caches.keys()).filter((n) =>
+              n.startsWith("assets-3d-"),
+            );
+            if (!names[0]) return false;
+            const cache = await caches.open(names[0]);
+            return Boolean(
+              await cache.match("/assets/3d/env/morning-1k.hdr", {
+                ignoreVary: true,
+              }),
+            );
+          }),
+        { timeout: 25_000 },
+      )
+      .toBe(true);
+
+    await page.locator('header a[href="/luyen-de"], nav a[href="/luyen-de"]').first().click();
+    await expect(page.locator('[data-ocid="torii.stage"]')).toHaveAttribute(
+      "data-scene-atmosphere",
+      "night",
+    );
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async () => {
+            const names = (await caches.keys()).filter((n) =>
+              n.startsWith("assets-3d-"),
+            );
+            if (!names[0]) return false;
+            const cache = await caches.open(names[0]);
+            return Boolean(
+              await cache.match("/assets/3d/env/night-1k.hdr", {
+                ignoreVary: true,
+              }),
+            );
+          }),
+        { timeout: 25_000 },
+      )
+      .toBe(true);
+
+    // Return to "/" online and wait for morning atmosphere to settle.
+    await page.locator('header a[href="/"], nav a[href="/"]').first().click();
+    await expect(page.locator('[data-ocid="torii.stage"]')).toHaveAttribute(
+      "data-scene-atmosphere",
+      "morning",
+    );
+    await page.waitForFunction(() => {
+      const t = (
+        window as unknown as {
+          __toriiTelemetry?: { atmosphereBlend?: number };
+        }
+      ).__toriiTelemetry;
+      return Boolean(t && typeof t.atmosphereBlend === "number" && t.atmosphereBlend < 0.15);
+    });
+
+    // Save the live DOM <canvas> identity, go offline, and navigate to cached /luyen-de.
+    await page.evaluate(() => {
+      (
+        window as unknown as { __offlineCanvasIdentity?: HTMLCanvasElement | null }
+      ).__offlineCanvasIdentity = document.querySelector("canvas");
+    });
+
+    await context.setOffline(true);
+    await page.locator('header a[href="/luyen-de"], nav a[href="/luyen-de"]').first().click();
+    await expect(page.locator('[data-ocid="torii.stage"]')).toHaveAttribute(
+      "data-scene-atmosphere",
+      "night",
+    );
+    await page.waitForFunction(
+      () => {
+        const t = (
+          window as unknown as {
+            __toriiTelemetry?: { atmosphereBlend?: number };
+          }
+        ).__toriiTelemetry;
+        return Boolean(
+          t && typeof t.atmosphereBlend === "number" && t.atmosphereBlend > 0.9,
+        );
+      },
+      undefined,
+      { timeout: 45_000 },
+    );
+
+    const sameCanvas = await page.evaluate(() => {
+      const saved = (
+        window as unknown as { __offlineCanvasIdentity?: HTMLCanvasElement | null }
+      ).__offlineCanvasIdentity;
+      const current = document.querySelector("canvas");
+      return current !== null && current === saved;
+    });
+    expect(sameCanvas).toBe(true);
+    expect(pageErrors).toEqual([]);
   });
 });

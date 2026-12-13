@@ -87,7 +87,7 @@ export default function GrammarConjugationsPage() {
       data-ocid="grammar_conjugations.page"
       className="mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-14"
     >
-      <header className="max-w-2xl space-y-3">
+      <header className="washi-header-panel max-w-2xl space-y-3 p-5 md:p-6">
         <p className="flex items-center gap-2 text-sm font-medium text-primary">
           <span className="font-jp text-lg" lang="ja">
             活用
@@ -141,7 +141,7 @@ export default function GrammarConjugationsPage() {
       </div>
 
       <p
-        className="mt-3 text-sm text-muted-foreground tabular-nums"
+        className="washi-floating-pill mt-3 inline-flex rounded-full px-3.5 py-1 text-sm text-foreground tabular-nums"
         aria-live="polite"
       >
         Hiển thị {filtered.length} / {conjugations.length} quy tắc
@@ -212,7 +212,7 @@ export default function GrammarConjugationsPage() {
                 <div className="mt-4 overflow-hidden rounded-lg border border-border">
                   <Table>
                     <TableHeader>
-                      <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableRow className="bg-muted hover:bg-muted">
                         <TableHead className="w-24 whitespace-normal sm:w-28">
                           Động từ
                         </TableHead>
@@ -254,7 +254,7 @@ export default function GrammarConjugationsPage() {
                   </Table>
                 </div>
 
-                <dl className="mt-4 grid gap-3 rounded-lg bg-muted/40 p-3.5 sm:grid-cols-3">
+                <dl className="washi-subtle-panel mt-4 grid gap-3 rounded-lg border p-3.5 sm:grid-cols-3">
                   {otherForms.map((item) => {
                     const value = item.value.trim();
                     const isEmpty = !value || value === "—";
@@ -278,7 +278,7 @@ export default function GrammarConjugationsPage() {
                 </dl>
 
                 {rule.exceptions.trim() && (
-                  <p className="mt-4 rounded-lg border border-warning/40 bg-warning/10 px-3.5 py-2.5 text-sm text-foreground break-words">
+                  <p className="washi-warning-surface mt-4 rounded-lg border px-3.5 py-2.5 text-sm text-foreground break-words">
                     <span className="font-semibold">Ngoại lệ / Lưu ý: </span>
                     {rule.exceptions}
                   </p>

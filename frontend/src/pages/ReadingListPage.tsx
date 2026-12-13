@@ -51,7 +51,7 @@ function PassageStatus({ isLoading, result, index }: StatusProps) {
   return (
     <span
       data-ocid={`reading_list.status.${index}`}
-      className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary"
+      className="washi-selected-card inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-medium text-primary"
     >
       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
       Đã làm
@@ -81,7 +81,7 @@ export default function ReadingListPage() {
       data-ocid="reading_list.page"
       className="mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-14"
     >
-      <header className="mb-8 flex flex-col gap-4 md:mb-10 md:flex-row md:items-end md:justify-between">
+      <header className="washi-header-panel mb-8 flex flex-col gap-4 p-5 md:mb-10 md:flex-row md:items-end md:justify-between md:p-6">
         <div className="max-w-2xl">
           <p className="mb-2 text-sm font-medium tracking-wider text-primary">
             <span className="font-jp mr-2" lang="ja">

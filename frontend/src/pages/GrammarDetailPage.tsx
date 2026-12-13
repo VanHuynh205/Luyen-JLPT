@@ -87,7 +87,7 @@ function BackLink() {
     <Link
       to="/ngu-phap"
       data-ocid="grammar_detail.back_link"
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm text-muted-foreground transition-smooth hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="washi-floating-pill inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-foreground transition-smooth hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />
       Quay lại danh sách ngữ pháp
@@ -177,7 +177,7 @@ export default function GrammarDetailPage() {
     >
       <BackLink />
 
-      <header className="mt-4 border-b pb-8">
+      <header className="washi-header-panel mt-4 p-5 md:p-6">
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">
           Bài {pattern.lesson} · Mẫu {index + 1}/{grammarPatterns.length}
         </p>
@@ -198,7 +198,7 @@ export default function GrammarDetailPage() {
       <div className="mt-10 space-y-12">
         <DetailSection id="cach-chia" label="Cách chia" jpLabel="接続">
           {connectionRows.length > 0 ? (
-            <div className="ink-rule overflow-hidden rounded-lg border bg-card shadow-subtle">
+            <div className="overflow-hidden rounded-lg border bg-card shadow-subtle">
               <Table data-ocid="grammar_detail.connection.table">
                 <TableHeader>
                   <TableRow>
@@ -238,14 +238,14 @@ export default function GrammarDetailPage() {
           label="Cách dùng / Lưu ý"
           jpLabel="使い方"
         >
-          <div className="rounded-lg border border-warning/40 bg-warning/10 p-5">
+          <div className="washi-warning-surface rounded-lg border p-5">
             <p className="text-foreground">{pattern.usage}</p>
           </div>
         </DetailSection>
 
         <DetailSection id="vi-du" label="Ví dụ" jpLabel="例文">
           {hasRubyExamples && (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="washi-control-bar mb-3 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
               <span className="text-xs font-medium text-muted-foreground">
                 Furigana
               </span>

@@ -161,7 +161,7 @@ export function KanjiWritingSheetDialog({
 
         {printFallbackNote ? (
           <output
-            className="print-hidden block rounded-lg border border-border bg-muted/50 p-3 text-xs text-muted-foreground"
+            className="washi-subtle-panel print-hidden block rounded-lg border p-3 text-xs text-muted-foreground"
             data-ocid="kanji_writing_sheet.print_fallback"
           >
             Trình duyệt WebView trên thiết bị này không hỗ trợ hộp thoại in trực

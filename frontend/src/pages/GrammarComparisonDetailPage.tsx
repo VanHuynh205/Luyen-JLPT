@@ -165,13 +165,13 @@ export default function GrammarComparisonDetailPage() {
       <Link
         to="/ngu-phap/so-sanh"
         data-ocid="grammar_comparison_detail.back_link"
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm text-muted-foreground transition-smooth hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="washi-floating-pill inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-foreground transition-smooth hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
         Quay lại danh sách so sánh
       </Link>
 
-      <header className="mt-4 border-b pb-8">
+      <header className="washi-header-panel mt-4 p-5 md:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
           <h1 className="text-3xl font-semibold text-foreground md:text-4xl">
             {comparison.group}
@@ -204,10 +204,10 @@ export default function GrammarComparisonDetailPage() {
           aria-labelledby="diem-khac-nhau-title"
           className="scroll-mt-24"
         >
-          <div className="mb-3 flex items-baseline gap-3">
+          <div className="washi-floating-pill mb-3 inline-flex items-baseline gap-3 rounded-full px-4 py-1.5">
             <h2
               id="diem-khac-nhau-title"
-              className="text-xl font-semibold md:text-2xl"
+              className="text-lg font-semibold md:text-xl"
             >
               Điểm khác nhau
             </h2>
@@ -248,10 +248,10 @@ export default function GrammarComparisonDetailPage() {
           aria-labelledby="khi-nao-dung-title"
           className="scroll-mt-24"
         >
-          <div className="mb-3 flex items-baseline gap-3">
+          <div className="washi-floating-pill mb-3 inline-flex items-baseline gap-3 rounded-full px-4 py-1.5">
             <h2
               id="khi-nao-dung-title"
-              className="text-xl font-semibold md:text-2xl"
+              className="text-lg font-semibold md:text-xl"
             >
               Khi nào dùng
             </h2>
@@ -259,7 +259,7 @@ export default function GrammarComparisonDetailPage() {
               使い分け
             </span>
           </div>
-          <div className="rounded-xl border border-warning/40 bg-warning/10 p-5">
+          <div className="washi-warning-surface rounded-xl border p-5">
             <p className="break-words text-base leading-relaxed text-foreground">
               {comparison.whenToUse}
             </p>
@@ -272,10 +272,10 @@ export default function GrammarComparisonDetailPage() {
             aria-labelledby="vi-du-doi-chieu-title"
             className="scroll-mt-24"
           >
-            <div className="mb-3 flex items-baseline gap-3">
+            <div className="washi-floating-pill mb-3 inline-flex items-baseline gap-3 rounded-full px-4 py-1.5">
               <h2
                 id="vi-du-doi-chieu-title"
-                className="text-xl font-semibold md:text-2xl"
+                className="text-lg font-semibold md:text-xl"
               >
                 Ví dụ đối chiếu
               </h2>
@@ -310,10 +310,10 @@ export default function GrammarComparisonDetailPage() {
             aria-labelledby="mau-ngu-phap-lien-quan-title"
             className="scroll-mt-24"
           >
-            <div className="mb-3 flex items-baseline gap-3">
+            <div className="washi-floating-pill mb-3 inline-flex items-baseline gap-3 rounded-full px-4 py-1.5">
               <h2
                 id="mau-ngu-phap-lien-quan-title"
-                className="text-xl font-semibold md:text-2xl"
+                className="text-lg font-semibold md:text-xl"
               >
                 Mẫu ngữ pháp liên quan
               </h2>

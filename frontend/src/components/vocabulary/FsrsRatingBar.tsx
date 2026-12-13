@@ -19,28 +19,28 @@ const RATINGS: ReadonlyArray<{
     label: "Quên",
     keyHint: "1",
     toneClass:
-      "border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive",
+      "border-destructive/60 bg-card text-destructive hover:border-destructive hover:bg-secondary hover:text-destructive",
   },
   {
     rating: 2,
     label: "Khó",
     keyHint: "2",
     toneClass:
-      "border-amber-500/40 text-amber-700 hover:bg-amber-500/10 dark:text-amber-300",
+      "border-amber-600/60 bg-card text-amber-800 hover:border-amber-600 hover:bg-secondary dark:border-amber-400/60 dark:text-amber-300",
   },
   {
     rating: 3,
     label: "Tốt",
     keyHint: "3",
     toneClass:
-      "border-primary/40 bg-primary text-primary-foreground hover:bg-primary/90",
+      "border-primary bg-primary text-primary-foreground hover:bg-primary/90",
   },
   {
     rating: 4,
     label: "Dễ",
     keyHint: "4",
     toneClass:
-      "border-emerald-600/40 text-emerald-700 hover:bg-emerald-600/10 dark:text-emerald-300",
+      "border-success/60 bg-card text-success hover:border-success hover:bg-secondary",
   },
 ];
 

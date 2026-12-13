@@ -113,7 +113,7 @@ export function ProgressPanel({
       {stats && !isLoading && !isError && dueCount > 0 && (
         <div
           data-ocid="home.progress.due_banner"
-          className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs sm:text-sm"
+          className="washi-selected-card mt-4 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs sm:text-sm"
         >
           <span className="text-foreground">
             Thẻ FSRS đến hạn hôm nay:{" "}

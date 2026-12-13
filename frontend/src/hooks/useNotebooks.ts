@@ -73,41 +73,54 @@ export function mapNotebookItemToSrs(item: NotebookItemRecord): {
   return resolveNotebookSrsKey(item);
 }
 
+const PENDING_OWNER = "__pending__";
+
 export function useNotebookOwner(): string {
   const { session } = useAuth();
   return session?.user.id ?? GUEST_OWNER;
 }
 
 export function useNotebooks() {
-  const owner = useNotebookOwner();
+  const { session, authReady } = useAuth();
+  const ready = authReady !== false;
+  const owner = ready ? (session?.user.id ?? GUEST_OWNER) : PENDING_OWNER;
   return useQuery({
     queryKey: ["notebooks", owner],
     queryFn: () => notebookStore.listNotebooks(owner),
+    enabled: ready,
     networkMode: "always",
   });
 }
 
 export function useNotebookItems(notebookId: string | null) {
-  const owner = useNotebookOwner();
+  const { session, authReady } = useAuth();
+  const ready = authReady !== false;
+  const owner = ready ? (session?.user.id ?? GUEST_OWNER) : PENDING_OWNER;
   return useQuery({
     queryKey: ["notebook-items", owner, notebookId],
     queryFn: () =>
       notebookId ? notebookStore.listItems(owner, notebookId) : [],
-    enabled: Boolean(notebookId),
+    enabled: ready && Boolean(notebookId),
     networkMode: "always",
   });
 }
 
 export function useSaveNotebook() {
-  const owner = useNotebookOwner();
+  const { session, authReady, waitForAuthReady } = useAuth();
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: (input: Pick<NotebookRecord, "id" | "title" | "description">) =>
-      notebookStore.saveNotebook(owner, input),
-    networkMode: "always",
-    onSuccess: () => {
+    mutationFn: async (
+      input: Pick<NotebookRecord, "id" | "title" | "description">,
+    ) => {
+      const owner =
+        authReady !== false
+          ? (session?.user.id ?? GUEST_OWNER)
+          : await waitForAuthReady();
+      const result = await notebookStore.saveNotebook(owner, input);
       void cache.invalidateQueries({ queryKey: ["notebooks", owner] });
+      return result;
     },
+    networkMode: "always",
     onError: (error: unknown) => {
       toast.error(
         error instanceof Error
@@ -119,24 +132,29 @@ export function useSaveNotebook() {
 }
 
 export function useSoftDeleteNotebook() {
-  const owner = useNotebookOwner();
+  const { session, authReady, waitForAuthReady } = useAuth();
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => notebookStore.softDeleteNotebook(owner, id),
-    networkMode: "always",
-    onSuccess: () => {
+    mutationFn: async (id: string) => {
+      const owner =
+        authReady !== false
+          ? (session?.user.id ?? GUEST_OWNER)
+          : await waitForAuthReady();
+      const result = await notebookStore.softDeleteNotebook(owner, id);
       void cache.invalidateQueries({ queryKey: ["notebooks", owner] });
       void cache.invalidateQueries({ queryKey: ["notebook-items", owner] });
+      return result;
     },
+    networkMode: "always",
     onError: () => toast.error("Không xóa được sổ tay. Vui lòng thử lại."),
   });
 }
 
 export function useUpsertNotebookItem() {
-  const owner = useNotebookOwner();
+  const { session, authReady, waitForAuthReady } = useAuth();
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: (item: {
+    mutationFn: async (item: {
       id: string;
       notebookId: string;
       itemType: NotebookItemType;
@@ -147,13 +165,18 @@ export function useUpsertNotebookItem() {
       meaning: string;
       note: string;
       payload: Record<string, unknown>;
-    }) => notebookStore.upsertItem(owner, item),
-    networkMode: "always",
-    onSuccess: (_data, variables) => {
+    }) => {
+      const owner =
+        authReady !== false
+          ? (session?.user.id ?? GUEST_OWNER)
+          : await waitForAuthReady();
+      const result = await notebookStore.upsertItem(owner, item);
       void cache.invalidateQueries({
-        queryKey: ["notebook-items", owner, variables.notebookId],
+        queryKey: ["notebook-items", owner, item.notebookId],
       });
+      return result;
     },
+    networkMode: "always",
     onError: (error: unknown) => {
       toast.error(
         error instanceof Error
@@ -165,27 +188,38 @@ export function useUpsertNotebookItem() {
 }
 
 export function useSoftDeleteNotebookItem() {
-  const owner = useNotebookOwner();
+  const { session, authReady, waitForAuthReady } = useAuth();
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: ({ itemId }: { itemId: string; notebookId: string }) =>
-      notebookStore.softDeleteItem(owner, itemId),
-    networkMode: "always",
-    onSuccess: (_data, variables) => {
+    mutationFn: async ({
+      itemId,
+      notebookId,
+    }: { itemId: string; notebookId: string }) => {
+      const owner =
+        authReady !== false
+          ? (session?.user.id ?? GUEST_OWNER)
+          : await waitForAuthReady();
+      const result = await notebookStore.softDeleteItem(owner, itemId);
       void cache.invalidateQueries({
-        queryKey: ["notebook-items", owner, variables.notebookId],
+        queryKey: ["notebook-items", owner, notebookId],
       });
+      return result;
     },
+    networkMode: "always",
     onError: () => toast.error("Không xóa được mục khỏi sổ tay."),
   });
 }
 
 export function useEnsureNotebookSrsCards() {
-  const owner = useNotebookOwner();
+  const { session, authReady, waitForAuthReady } = useAuth();
   const { level } = useContent();
   const cache = useQueryClient();
   return useMutation({
     mutationFn: async (items: readonly NotebookItemRecord[]) => {
+      const owner =
+        authReady !== false
+          ? (session?.user.id ?? GUEST_OWNER)
+          : await waitForAuthReady();
       const scope = { owner, level };
       const nowIso = new Date().toISOString();
       const cards: SrsCardRecord[] = [];
@@ -198,12 +232,10 @@ export function useEnsureNotebookSrsCards() {
         });
         cards.push(card);
       }
+      void cache.invalidateQueries({ queryKey: ["srs", owner, level] });
       return cards;
     },
     networkMode: "always",
-    onSuccess: () => {
-      void cache.invalidateQueries({ queryKey: ["srs", owner, level] });
-    },
     onError: () => toast.error("Không khởi tạo được phiên ôn FSRS cho sổ tay."),
   });
 }

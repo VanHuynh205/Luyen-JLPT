@@ -1,4 +1,5 @@
 import { ExamSourceHttpError } from "@/adapters/content-pack/examSource";
+import { expectedBuildProfile } from "@/adapters/content-pack/packSource";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,7 +9,12 @@ import type {
   ExamIndexEntry,
 } from "@/core/exam/types";
 import { useContent } from "@/hooks/useContent";
-import { useExamAttempts, useExamIndex } from "@/hooks/useExams";
+import {
+  refreshExamIndex,
+  useExamAttempts,
+  useExamIndex,
+} from "@/hooks/useExams";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   AlertCircle,
@@ -20,6 +26,7 @@ import {
   Headphones,
   RefreshCw,
 } from "lucide-react";
+import { useState } from "react";
 
 const ANSWER_SOURCE_LABEL: Record<ExamAnswerSummary, string> = {
   official_key: "Đáp án gốc",
@@ -58,10 +65,25 @@ function summarizeCompletedAttempts(
 }
 
 export default function ExamListPage() {
-  const { level } = useContent();
+  const { level, pack } = useContent();
   const levelLabel = level.toUpperCase();
+  const profile = pack?.manifest.profile ?? expectedBuildProfile() ?? "default";
+  const queryClient = useQueryClient();
   const indexQuery = useExamIndex();
   const attemptsQuery = useExamAttempts();
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    if (isManualRefreshing) return;
+    setIsManualRefreshing(true);
+    try {
+      await refreshExamIndex(queryClient, level, profile);
+    } catch {
+      // Query cache already records the latest error state for rendering.
+    } finally {
+      setIsManualRefreshing(false);
+    }
+  };
 
   const attemptsByExam = new Map<string, ExamAttemptRecord[]>();
   for (const attempt of attemptsQuery.data ?? []) {
@@ -80,15 +102,31 @@ export default function ExamListPage() {
       data-ocid="exam_list.page"
       className="mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-14"
     >
-      <header className="mb-8 max-w-2xl md:mb-10">
-        <h1 className="font-display text-3xl font-semibold text-foreground md:text-4xl">
-          Luyện đề JLPT {levelLabel}
-        </h1>
-        <p className="mt-3 text-base text-muted-foreground">
-          Bộ đề thi mô phỏng 3 phần theo cấu trúc chuẩn JLPT {levelLabel}
-          {durationSummary}, tự động khóa đáp án khi hết giờ kèm furigana và lời
-          giải chi tiết.
-        </p>
+      <header className="washi-header-panel mb-8 flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-start sm:justify-between md:mb-10 md:p-6">
+        <div className="max-w-2xl">
+          <h1 className="font-display text-3xl font-semibold text-foreground md:text-4xl">
+            Luyện đề JLPT {levelLabel}
+          </h1>
+          <p className="mt-3 text-base text-muted-foreground">
+            Bộ đề thi mô phỏng 3 phần theo cấu trúc chuẩn JLPT {levelLabel}
+            {durationSummary}, tự động khóa đáp án khi hết giờ kèm furigana và
+            lời giải chi tiết.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          data-ocid="exam_list.refresh_button"
+          className="min-h-11 shrink-0 self-start rounded-md"
+          disabled={isManualRefreshing}
+          onClick={() => void handleRefresh()}
+        >
+          <RefreshCw
+            className={isManualRefreshing ? "size-4 animate-spin" : "size-4"}
+            aria-hidden="true"
+          />
+          Làm mới
+        </Button>
       </header>
 
       {indexQuery.isPending && (
@@ -138,9 +176,13 @@ export default function ExamListPage() {
             type="button"
             variant="outline"
             className="min-h-11 rounded-md"
-            onClick={() => void indexQuery.refetch()}
+            disabled={isManualRefreshing}
+            onClick={() => void handleRefresh()}
           >
-            <RefreshCw className="size-4" aria-hidden="true" />
+            <RefreshCw
+              className={isManualRefreshing ? "size-4 animate-spin" : "size-4"}
+              aria-hidden="true"
+            />
             Thử lại
           </Button>
         </div>

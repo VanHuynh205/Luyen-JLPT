@@ -1,13 +1,17 @@
 import { isOwnerRetired } from "@/adapters/local-store/retirement";
 import { isQuickLookupOverlayWindow } from "@/adapters/native/windowContext";
+import { GUEST_OWNER } from "@/core/progress";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { liveQuery } from "dexie";
 import {
   type ReactNode,
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useReducer,
+  useRef,
+  useState,
 } from "react";
 import {
   AUTH_CALLBACK_ERROR,
@@ -63,14 +67,29 @@ export function authSessionReducer(
   };
 }
 
+export function hasAuthCallbackCode(href?: string): boolean {
+  const target = href ?? globalThis.window?.location?.href;
+  if (!target) return false;
+  try {
+    const parsed = new URL(target);
+    return parsed.searchParams.has("code");
+  } catch {
+    return false;
+  }
+}
+
 const AuthContext = createContext<{
   session: Session | null;
+  authReady: boolean;
+  waitForAuthReady: () => Promise<string>;
   recovering: boolean;
   callbackError: string | null;
   clearCallbackError: () => void;
   finishRecovery: () => void;
 }>({
   session: null,
+  authReady: true,
+  waitForAuthReady: () => Promise.resolve(GUEST_OWNER),
   recovering: false,
   callbackError: null,
   clearCallbackError: () => {},
@@ -80,8 +99,30 @@ const AuthContext = createContext<{
 export function AuthProvider({ children }: { children: ReactNode }) {
   const overlay = isQuickLookupOverlayWindow();
   const [state, dispatch] = useReducer(authSessionReducer, pendingSession);
+  const [blockForCallback] = useState(() => !overlay && hasAuthCallbackCode());
   const { session, recovering, callbackFailed } = state;
-  const ready = overlay || !supabase || isSessionReady(state);
+  const authReady = overlay || !supabase || isSessionReady(state);
+  const settledOwner = session?.user.id ?? GUEST_OWNER;
+  const authRef = useRef({ ready: authReady, owner: settledOwner });
+  authRef.current.ready = authReady;
+  authRef.current.owner = settledOwner;
+  const waitersRef = useRef<Array<(owner: string) => void>>([]);
+  const blockChildren = blockForCallback && !authReady;
+  useEffect(() => {
+    if (!authReady || waitersRef.current.length === 0) return;
+    const pending = waitersRef.current.splice(0, waitersRef.current.length);
+    for (const resolve of pending) {
+      resolve(settledOwner);
+    }
+  }, [authReady, settledOwner]);
+  const waitForAuthReady = useCallback(() => {
+    if (authRef.current.ready) {
+      return Promise.resolve(authRef.current.owner);
+    }
+    return new Promise<string>((resolve) => {
+      waitersRef.current.push(resolve);
+    });
+  }, []);
   useEffect(() => {
     if (overlay || !supabase) return;
     let active = true;
@@ -129,14 +170,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider
       value={{
-        session: session ?? null,
+        session: authReady ? (session ?? null) : null,
+        authReady,
+        waitForAuthReady,
         recovering,
         callbackError: callbackFailed ? AUTH_CALLBACK_ERROR : null,
         clearCallbackError: () => dispatch({ type: "callback", failed: false }),
         finishRecovery: () => dispatch({ type: "finishRecovery" }),
       }}
     >
-      {ready ? children : <output className="p-6">Đang mở tài khoản…</output>}
+      {blockChildren ? (
+        <output className="p-6">Đang mở tài khoản…</output>
+      ) : (
+        children
+      )}
     </AuthContext.Provider>
   );
 }

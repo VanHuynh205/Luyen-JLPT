@@ -165,15 +165,19 @@ export function buildPack(
 
 export function writeIndex(
   outDir: string,
-  entries: { level: Level; version: string }[],
+  entries: { level: Level; version: string; hasExams?: boolean }[],
   profile?: PackProfile,
 ): void {
   if (profile !== undefined) checkProfile(profile);
-  const levels = entries.map(({ level, version }) => {
+  const levels = entries.map(({ level, version, hasExams }) => {
     checkMetadata(level, version);
-    return profile !== undefined
-      ? { level, version, path: `${level}/${version}`, profile }
-      : { level, version, path: `${level}/${version}` };
+    return {
+      level,
+      version,
+      path: `${level}/${version}`,
+      ...(profile !== undefined ? { profile } : {}),
+      ...(typeof hasExams === "boolean" ? { hasExams } : {}),
+    };
   });
   const payload = profile !== undefined ? { profile, levels } : { levels };
   mkdirSync(outDir, { recursive: true });

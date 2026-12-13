@@ -157,7 +157,7 @@ export function RadicalLookupPanel({
         </p>
       ) : !pack ? (
         <div
-          className="rounded-lg border border-dashed border-border bg-muted/40 p-4 text-sm"
+          className="washi-subtle-panel rounded-lg border border-dashed p-4 text-sm"
           data-ocid="radical_lookup.missing_pack"
         >
           <p className="text-muted-foreground">
@@ -233,7 +233,7 @@ export function RadicalLookupPanel({
 
           {katakanaNotes.length > 0 ? (
             <div
-              className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground"
+              className="washi-subtle-panel rounded-lg border p-3 text-xs text-muted-foreground"
               data-ocid="radical_lookup.katakana_notes"
             >
               <div className="mb-1.5 flex items-center gap-1.5 font-medium text-foreground">

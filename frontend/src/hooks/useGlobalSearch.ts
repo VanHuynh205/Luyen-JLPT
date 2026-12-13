@@ -1,18 +1,33 @@
-import { extensionPackStore } from "@/adapters/extensions";
+import { sharedExtensionCache } from "@/adapters/extensions/extensionCache";
 import { useExtensionPackVersion } from "@/adapters/extensions/packEvents";
+import type { ContentPack } from "@/core/content/types";
 import {
   type UnifiedSearchHit,
+  type UnifiedSearchIndex,
   buildUnifiedSearchIndex,
 } from "@/core/dictionary/search";
-import type { DictEntry, DictPack } from "@/core/dictionary/types";
-import { validateDictPack } from "@/core/dictionary/validate";
 import { useContent } from "@/hooks/useContent";
 import { useEffect, useMemo, useState } from "react";
+
+interface SearchIndexState {
+  pack: ContentPack | null;
+  packVersion: number;
+  index: UnifiedSearchIndex | null;
+  hasExtDict: boolean;
+}
+
+const EMPTY_INDEX_STATE: SearchIndexState = {
+  pack: null,
+  packVersion: -1,
+  index: null,
+  hasExtDict: false,
+};
 
 export function useGlobalSearch(
   query: string,
   limit = 20,
   preferredReading?: string,
+  enabled = true,
 ): {
   hits: UnifiedSearchHit[];
   hasExtDict: boolean;
@@ -20,55 +35,65 @@ export function useGlobalSearch(
 } {
   const { pack } = useContent();
   const packVersion = useExtensionPackVersion();
-  const [extEntries, setExtEntries] = useState<
-    readonly DictEntry[] | undefined
-  >(undefined);
+  const [state, setState] = useState<SearchIndexState>(EMPTY_INDEX_STATE);
 
   useEffect(() => {
     void packVersion;
-    if (typeof window === "undefined") return;
+    if (!enabled || !pack || typeof window === "undefined") {
+      return;
+    }
     let cancelled = false;
-    void (async () => {
-      try {
-        const raw =
-          (await extensionPackStore.getEntryJson<DictPack>(
-            "dict-javi-core",
-            "pack.json",
-          )) ??
-          (await extensionPackStore.getEntryJson<DictPack>(
-            "dict-javi-core",
-            "dict.json",
-          ));
-        if (cancelled) return;
-        if (!raw) {
-          setExtEntries(undefined);
-          return;
+    void sharedExtensionCache
+      .getUnifiedSearchIndex(pack)
+      .then((result) => {
+        if (!cancelled) {
+          setState({
+            pack,
+            packVersion,
+            index: result.index,
+            hasExtDict: result.hasExtDict,
+          });
         }
-        const checked = validateDictPack(raw);
-        setExtEntries(checked.ok ? checked.value.entries : undefined);
-      } catch {
-        // Optional dict-javi-core is absent or unreadable; Minna-only offline search stays active.
-        if (!cancelled) setExtEntries(undefined);
-      }
-    })();
+      })
+      .catch(() => {
+        // Optional dict-javi-core is absent or unreadable; Minna-only fallback stays active.
+        if (!cancelled) {
+          setState(EMPTY_INDEX_STATE);
+        }
+      });
     return () => {
       cancelled = true;
     };
-  }, [packVersion]);
+  }, [enabled, pack, packVersion]);
 
-  const index = useMemo(
-    () => (pack ? buildUnifiedSearchIndex(pack, extEntries) : null),
-    [pack, extEntries],
+  const matchedAsync =
+    enabled &&
+    pack &&
+    state.pack === pack &&
+    state.packVersion === packVersion &&
+    state.index
+      ? state
+      : null;
+  const fallbackMinnaIndex = useMemo(
+    () =>
+      enabled && pack && !matchedAsync && typeof window === "undefined"
+        ? buildUnifiedSearchIndex(pack)
+        : null,
+    [enabled, pack, matchedAsync],
   );
+  const activeIndex =
+    enabled && pack ? (matchedAsync?.index ?? fallbackMinnaIndex) : null;
+  const hasExtDict =
+    enabled && pack ? (matchedAsync?.hasExtDict ?? false) : false;
 
   const hits = useMemo(() => {
-    if (!index || !query.trim()) return [];
-    return index.search(query, limit, preferredReading);
-  }, [index, query, limit, preferredReading]);
+    if (!activeIndex || !query.trim()) return [];
+    return activeIndex.search(query, limit, preferredReading);
+  }, [activeIndex, query, limit, preferredReading]);
 
   return {
     hits,
-    hasExtDict: Boolean(extEntries && extEntries.length > 0),
-    ready: Boolean(index),
+    hasExtDict,
+    ready: Boolean(activeIndex),
   };
 }

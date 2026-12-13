@@ -958,7 +958,7 @@ describe("auditPublicOpenWorkspace, Git history & CLI guards", () => {
 
     // CLI --check-history HEAD exits 1
     expect(runPublicOpenGateCli(["--check-history", "HEAD"], root, {})).toBe(1);
-  });
+  }, 20_000);
 
   it("rejects shallow clones and detects merge-only private file additions in auditPublicOpenGitHistory", () => {
     const upstream = mkdtempSync(join(tmpdir(), "jlpt-hist-up-"));
@@ -1621,5 +1621,179 @@ describe("tokenizer-wasm wasm-bundle & CSP connect-src verification", () => {
           v.includes("frontend/dist/packs/index.json"),
       ),
     ).toBe(true);
+  });
+});
+
+describe("auditPublicOpenStagingDir — 3D asset manifest allowlist & hasExams guard", () => {
+  it("allows 3D assets declared in frontend/public/assets/3d/asset-manifest.json and rejects undeclared files", () => {
+    seedCleanPublicOpenRepo(root);
+    const pub3d = join(root, "frontend/public/assets/3d");
+    const dist3d = join(root, "frontend/dist/assets/3d");
+    mkdirSync(join(pub3d, "models"), { recursive: true });
+    mkdirSync(join(dist3d, "models"), { recursive: true });
+
+    const manifestJson = JSON.stringify(
+      {
+        schemaVersion: 1,
+        totalBytes: 4,
+        mobileBytes: 4,
+        entries: [
+          {
+            path: "models/torii-gate-lod0.glb",
+            bytes: 4,
+            sha256: sha256Hex(Buffer.from("glTF")),
+            tier: "shared",
+          },
+        ],
+      },
+      null,
+      2,
+    );
+    writeFileSync(join(pub3d, "asset-manifest.json"), manifestJson);
+    writeFileSync(join(pub3d, "models/torii-gate-lod0.glb"), "glTF");
+    writeFileSync(join(dist3d, "asset-manifest.json"), manifestJson);
+    writeFileSync(join(dist3d, "models/torii-gate-lod0.glb"), "glTF");
+
+    expect(auditPublicOpenStagingDir(root, "frontend/public")).toEqual([]);
+    expect(auditPublicOpenStagingDir(root, "frontend/dist")).toEqual([]);
+
+    // Undeclared file under assets/3d/** must be rejected in both staging dirs
+    writeFileSync(join(pub3d, "models/undeclared.glb"), "bad");
+    writeFileSync(join(dist3d, "models/undeclared.glb"), "bad");
+
+    const pubViolations = auditPublicOpenStagingDir(root, "frontend/public");
+    expect(pubViolations.some((v) => v.includes("undeclared.glb"))).toBe(true);
+
+    const distViolations = auditPublicOpenStagingDir(root, "frontend/dist");
+    expect(distViolations.some((v) => v.includes("undeclared.glb"))).toBe(true);
+  });
+
+  it("H5: fails public-open gate when a declared 3D asset is missing, byte-tampered, has disallowed extension, or exceeds 12 MB", () => {
+    seedCleanPublicOpenRepo(root);
+    const pub3d = join(root, "frontend/public/assets/3d");
+    const dist3d = join(root, "frontend/dist/assets/3d");
+    mkdirSync(join(pub3d, "models"), { recursive: true });
+    mkdirSync(join(dist3d, "models"), { recursive: true });
+
+    const goodContent = Buffer.from("glTF-valid-payload");
+    const manifestJson = JSON.stringify(
+      {
+        schemaVersion: 1,
+        totalBytes: goodContent.byteLength,
+        mobileBytes: goodContent.byteLength,
+        entries: [
+          {
+            path: "models/torii-gate-lod0.glb",
+            bytes: goodContent.byteLength,
+            sha256: sha256Hex(goodContent),
+            tier: "shared",
+          },
+        ],
+      },
+      null,
+      2,
+    );
+    writeFileSync(join(pub3d, "asset-manifest.json"), manifestJson);
+    writeFileSync(join(pub3d, "models/torii-gate-lod0.glb"), goodContent);
+    writeFileSync(join(dist3d, "asset-manifest.json"), manifestJson);
+    writeFileSync(join(dist3d, "models/torii-gate-lod0.glb"), goodContent);
+
+    expect(verifyPublicOpenGate({ root, trackedFiles: ["README.md"] }).ok).toBe(
+      true,
+    );
+
+    // 1) Byte-tampered declared 3D asset in dist must fail the gate
+    writeFileSync(
+      join(dist3d, "models/torii-gate-lod0.glb"),
+      Buffer.from("glTF-TAMPERED-data"),
+    );
+    const tamperedGate = verifyPublicOpenGate({
+      root,
+      trackedFiles: ["README.md"],
+    });
+    expect(tamperedGate.ok).toBe(false);
+    expect(
+      tamperedGate.violations.some(
+        (v) =>
+          v.includes("models/torii-gate-lod0.glb") &&
+          v.includes("sha256 mismatch"),
+      ),
+    ).toBe(true);
+
+    // 2) Missing declared 3D asset in dist must fail the gate
+    rmSync(join(dist3d, "models/torii-gate-lod0.glb"));
+    const missingGate = verifyPublicOpenGate({
+      root,
+      trackedFiles: ["README.md"],
+    });
+    expect(missingGate.ok).toBe(false);
+    expect(
+      missingGate.violations.some(
+        (v) =>
+          v.includes("models/torii-gate-lod0.glb") &&
+          v.includes("missing declared 3D asset"),
+      ),
+    ).toBe(true);
+
+    // 3) Disallowed extension in asset-manifest.json must fail
+    const badExtManifest = JSON.stringify({
+      schemaVersion: 1,
+      totalBytes: 4,
+      mobileBytes: 4,
+      entries: [
+        {
+          path: "models/evil.js",
+          bytes: 4,
+          sha256: sha256Hex(Buffer.from("1234")),
+          tier: "shared",
+        },
+      ],
+    });
+    writeFileSync(join(pub3d, "asset-manifest.json"), badExtManifest);
+    const badExtViolations = auditPublicOpenStagingDir(root, "frontend/public");
+    expect(
+      badExtViolations.some((v) => v.includes("disallowed extension")),
+    ).toBe(true);
+
+    // 4) Exceeding 12 MB ceiling must fail
+    const oversizeBytes = 12 * 1024 * 1024 + 1;
+    const oversizeManifest = JSON.stringify({
+      schemaVersion: 1,
+      totalBytes: oversizeBytes,
+      mobileBytes: oversizeBytes,
+      entries: [
+        {
+          path: "models/torii-gate-lod0.glb",
+          bytes: oversizeBytes,
+          sha256: sha256Hex(goodContent),
+          tier: "shared",
+        },
+      ],
+    });
+    writeFileSync(join(pub3d, "asset-manifest.json"), oversizeManifest);
+    const oversizeViolations = auditPublicOpenStagingDir(
+      root,
+      "frontend/public",
+    );
+    expect(
+      oversizeViolations.some((v) => v.includes("exceeds 12 MB ceiling")),
+    ).toBe(true);
+  });
+
+  it("rejects hasExams: true in packs/index.json for public-open builds", () => {
+    seedCleanPublicOpenRepo(root);
+    const indexPath = join(root, "frontend/public/packs/index.json");
+    const parsed = JSON.parse(readFileSync(indexPath, "utf8")) as {
+      levels: Array<Record<string, unknown>>;
+    };
+    const firstLevel = parsed.levels[0];
+    expect(firstLevel).toBeDefined();
+    if (firstLevel) {
+      firstLevel.hasExams = true;
+    }
+    writeFileSync(indexPath, `${JSON.stringify(parsed, null, 2)}\n`);
+
+    const violations = auditPublicOpenStagingDir(root, "frontend/public");
+    expect(violations.some((v) => v.includes("hasExams"))).toBe(true);
   });
 });

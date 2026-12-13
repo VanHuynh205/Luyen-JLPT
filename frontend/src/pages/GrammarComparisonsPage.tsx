@@ -49,7 +49,7 @@ export default function GrammarComparisonsPage() {
       data-ocid="grammar_comparisons.page"
       className="mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-14"
     >
-      <header className="max-w-2xl space-y-2">
+      <header className="washi-header-panel max-w-2xl space-y-2 p-5 md:p-6">
         <h1 className="text-3xl font-semibold md:text-4xl">
           So sánh ngữ pháp {manifest.level.toUpperCase()}
         </h1>
@@ -93,7 +93,7 @@ export default function GrammarComparisonsPage() {
       </div>
 
       <p
-        className="mt-3 text-sm tabular-nums text-muted-foreground"
+        className="washi-floating-pill mt-3 inline-flex rounded-full px-3.5 py-1 text-sm tabular-nums text-foreground"
         aria-live="polite"
       >
         Hiển thị {filtered.length} / {comparisons.length} bài so sánh

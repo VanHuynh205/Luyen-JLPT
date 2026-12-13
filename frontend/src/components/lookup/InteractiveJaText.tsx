@@ -186,8 +186,34 @@ export function InteractiveJaText({
   const lexicon = useMemo(() => getLexicon(pack), [pack]);
   const segments = useMemo(() => parseRubyText(text), [text]);
   const plainFullText = useMemo(() => stripJapaneseMarkup(text), [text]);
+  const active = enabled && Boolean(onSelectWord);
+  const tokenizedSegments = useMemo(() => {
+    if (!active) return null;
+    let rawOffset = 0;
+    let plainOffset = 0;
+    return segments.map((segment) => {
+      const key = `${rawOffset}-${segment.kind}`;
+      const segPlainStart = plainOffset;
+      rawOffset +=
+        segment.kind === "text"
+          ? segment.text.length
+          : segment.base.length + segment.reading.length + 3;
+      plainOffset +=
+        segment.kind === "text" ? segment.text.length : segment.base.length;
 
-  if (!enabled || !onSelectWord) {
+      if (segment.kind === "ruby") {
+        return { kind: "ruby" as const, key, segPlainStart, segment };
+      }
+      return {
+        kind: "text" as const,
+        key,
+        segment,
+        pieces: tokenizePlainSegment(segment.text, segPlainStart, lexicon),
+      };
+    });
+  }, [active, segments, lexicon]);
+
+  if (!active || !onSelectWord || !tokenizedSegments) {
     return (
       <RubyText
         text={text}
@@ -209,25 +235,14 @@ export function InteractiveJaText({
     });
   };
 
-  let rawOffset = 0;
-  let plainOffset = 0;
-
   return (
     <Tag
       lang="ja"
       className={cn(font === "serif" ? "font-jp" : "font-jp-sans", className)}
     >
-      {segments.map((segment) => {
-        const key = `${rawOffset}-${segment.kind}`;
-        const segPlainStart = plainOffset;
-        rawOffset +=
-          segment.kind === "text"
-            ? segment.text.length
-            : segment.base.length + segment.reading.length + 3;
-        plainOffset +=
-          segment.kind === "text" ? segment.text.length : segment.base.length;
-
-        if (segment.kind === "ruby") {
+      {tokenizedSegments.map((entry) => {
+        if (entry.kind === "ruby") {
+          const { key, segment, segPlainStart } = entry;
           const hiddenByAdaptive =
             furiganaMode === "adaptive" &&
             mastered !== undefined &&
@@ -286,11 +301,7 @@ export function InteractiveJaText({
           );
         }
 
-        const pieces = tokenizePlainSegment(
-          segment.text,
-          segPlainStart,
-          lexicon,
-        );
+        const { key, segment, pieces } = entry;
 
         return (
           <Fragment key={key}>

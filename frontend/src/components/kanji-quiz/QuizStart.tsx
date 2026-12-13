@@ -11,7 +11,7 @@ import {
 import type { KanjiQuizMode } from "@/core/progress/types";
 import { cn } from "@/lib/utils";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, Play } from "lucide-react";
+import { BookOpen, Check, Play } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import {
   ALL_QUIZ_LESSONS,
@@ -47,10 +47,14 @@ function CountPicker({
   const presets = PRESETS.filter((n) => n >= min && n < max);
 
   return (
-    <fieldset>
-      <legend className="mb-3 text-sm font-semibold text-foreground">
+    <fieldset className="washi-control-bar p-4 sm:p-5">
+      <legend className="sr-only">Số câu</legend>
+      <p
+        aria-hidden="true"
+        className="mb-3 text-sm font-semibold text-foreground"
+      >
         Số câu
-      </legend>
+      </p>
       <div className="flex flex-wrap items-center gap-2">
         {[...presets, max].map((n) => {
           const all = n === max;
@@ -120,11 +124,15 @@ export function QuizStart({
   onStart: () => void;
 }) {
   return (
-    <div data-ocid="kanji_quiz.start.panel" className="space-y-8">
+    <div data-ocid="kanji_quiz.start.panel" className="space-y-6">
       <fieldset>
-        <legend className="mb-3 text-sm font-semibold text-foreground">
+        <legend className="sr-only">Chọn dạng bài</legend>
+        <p
+          aria-hidden="true"
+          className="washi-floating-pill mb-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold text-foreground"
+        >
           Chọn dạng bài
-        </legend>
+        </p>
         <div className="grid gap-3 md:grid-cols-3">
           {modeOptions.map((option) => {
             const selected = option.mode === mode;
@@ -136,23 +144,28 @@ export function QuizStart({
                 data-ocid={`kanji_quiz.mode_${option.mode}.toggle`}
                 onClick={() => onModeChange(option.mode)}
                 className={cn(
-                  "group flex flex-col items-start gap-2 rounded-lg border bg-card p-5 text-left transition-smooth hover:-translate-y-0.5 hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  selected && "ink-rule border-primary bg-primary/5",
+                  "group flex flex-col items-start gap-2 rounded-xl border p-5 text-left transition-smooth hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  selected
+                    ? "washi-selected-card"
+                    : "border-border bg-card text-card-foreground shadow-subtle hover:border-primary/60 hover:bg-secondary",
                 )}
               >
-                <span className="flex w-full items-center justify-between">
-                  <span className="font-display text-xl font-semibold">
+                <span className="flex w-full items-center justify-between gap-2">
+                  <span className="font-display text-xl font-semibold text-foreground">
                     {option.label}
                   </span>
                   <span
                     lang="ja"
                     className={cn(
-                      "font-jp rounded-md px-2 py-0.5 text-sm",
+                      "font-jp inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-sm font-medium",
                       selected
                         ? "bg-primary text-primary-foreground"
                         : "bg-muted text-muted-foreground",
                     )}
                   >
+                    {selected && (
+                      <Check className="size-3.5" aria-hidden="true" />
+                    )}
                     {option.jp}
                   </span>
                 </span>
@@ -166,7 +179,7 @@ export function QuizStart({
       </fieldset>
 
       {lessons.length > 0 && (
-        <div className="max-w-xs space-y-2">
+        <div className="washi-control-bar max-w-xs space-y-2 p-4">
           <Label
             htmlFor="kanji-quiz-lesson"
             className="text-sm font-semibold text-foreground"
@@ -177,7 +190,7 @@ export function QuizStart({
             <SelectTrigger
               id="kanji-quiz-lesson"
               data-ocid="kanji_quiz.lesson.select"
-              className="min-h-11 w-full bg-card"
+              className="min-h-11 w-full"
             >
               <SelectValue />
             </SelectTrigger>
@@ -200,7 +213,7 @@ export function QuizStart({
         onCountChange={onCountChange}
       />
 
-      <div className="flex flex-col gap-4 rounded-lg border bg-muted/40 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="washi-control-bar flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
           Tối đa {count} câu ngẫu nhiên · 4 lựa chọn · giải thích ngay sau mỗi
           câu.

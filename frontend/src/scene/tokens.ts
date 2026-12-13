@@ -57,7 +57,51 @@ export const LEVEL_KANJI: Record<JlptSceneLevel, string> = {
 };
 
 export const MINCHO_FONT_FAMILY =
-  '"Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", Georgia, serif';
+  '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", "MS PMincho", Georgia, serif';
+
+export interface ToriiMorningPalette {
+  readonly skyZenith: string;
+  readonly skyHorizon: string;
+  readonly sunTint: string;
+  readonly vermilion: string;
+  readonly blackCap: string;
+  readonly sakuraBlossom: string;
+  readonly stone: string;
+  readonly fogTint: string;
+}
+
+export interface ToriiNightPalette {
+  readonly skyZenith: string;
+  readonly skyHorizon: string;
+  readonly moonlightTint: string;
+  readonly lanternAmber: string;
+  readonly fogTint: string;
+}
+
+export interface ToriiScenePalette {
+  readonly morning: ToriiMorningPalette;
+  readonly night: ToriiNightPalette;
+}
+
+export const TORII_SCENE_PALETTE = {
+  morning: {
+    skyZenith: "#4E92DF",
+    skyHorizon: "#D8ECF9",
+    sunTint: "#FFF2DA",
+    vermilion: "#C83A1A",
+    blackCap: "#1B1B1F",
+    sakuraBlossom: "#F7C6D0",
+    stone: "#9E9A93",
+    fogTint: "#DCEAF5",
+  },
+  night: {
+    skyZenith: "#080E22",
+    skyHorizon: "#1B294E",
+    moonlightTint: "#B4CCF0",
+    lanternAmber: "#FFB85C",
+    fogTint: "#111A34",
+  },
+} as const satisfies ToriiScenePalette;
 
 export function normalizeSceneLevel(level: string): JlptSceneLevel {
   const key = level.trim().toLowerCase();

@@ -41,6 +41,10 @@ const KANJI_PAGE = 24;
 const COMPOUND_PAGE = 36;
 const SUBNAV_BASE =
   "inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm font-medium transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const SUBNAV_ACTIVE =
+  "border-primary bg-primary text-primary-foreground shadow-subtle";
+const SUBNAV_INACTIVE =
+  "border-border bg-card text-foreground hover:border-primary/50 hover:bg-secondary hover:text-secondary-foreground";
 
 function LoadMore({
   shown,
@@ -56,7 +60,7 @@ function LoadMore({
   if (shown >= total) return null;
   return (
     <div className="mt-6 flex flex-col items-center gap-2">
-      <p className="text-sm text-muted-foreground">
+      <p className="washi-floating-pill rounded-full px-3.5 py-1 text-sm tabular-nums text-foreground">
         Đang hiển thị {shown} / {total}
       </p>
       <Button
@@ -188,7 +192,7 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
       data-ocid="kanji_library.page"
       className="mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-14"
     >
-      <header className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+      <header className="washi-header-panel flex flex-col gap-5 p-5 md:flex-row md:items-end md:justify-between md:p-6">
         <div className="max-w-2xl">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-primary">
             Thư viện JLPT {pack.manifest.level.toUpperCase()}
@@ -232,10 +236,13 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
           to="/kanji"
           activeOptions={{ exact: true }}
           data-ocid="kanji_subnav.quiz.link"
-          className={`${SUBNAV_BASE} border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-secondary/60 hover:text-foreground`}
+          className={SUBNAV_BASE}
           activeProps={{
-            className: `${SUBNAV_BASE} border-primary bg-primary text-primary-foreground shadow-subtle`,
+            className: SUBNAV_ACTIVE,
             "aria-current": "page",
+          }}
+          inactiveProps={{
+            className: SUBNAV_INACTIVE,
           }}
         >
           Trắc nghiệm
@@ -244,10 +251,13 @@ function KanjiLibrary({ pack }: { pack: ContentPack }) {
           to="/kanji/tra-cuu"
           activeOptions={{ exact: false }}
           data-ocid="kanji_subnav.library.link"
-          className={`${SUBNAV_BASE} border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-secondary/60 hover:text-foreground`}
+          className={SUBNAV_BASE}
           activeProps={{
-            className: `${SUBNAV_BASE} border-primary bg-primary text-primary-foreground shadow-subtle`,
+            className: SUBNAV_ACTIVE,
             "aria-current": "page",
+          }}
+          inactiveProps={{
+            className: SUBNAV_INACTIVE,
           }}
         >
           Tra cứu Kanji

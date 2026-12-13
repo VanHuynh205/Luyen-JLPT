@@ -30,7 +30,7 @@ export function LearnedToggle({ patternId }: { patternId: string }) {
         className={cn(
           "min-h-11 rounded-md transition-smooth",
           learned &&
-            "border-success bg-success/10 text-success hover:bg-success/15 hover:text-success",
+            "washi-answer-correct text-success hover:bg-secondary hover:text-success",
         )}
       >
         {setLearned.isPending || loading ? (

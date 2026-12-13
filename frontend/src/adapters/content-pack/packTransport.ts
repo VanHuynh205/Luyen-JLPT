@@ -14,11 +14,41 @@ export interface PackIndexEntry {
   version: string;
   path: string;
   profile?: PackProfile;
+  hasExams?: boolean;
 }
 
 const REQUEST_TIMEOUT_MS = 30_000;
+const INDEX_TIMEOUT_MS = 5_000;
+const READ_INDEX_CACHE_TTL_MS = 5_000;
 const METADATA_LIMIT = 1024 * 1024;
 const TABLE_LIMIT = 16 * 1024 * 1024;
+
+const readIndexInflight = new Map<string, Promise<PackIndexEntry[]>>();
+const readIndexCache = new Map<
+  string,
+  { entries: PackIndexEntry[]; expiresAt: number }
+>();
+
+const readIndexCacheClearListeners = new Set<() => void>();
+
+export function onReadIndexCacheClear(listener: () => void): () => void {
+  readIndexCacheClearListeners.add(listener);
+  return () => {
+    readIndexCacheClearListeners.delete(listener);
+  };
+}
+
+export function clearReadIndexCache(): void {
+  readIndexInflight.clear();
+  readIndexCache.clear();
+  for (const listener of readIndexCacheClearListeners) {
+    try {
+      listener();
+    } catch {
+      // Keep notifying remaining listeners.
+    }
+  }
+}
 
 function parseProfile(value: unknown, label: string): PackProfile | undefined {
   if (value === undefined) return undefined;
@@ -35,7 +65,8 @@ function isEntry(value: unknown): value is PackIndexEntry {
     isVersion(entry.version) &&
     entry.path === `${entry.level}/${entry.version}` &&
     (entry.profile === undefined ||
-      PACK_PROFILES.some((profile) => profile === entry.profile))
+      PACK_PROFILES.some((profile) => profile === entry.profile)) &&
+    (entry.hasExams === undefined || typeof entry.hasExams === "boolean")
   );
 }
 
@@ -49,6 +80,7 @@ function basePath(baseUrl: string): string {
 
 async function withDeadline<T>(
   operation: (signal: AbortSignal) => Promise<T>,
+  timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<T> {
   const controller = new AbortController();
   let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -59,9 +91,12 @@ async function withDeadline<T>(
         timeout = setTimeout(() => {
           controller.abort();
           reject(new Error("Pack request timed out"));
-        }, REQUEST_TIMEOUT_MS);
+        }, timeoutMs);
       }),
     ]);
+  } catch (error) {
+    controller.abort();
+    throw error;
   } finally {
     clearTimeout(timeout);
   }
@@ -114,58 +149,87 @@ function parseJson(bytes: Uint8Array): unknown {
   return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
 }
 
-export async function readIndex(baseUrl: string): Promise<PackIndexEntry[]> {
+export async function readIndex(
+  baseUrl: string,
+  timeoutMs = INDEX_TIMEOUT_MS,
+): Promise<PackIndexEntry[]> {
   const trimmed = baseUrl.trim();
   const url = /\/index\.json(?:[?#].*)?$/.test(trimmed)
     ? trimmed
     : `${basePath(trimmed)}/index.json`;
-  const index = parseJson(
-    await withDeadline((signal) => getBytes(url, signal, METADATA_LIMIT)),
-  );
-  if (
-    typeof index !== "object" ||
-    index === null ||
-    !("levels" in index) ||
-    !Array.isArray(index.levels)
-  ) {
-    throw new Error("Invalid pack index");
+  const cached = readIndexCache.get(url);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.entries;
   }
-  const rootProfile = parseProfile(
-    (index as Record<string, unknown>).profile,
-    "pack index profile",
-  );
-  const seen = new Set<string>();
-  let detectedProfile: PackProfile | undefined = rootProfile;
-  let hasUnprofiled = false;
-  const entries = index.levels.map((entry: unknown) => {
-    if (!isEntry(entry) || seen.has(entry.path))
-      throw new Error("Invalid pack index entry");
-    seen.add(entry.path);
-    const entryProfile = parseProfile(
-      entry.profile,
-      "pack index entry profile",
+  const inflight = readIndexInflight.get(url);
+  if (inflight) {
+    return inflight;
+  }
+  let request!: Promise<PackIndexEntry[]>;
+  request = (async (): Promise<PackIndexEntry[]> => {
+    const index = parseJson(
+      await withDeadline(
+        (signal) => getBytes(url, signal, METADATA_LIMIT),
+        timeoutMs,
+      ),
     );
-    if (rootProfile && entryProfile && rootProfile !== entryProfile) {
-      throw new Error("Conflicting pack index profiles");
+    if (
+      typeof index !== "object" ||
+      index === null ||
+      !("levels" in index) ||
+      !Array.isArray(index.levels)
+    ) {
+      throw new Error("Invalid pack index");
     }
-    const resolvedProfile = entryProfile ?? rootProfile;
-    if (resolvedProfile) {
-      if (detectedProfile && detectedProfile !== resolvedProfile) {
+    const rootProfile = parseProfile(
+      (index as Record<string, unknown>).profile,
+      "pack index profile",
+    );
+    const seen = new Set<string>();
+    let detectedProfile: PackProfile | undefined = rootProfile;
+    let hasUnprofiled = false;
+    const entries = index.levels.map((entry: unknown) => {
+      if (!isEntry(entry) || seen.has(entry.path))
+        throw new Error("Invalid pack index entry");
+      seen.add(entry.path);
+      const entryProfile = parseProfile(
+        entry.profile,
+        "pack index entry profile",
+      );
+      if (rootProfile && entryProfile && rootProfile !== entryProfile) {
         throw new Error("Conflicting pack index profiles");
       }
-      detectedProfile = resolvedProfile;
-      if (entry.profile === undefined) {
-        return { ...entry, profile: resolvedProfile };
+      const resolvedProfile = entryProfile ?? rootProfile;
+      if (resolvedProfile) {
+        if (detectedProfile && detectedProfile !== resolvedProfile) {
+          throw new Error("Conflicting pack index profiles");
+        }
+        detectedProfile = resolvedProfile;
+        if (entry.profile === undefined) {
+          return { ...entry, profile: resolvedProfile };
+        }
+      } else {
+        hasUnprofiled = true;
       }
-    } else {
-      hasUnprofiled = true;
+      return entry;
+    });
+    if (detectedProfile && hasUnprofiled) {
+      throw new Error("Incomplete pack index profiles");
     }
-    return entry;
+    if (readIndexInflight.get(url) === request) {
+      readIndexCache.set(url, {
+        entries,
+        expiresAt: Date.now() + READ_INDEX_CACHE_TTL_MS,
+      });
+    }
+    return entries;
+  })().finally(() => {
+    if (readIndexInflight.get(url) === request) {
+      readIndexInflight.delete(url);
+    }
   });
-  if (detectedProfile && hasUnprofiled) {
-    throw new Error("Incomplete pack index profiles");
-  }
-  return entries;
+  readIndexInflight.set(url, request);
+  return request;
 }
 
 export async function fetchPack(
@@ -199,25 +263,29 @@ async function loadPack(
     throw new Error("Invalid pack manifest");
 
   const hashes = manifest.sha256 as Record<string, unknown>;
-  const tables: Record<string, unknown> = {};
-  for (const table of PACK_TABLES) {
+  const expectedHashes = PACK_TABLES.map((table) => {
     const expected = hashes[table];
     if (typeof expected !== "string" || !/^[a-f\d]{64}$/i.test(expected))
       throw new Error(`Invalid hash: ${table}`);
-    const name = table === "verbPairs" ? "verb-pairs" : table;
-    const bytes = await getBytes(
-      `${packUrl}/${name}.json`,
-      signal,
-      TABLE_LIMIT,
-    );
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
-    const actual = Array.from(new Uint8Array(digest), (byte) =>
-      byte.toString(16).padStart(2, "0"),
-    ).join("");
-    if (actual !== expected.toLowerCase())
-      throw new Error(`Hash mismatch: ${table}`);
-    tables[table] = parseJson(bytes);
-  }
+    return [table, expected.toLowerCase()] as const;
+  });
+  const loadedTables = await Promise.all(
+    expectedHashes.map(async ([table, expected]) => {
+      const name = table === "verbPairs" ? "verb-pairs" : table;
+      const bytes = await getBytes(
+        `${packUrl}/${name}.json`,
+        signal,
+        TABLE_LIMIT,
+      );
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const actual = Array.from(new Uint8Array(digest), (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("");
+      if (actual !== expected) throw new Error(`Hash mismatch: ${table}`);
+      return [table, parseJson(bytes)] as const;
+    }),
+  );
+  const tables = Object.fromEntries(loadedTables);
   const result = validatePack({ manifest, ...tables });
   if (!result.ok) throw new Error(`Invalid pack: ${result.error.detail}`);
   return result.value;

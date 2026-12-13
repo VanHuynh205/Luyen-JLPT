@@ -23,6 +23,43 @@ import { isOwnerRetired } from "./retirement";
 const SHA256 = /^[a-f\d]{64}$/i;
 const FINAL_STATUSES = new Set(["submitted", "timed_out", "skipped"]);
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const examMemoryCache = new Map<string, ExamDocument>();
+let examCacheGeneration = 0;
+
+function examCacheKey(level: Level, id: string, sha256: string): string {
+  return `${level}:${id}:${sha256.toLowerCase()}`;
+}
+
+function evictExamMemoryCache(level?: Level, id?: string): void {
+  examCacheGeneration += 1;
+  if (!level || !id) {
+    examMemoryCache.clear();
+    return;
+  }
+  const prefix = `${level}:${id}:`;
+  for (const key of examMemoryCache.keys()) {
+    if (key.startsWith(prefix)) examMemoryCache.delete(key);
+  }
+}
+
+db.on("close", () => {
+  evictExamMemoryCache();
+});
+
+// Keep RAM exam cache in sync with any direct Dexie mutation or table purge.
+db.examPacks.hook("creating", (_primKey, obj) => {
+  evictExamMemoryCache(obj?.level, obj?.id);
+});
+db.examPacks.hook("updating", (_mods, primKey, obj) => {
+  const level = Array.isArray(primKey) ? (primKey[0] as Level) : obj?.level;
+  const id = Array.isArray(primKey) ? String(primKey[1]) : obj?.id;
+  evictExamMemoryCache(level, id);
+});
+db.examPacks.hook("deleting", (primKey, obj) => {
+  const level = Array.isArray(primKey) ? (primKey[0] as Level) : obj?.level;
+  const id = Array.isArray(primKey) ? String(primKey[1]) : obj?.id;
+  evictExamMemoryCache(level, id);
+});
 
 export type ExamAttemptInput = Omit<
   ExamAttemptRecord,
@@ -437,6 +474,37 @@ export const examStore = {
     return row ?? null;
   },
 
+  async savePinnedSha(
+    owner: string,
+    level: Level,
+    examId: string,
+    sha256: string,
+  ): Promise<void> {
+    await db.settings.put({
+      key: `examPin:${owner}:${level}:${examId}`,
+      value: sha256,
+    });
+  },
+
+  async loadPinnedSha(
+    owner: string,
+    level: Level,
+    examId: string,
+  ): Promise<string | null> {
+    const row = await db.settings.get(`examPin:${owner}:${level}:${examId}`);
+    return typeof row?.value === "string" && row.value.length > 0
+      ? row.value
+      : null;
+  },
+
+  async clearPinnedSha(
+    owner: string,
+    level: Level,
+    examId: string,
+  ): Promise<void> {
+    await db.settings.delete(`examPin:${owner}:${level}:${examId}`);
+  },
+
   async clearDraft(owner: string, level: Level, examId: string): Promise<void> {
     await db.activeExamDrafts.delete([owner, level, examId]);
   },
@@ -446,17 +514,31 @@ export const examStore = {
     id: string,
     expectedSha256?: string,
   ): Promise<ExamDocument | null> {
+    const generation = examCacheGeneration;
     const row = await db.examPacks.get([level, id]).catch(() => undefined);
-    if (!row) return null;
+    if (!row) {
+      if (expectedSha256) {
+        examMemoryCache.delete(examCacheKey(level, id, expectedSha256));
+      }
+      return null;
+    }
     if (
       expectedSha256 &&
       row.sha256.toLowerCase() !== expectedSha256.toLowerCase()
     ) {
+      examMemoryCache.delete(examCacheKey(level, id, expectedSha256));
       return null;
     }
+    const cacheKey = examCacheKey(level, id, row.sha256);
+    const memHit = examMemoryCache.get(cacheKey);
+    if (memHit) return memHit;
+
     const result = validateExamDocument(row.exam);
     if (!result.ok) return null;
     if (result.value.level !== level || result.value.id !== id) return null;
+    if (examCacheGeneration === generation) {
+      examMemoryCache.set(cacheKey, result.value);
+    }
     return result.value;
   },
 
@@ -464,12 +546,26 @@ export const examStore = {
     const result = validateExamDocument(exam);
     if (!result.ok) throw new Error(`Invalid exam: ${result.error.detail}`);
     if (!SHA256.test(sha256)) throw new Error("Invalid exam sha256");
+    const normalizedSha = sha256.toLowerCase();
     await db.examPacks.put({
       level: result.value.level,
       id: result.value.id,
       exam: result.value,
-      sha256: sha256.toLowerCase(),
+      sha256: normalizedSha,
     });
+    const prefix = `${result.value.level}:${result.value.id}:`;
+    for (const key of examMemoryCache.keys()) {
+      if (key.startsWith(prefix)) examMemoryCache.delete(key);
+    }
+    examMemoryCache.set(
+      examCacheKey(result.value.level, result.value.id, normalizedSha),
+      result.value,
+    );
+  },
+
+  async clearCachedExams(): Promise<void> {
+    evictExamMemoryCache();
+    await db.examPacks.clear();
   },
 
   async getCachedIndex(level: Level): Promise<ExamIndex | null> {

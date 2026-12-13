@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  createContactShadowTexture,
-  createKanjiTextures,
-  createWashiTexture,
-  createWoodTexture,
-} from "./kanjiTexture";
-import {
   DARK_SCENE_TOKENS,
   LEVEL_KANJI,
+  MINCHO_FONT_FAMILY,
   SCENE_TOKENS,
+  TORII_SCENE_PALETTE,
   getKanjiForLevel,
   getSceneTokens,
   normalizeSceneLevel,
@@ -48,13 +44,6 @@ describe("scene tokens", () => {
     expect(getKanjiForLevel("")).toBe("漢");
   });
 
-  it("safely returns null from canvas texture builders when document is unavailable", () => {
-    expect(createKanjiTextures("漢")).toBeNull();
-    expect(createWoodTexture()).toBeNull();
-    expect(createWashiTexture(true)).toBeNull();
-    expect(createContactShadowTexture()).toBeNull();
-  });
-
   it("returns dark sumi palette distinct from light washi palette and never pure #000000", () => {
     expect(getSceneTokens("light")).toEqual(SCENE_TOKENS);
 
@@ -69,6 +58,33 @@ describe("scene tokens", () => {
     expect(dark.deskWood).not.toBe(SCENE_TOKENS.deskWood);
 
     for (const value of Object.values(dark)) {
+      expect(value.toUpperCase()).not.toBe("#000000");
+    }
+  });
+
+  it("includes Noto Serif JP fallbacks in MINCHO_FONT_FAMILY", () => {
+    expect(MINCHO_FONT_FAMILY).toContain('"Noto Serif JP"');
+    expect(MINCHO_FONT_FAMILY).toContain('"Noto Serif CJK JP"');
+  });
+
+  it("exposes morning Haru Sando and night Yozakura Torii scene palettes", () => {
+    const { morning, night } = TORII_SCENE_PALETTE;
+    expect(morning.vermilion).toBe("#C83A1A");
+    expect(morning.blackCap).toBe("#1B1B1F");
+    expect(morning.sakuraBlossom).toBe("#F7C6D0");
+    expect(morning.stone).toBe("#9E9A93");
+    expect(morning.skyZenith).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    expect(morning.skyHorizon).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    expect(morning.sunTint).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    expect(morning.fogTint).toMatch(/^#[0-9A-Fa-f]{6}$/);
+
+    expect(night.lanternAmber).toBe("#FFB85C");
+    expect(night.skyZenith).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    expect(night.skyHorizon).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    expect(night.moonlightTint).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    expect(night.fogTint).toMatch(/^#[0-9A-Fa-f]{6}$/);
+
+    for (const value of [...Object.values(morning), ...Object.values(night)]) {
       expect(value.toUpperCase()).not.toBe("#000000");
     }
   });

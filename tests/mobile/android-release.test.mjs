@@ -138,6 +138,8 @@ test("opens only the approved About links on Android and iOS", () => {
     "https://creativecommons.org/licenses/by-sa/4.0/",
     "https://creativecommons.org/licenses/by-sa/3.0/",
     "https://creativecommons.org/licenses/by/4.0/",
+    "https://polyhaven.com/",
+    "https://creativecommons.org/publicdomain/zero/1.0/",
     "https://github.com/VanHuynh205/Luyen-JLPT/releases",
   ]);
 });

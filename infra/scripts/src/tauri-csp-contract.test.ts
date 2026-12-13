@@ -231,7 +231,7 @@ describe("Tauri CSP contract (SEC-E9-03 / SEC-T09)", () => {
       "dW50cnVzdGVkLXB1YmtleQ==",
     );
     expect(desktop.releaseCsp).toContain(
-      "connect-src 'self' ipc: http://ipc.localhost https://abcdefghij1234567890.supabase.co https://cdn.example.org",
+      "connect-src 'self' blob: ipc: http://ipc.localhost https://abcdefghij1234567890.supabase.co https://cdn.example.org",
     );
     expect(desktop.releaseCsp).toContain(
       "media-src 'self' blob: https://abcdefghij1234567890.supabase.co",
@@ -244,7 +244,7 @@ describe("Tauri CSP contract (SEC-E9-03 / SEC-T09)", () => {
       env: releaseEnv,
     });
     expect(mobile.releaseCsp).toContain(
-      "connect-src 'self' ipc: https://ipc.localhost https://abcdefghij1234567890.supabase.co https://cdn.example.org",
+      "connect-src 'self' blob: ipc: https://ipc.localhost https://abcdefghij1234567890.supabase.co https://cdn.example.org",
     );
     expect(mobile.releaseCsp).toContain(
       "media-src 'self' blob: https://abcdefghij1234567890.supabase.co",

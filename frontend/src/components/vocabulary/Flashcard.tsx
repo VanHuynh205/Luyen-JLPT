@@ -123,7 +123,7 @@ export function Flashcard({
         : null;
 
   const face =
-    "paper-edge absolute inset-0 flex flex-col rounded-xl border border-border bg-card p-5 sm:p-6 md:p-8";
+    "paper-edge washi-paper-solid absolute inset-0 flex flex-col rounded-xl border p-5 sm:p-6 md:p-8";
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: card back holds scrollable block content invalid inside <button>
@@ -143,28 +143,25 @@ export function Flashcard({
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchCancel}
       style={{ touchAction: "pan-y pinch-zoom" }}
-      className="perspective-1000 group block h-[15rem] w-full cursor-pointer select-none rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background sm:h-[22rem] md:h-[24rem]"
+      className="group block h-[15rem] w-full cursor-pointer select-none rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background sm:h-[22rem] md:h-[24rem]"
     >
-      <div
-        className={cn(
-          "flashcard-3d-inner relative h-full w-full",
-          !reduced &&
-            "preserve-3d transition-transform duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
-          !reduced && flipped && "rotate-y-180",
-        )}
-      >
+      <div className="relative h-full w-full">
         {/* Front */}
         <div
           aria-hidden={flipped}
+          inert={flipped || undefined}
           className={cn(
             face,
             "items-center justify-center",
             reduced
+              ? "transition-opacity duration-150 ease-out"
+              : "transition-[opacity,transform] duration-200 ease-out",
+            flipped
               ? cn(
-                  "transition-opacity duration-200 ease-out",
-                  flipped ? "pointer-events-none opacity-0" : "opacity-100",
+                  "pointer-events-none opacity-0",
+                  !reduced && "-translate-y-1",
                 )
-              : cn("backface-hidden", flipped && "pointer-events-none"),
+              : "opacity-100 translate-y-0",
           )}
         >
           <span className="absolute left-5 top-4 text-xs uppercase tracking-wider text-muted-foreground sm:left-6 sm:top-5 md:left-8">
@@ -194,17 +191,18 @@ export function Flashcard({
         {/* Back */}
         <div
           aria-hidden={!flipped}
+          inert={!flipped || undefined}
           className={cn(
             face,
             "gap-3 overflow-y-auto overscroll-contain sm:gap-4",
             reduced
-              ? cn(
-                  "transition-opacity duration-200 ease-out",
-                  flipped ? "opacity-100" : "pointer-events-none opacity-0",
-                )
+              ? "transition-opacity duration-150 ease-out"
+              : "transition-[opacity,transform] duration-200 ease-out",
+            flipped
+              ? "opacity-100 translate-y-0"
               : cn(
-                  "backface-hidden rotate-y-180",
-                  !flipped && "pointer-events-none",
+                  "pointer-events-none opacity-0",
+                  !reduced && "translate-y-1",
                 ),
           )}
         >
@@ -271,7 +269,7 @@ export function Flashcard({
             {word.meaning}
           </p>
           {(word.context || word.note) && (
-            <div className="mt-auto flex flex-col gap-1.5 rounded-lg bg-muted/60 p-3 sm:gap-2 sm:p-4">
+            <div className="washi-subtle-panel mt-auto flex flex-col gap-1.5 rounded-lg border p-3 sm:gap-2 sm:p-4">
               {word.context && (
                 <p lang="ja" className="font-jp-sans text-base text-foreground">
                   {word.context}

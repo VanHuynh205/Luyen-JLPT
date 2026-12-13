@@ -88,7 +88,7 @@ function ExamAttemptsSection({
             <li
               key={attempt.id}
               data-ocid={`progress.exam_attempts.in_progress.${i + 1}`}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-sm"
+              className="washi-subtle-panel flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-sm"
             >
               <span className="truncate font-medium text-foreground">
                 {titleById.get(attempt.examId) ?? attempt.examId}
@@ -166,7 +166,7 @@ function ExamAttemptsSection({
 
 function PageHeader({ level }: { level: string }) {
   return (
-    <header className="mb-8 flex flex-col gap-2">
+    <header className="washi-header-panel mb-8 flex flex-col gap-2 p-5 md:p-6">
       <p className="text-sm font-medium uppercase tracking-wider text-primary">
         JLPT {level} · Hồ sơ học tập
       </p>
@@ -198,7 +198,8 @@ function LoadingState() {
 
 function ProgressContent() {
   const pack = useReadyPack();
-  const { session } = useAuth();
+  const { session, authReady } = useAuth();
+  const ready = authReady !== false;
   const owner = session?.user.id ?? GUEST_OWNER;
   const { data, isPending, isError, refetch, isRefetching } = useMyProgress();
   const examAttemptsQuery = useExamAttempts();
@@ -210,6 +211,7 @@ function ProgressContent() {
   const [dailyGoal, setDailyGoal] = useState(DEFAULT_DAILY_GOAL);
 
   useEffect(() => {
+    if (!ready) return;
     let active = true;
     void db.settings
       .get(`dailyGoal:${owner}`)
@@ -226,7 +228,7 @@ function ProgressContent() {
     return () => {
       active = false;
     };
-  }, [owner]);
+  }, [owner, ready]);
 
   if (
     (isPending && !isError) ||
@@ -472,7 +474,7 @@ function ProgressContent() {
             {mostMissed.map((item) => (
               <div
                 key={item.id}
-                className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5"
+                className="washi-subtle-panel flex min-w-0 items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5"
               >
                 <div className="min-w-0">
                   <span

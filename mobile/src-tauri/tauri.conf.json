@@ -1,16 +1,17 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Luyện JLPT",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "identifier": "vn.luyenjlpt.app",
   "build": {
+    "beforeBuildCommand": "node -e \"const {execSync,execFileSync}=require('node:child_process'),{existsSync}=require('node:fs');execSync('pnpm --filter @luyen/frontend build',{stdio:'inherit',env:{...process.env,VITE_ASSET_TIER:'mobile'}});const s=['../infra/scripts/src/verify-3d-assets.mjs','../../infra/scripts/src/verify-3d-assets.mjs','infra/scripts/src/verify-3d-assets.mjs'].find(existsSync);if(!s)throw new Error('verify-3d-assets.mjs not found');execFileSync(process.execPath,[s,'--check-dist','--mobile'],{stdio:'inherit'})\"",
     "frontendDist": "../../frontend/dist"
   },
   "app": {
     "withGlobalTauri": false,
     "security": {
       "capabilities": ["mobile-main", "android-update"],
-      "csp": "default-src 'self'; connect-src 'self' ipc: https://ipc.localhost https://*.supabase.co https://luyen-jlpt.vanhuynh20050808.workers.dev; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; media-src 'self' blob: https://*.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+      "csp": "default-src 'self'; connect-src 'self' blob: ipc: https://ipc.localhost https://*.supabase.co https://luyen-jlpt.vanhuynh20050808.workers.dev; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; media-src 'self' blob: https://*.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
     },
     "windows": [
       {

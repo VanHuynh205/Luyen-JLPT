@@ -1,4 +1,5 @@
 import { extensionPackStore } from "@/adapters/extensions";
+import { sharedExtensionCache } from "@/adapters/extensions/extensionCache";
 import { useExtensionPackVersion } from "@/adapters/extensions/packEvents";
 import {
   type LoadedTokenizerPack,
@@ -11,9 +12,8 @@ import {
   WordLookupHost,
 } from "@/components/lookup/WordLookupHost";
 import { Button } from "@/components/ui/button";
-import { buildUnifiedSearchIndex } from "@/core/dictionary/search";
-import type { DictEntry, DictPack } from "@/core/dictionary/types";
-import { validateDictPack } from "@/core/dictionary/validate";
+import type { ContentPack } from "@/core/content/types";
+import type { UnifiedSearchIndex } from "@/core/dictionary/search";
 import {
   type FuriganaMode,
   type MasteredTerms,
@@ -48,7 +48,6 @@ import {
   Fragment,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -106,7 +105,7 @@ export function LocalReaderReadingView({
     return (
       <div
         data-ocid="local_reader.empty_state"
-        className="rounded-xl border border-dashed bg-card/70 p-8 text-center text-sm text-muted-foreground"
+        className="rounded-xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground shadow-subtle"
       >
         Dán đoạn văn tiếng Nhật hoặc mở tệp{" "}
         <code className="rounded bg-muted px-1 py-0.5 text-xs">.txt</code> /{" "}
@@ -128,7 +127,7 @@ export function LocalReaderReadingView({
       {fallbackReason !== null && (
         <output
           data-ocid="local_reader.fallback_notice"
-          className="flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between"
+          className="washi-warning-surface flex flex-col gap-3 rounded-xl border p-4 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2.5">
             <AlertCircle
@@ -158,7 +157,7 @@ export function LocalReaderReadingView({
 
       <article
         data-ocid="local_reader.reading_panel"
-        className="rounded-xl border bg-card p-6 shadow-subtle md:p-8"
+        className="washi-paper-solid rounded-xl border p-6 shadow-subtle md:p-8"
       >
         {showJlptColors && useAnnotated && (
           <div
@@ -405,44 +404,40 @@ export function LocalReaderPage({
   >(initialTokens);
   const [lookupSelection, setLookupSelection] =
     useState<LookupSelection | null>(null);
-  const [extEntries, setExtEntries] = useState<
-    readonly DictEntry[] | undefined
-  >(undefined);
+  const [searchIndexState, setSearchIndexState] = useState<{
+    pack: ContentPack | null;
+    packVersion: number;
+    index: UnifiedSearchIndex | null;
+  }>({ pack: null, packVersion: -1, index: null });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const tokenizerRef = useRef<TokenizerPort | null>(null);
 
   useEffect(() => {
     void packVersion;
-    if (typeof window === "undefined") return;
+    if (!pack || typeof window === "undefined") return;
     let cancelled = false;
-    void (async () => {
-      try {
-        const raw =
-          (await extensionPackStore.getEntryJson<DictPack>(
-            "dict-javi-core",
-            "pack.json",
-          )) ??
-          (await extensionPackStore.getEntryJson<DictPack>(
-            "dict-javi-core",
-            "dict.json",
-          ));
-        if (cancelled) return;
-        if (!raw) {
-          setExtEntries(undefined);
-          return;
+    void sharedExtensionCache
+      .getUnifiedSearchIndex(pack)
+      .then((result) => {
+        if (!cancelled) {
+          setSearchIndexState({
+            pack,
+            packVersion,
+            index: result.index,
+          });
         }
-        const checked = validateDictPack(raw);
-        setExtEntries(checked.ok ? checked.value.entries : undefined);
-      } catch {
+      })
+      .catch(() => {
         // Optional dict-javi-core is absent or unreadable.
-        if (!cancelled) setExtEntries(undefined);
-      }
-    })();
+        if (!cancelled) {
+          setSearchIndexState({ pack: null, packVersion: -1, index: null });
+        }
+      });
     return () => {
       cancelled = true;
     };
-  }, [packVersion]);
+  }, [pack, packVersion]);
 
   useEffect(() => {
     void packVersion;
@@ -454,10 +449,12 @@ export function LocalReaderPage({
     };
   }, [packVersion]);
 
-  const searchIndex = useMemo(
-    () => (pack ? buildUnifiedSearchIndex(pack, extEntries) : null),
-    [pack, extEntries],
-  );
+  const searchIndex =
+    pack &&
+    searchIndexState.pack === pack &&
+    searchIndexState.packVersion === packVersion
+      ? searchIndexState.index
+      : null;
 
   const runTokenize = useCallback(
     async (input: string, signal?: AbortSignal) => {
@@ -556,9 +553,9 @@ export function LocalReaderPage({
     <section
       data-ocid="local_reader.page"
       data-pack-version={pack?.manifest.version ?? ""}
-      className="mx-auto max-w-4xl px-4 py-6 md:px-6 md:py-10"
+      className="mx-auto max-w-4xl px-4 py-6 md:px-6 md:py-14"
     >
-      <header className="mb-6 space-y-2">
+      <header className="washi-header-panel mb-6 space-y-2 p-5 md:p-6">
         <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-primary">
           <BookOpenText className="size-4" aria-hidden="true" />
           Trình đọc ngoại tuyến · 100% cục bộ
@@ -599,7 +596,7 @@ export function LocalReaderPage({
             }}
             placeholder="Dán đoạn văn tiếng Nhật vào đây (ví dụ: 今日は図書館へ行きます。)"
             data-ocid="local_reader.textarea"
-            className="w-full resize-y rounded-lg border bg-background p-3 font-jp text-base leading-relaxed text-foreground placeholder:font-sans placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="washi-input-surface w-full resize-y rounded-lg border p-3 font-jp text-base leading-relaxed placeholder:font-sans placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
 
           {fileError && (

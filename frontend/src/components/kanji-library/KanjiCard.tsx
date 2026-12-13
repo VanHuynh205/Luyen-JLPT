@@ -72,7 +72,7 @@ function KanjiCardBase({
               type="button"
               onClick={() => onOpenDetail(entry)}
               data-ocid={`kanji_library.kanji.detail.${index}`}
-              className="mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border bg-secondary/40 px-3 text-xs font-medium text-foreground transition-smooth hover:border-primary/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border bg-secondary px-3 text-xs font-medium text-secondary-foreground transition-smooth hover:border-primary/50 hover:bg-secondary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <PenTool
                 className="h-3.5 w-3.5 text-primary"

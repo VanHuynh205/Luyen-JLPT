@@ -1,4 +1,4 @@
-import { createDexieExtensionStore } from "@/adapters/extensions/dexieExtensionStore";
+import { sharedExtensionCache } from "@/adapters/extensions/extensionCache";
 import { useExtensionPackVersion } from "@/adapters/extensions/packEvents";
 import { db } from "@/adapters/local-store/db";
 import { sanitizeLookupQuery } from "@/adapters/native/deepLinkDispatcher";
@@ -11,12 +11,13 @@ import { MinnaCrossLinks } from "@/components/lookup/MinnaCrossLinks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { buildMinnaKnowledgeGraph } from "@/core/content/knowledgeGraph";
+import type { ContentPack } from "@/core/content/types";
 import {
+  type UnifiedSearchIndex,
   type UnifiedSearchSource,
   buildUnifiedSearchIndex,
 } from "@/core/dictionary/search";
-import type { DictEntry, DictPack } from "@/core/dictionary/types";
-import { validateDictPack } from "@/core/dictionary/validate";
+import type { DictEntry } from "@/core/dictionary/types";
 import { type WordClass, inferWordClass } from "@/core/japanese/conjugate";
 import { filterClipboardForLookup } from "@/core/native/clipboardGuard";
 import { useContent } from "@/hooks/useContent";
@@ -89,9 +90,15 @@ export function QuickLookupPage({
   );
   const [query, setQuery] = useState<string>(() => routeQuery);
   const lastRouteQueryRef = useRef(routeQuery);
-  const [extEntries, setExtEntries] = useState<
-    readonly DictEntry[] | undefined
-  >(initialExtEntries);
+  const dictReqIdRef = useRef(0);
+  const packVersionRef = useRef(packVersion);
+  packVersionRef.current = packVersion;
+  const [indexState, setIndexState] = useState<{
+    pack: ContentPack | null;
+    packVersion: number;
+    index: UnifiedSearchIndex | null;
+    hasExtDict: boolean;
+  } | null>(null);
   const [conjugationTarget, setConjugationTarget] =
     useState<ConjugationTarget | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -104,43 +111,52 @@ export function QuickLookupPage({
   }, [routeQuery]);
 
   // Strictly read optional dict-javi-core from Dexie (quick-lookup capability grants no fs access).
-  const loadExtDictEntries = useCallback(
+  const loadSearchIndex = useCallback(
     async (isCancelled?: () => boolean) => {
-      if (typeof window === "undefined") return;
-      const dexieStore = createDexieExtensionStore();
+      if (typeof window === "undefined" || !pack) return;
+      const reqId = ++dictReqIdRef.current;
+      const targetPackVersion = packVersionRef.current;
       try {
-        const raw =
-          (await dexieStore.getEntryJson<DictPack>(
-            "dict-javi-core",
-            "pack.json",
-          )) ??
-          (await dexieStore.getEntryJson<DictPack>(
-            "dict-javi-core",
-            "dict.json",
-          ));
-        if (isCancelled?.()) return;
-        if (!raw) {
-          setExtEntries(initialExtEntries);
+        const result = await sharedExtensionCache.getUnifiedSearchIndex(pack, {
+          dexieOnly: true,
+        });
+        if (isCancelled?.() || reqId !== dictReqIdRef.current) return;
+        if (
+          !result.hasExtDict &&
+          initialExtEntries &&
+          initialExtEntries.length > 0
+        ) {
+          setIndexState({
+            pack,
+            packVersion: targetPackVersion,
+            index: buildUnifiedSearchIndex(pack, initialExtEntries),
+            hasExtDict: true,
+          });
           return;
         }
-        const checked = validateDictPack(raw);
-        setExtEntries(checked.ok ? checked.value.entries : initialExtEntries);
+        setIndexState({
+          pack,
+          packVersion: targetPackVersion,
+          index: result.index,
+          hasExtDict: result.hasExtDict,
+        });
       } catch {
         // Optional dict-javi-core is absent or unreadable.
-        if (!isCancelled?.()) setExtEntries(initialExtEntries);
+        if (isCancelled?.() || reqId !== dictReqIdRef.current) return;
+        setIndexState(null);
       }
     },
-    [initialExtEntries],
+    [pack, initialExtEntries],
   );
 
   useEffect(() => {
     void packVersion;
     let cancelled = false;
-    void loadExtDictEntries(() => cancelled);
+    void loadSearchIndex(() => cancelled);
     return () => {
       cancelled = true;
     };
-  }, [loadExtDictEntries, packVersion]);
+  }, [loadSearchIndex, packVersion]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -172,7 +188,9 @@ export function QuickLookupPage({
       setConjugationTarget(null);
       inputRef.current?.focus();
       inputRef.current?.select();
-      void loadExtDictEntries(() => disposed);
+      setIndexState(null);
+      sharedExtensionCache.invalidate("dict-javi-core");
+      void loadSearchIndex(() => disposed);
 
       try {
         const setting = await db.settings.get(
@@ -201,12 +219,28 @@ export function QuickLookupPage({
       disposed = true;
       unlisten?.();
     };
-  }, [loadExtDictEntries]);
+  }, [loadSearchIndex]);
 
-  const index = useMemo(
-    () => (pack ? buildUnifiedSearchIndex(pack, extEntries) : null),
-    [pack, extEntries],
+  const matchedIndexState =
+    pack &&
+    indexState &&
+    indexState.pack === pack &&
+    indexState.packVersion === packVersion
+      ? indexState
+      : null;
+
+  const fallbackIndex = useMemo(
+    () =>
+      pack &&
+      !matchedIndexState &&
+      (typeof window === "undefined" ||
+        Boolean(initialExtEntries && initialExtEntries.length > 0))
+        ? buildUnifiedSearchIndex(pack, initialExtEntries)
+        : null,
+    [pack, matchedIndexState, initialExtEntries],
   );
+
+  const index = matchedIndexState?.index ?? fallbackIndex;
 
   const knowledgeGraph = useMemo(
     () => (pack ? buildMinnaKnowledgeGraph(pack) : null),
@@ -218,7 +252,9 @@ export function QuickLookupPage({
     return index.search(query, 16);
   }, [index, query]);
 
-  const hasExtDict = Boolean(extEntries && extEntries.length > 0);
+  const hasExtDict =
+    matchedIndexState?.hasExtDict ??
+    Boolean(initialExtEntries && initialExtEntries.length > 0);
 
   return (
     <main

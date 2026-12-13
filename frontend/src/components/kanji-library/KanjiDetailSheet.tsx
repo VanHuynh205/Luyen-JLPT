@@ -148,7 +148,7 @@ export function KanjiDetailSheet({
               <KanjiStrokePlayer entry={vgEntry} />
             ) : (
               <div
-                className="rounded-lg border border-dashed border-border bg-muted/40 p-4 text-center text-sm"
+                className="washi-subtle-panel rounded-lg border border-dashed p-4 text-center text-sm"
                 data-ocid="kanji_detail.kanjivg_missing"
               >
                 <p className="text-muted-foreground">
@@ -201,7 +201,7 @@ export function KanjiDetailSheet({
               maxLength={MAX_MNEMONIC_CHARS}
               rows={4}
               placeholder="Ghi câu chuyện hoặc hình ảnh giúp bạn nhớ nhanh chữ Kanji này…"
-              className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="washi-input-surface w-full rounded-lg border px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               data-ocid="kanji_detail.mnemonic_textarea"
             />
             <div className="flex flex-wrap items-center justify-between gap-2">

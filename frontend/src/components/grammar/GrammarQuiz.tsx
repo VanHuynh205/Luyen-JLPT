@@ -63,15 +63,13 @@ function QuizQuestion({
               className={cn(
                 "flex min-h-11 items-center gap-3 rounded-md border px-3 py-2 text-left transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 !answered &&
-                  "bg-card hover:border-primary/50 hover:bg-secondary",
+                  "border-border bg-card text-foreground hover:border-primary/60 hover:bg-secondary",
+                answered && isAnswer && "washi-answer-correct",
+                answered && isPicked && !isAnswer && "washi-answer-wrong",
                 answered &&
-                  isAnswer &&
-                  "border-success bg-success/10 text-foreground",
-                answered &&
-                  isPicked &&
                   !isAnswer &&
-                  "border-destructive bg-destructive/10",
-                answered && !isAnswer && !isPicked && "opacity-60",
+                  !isPicked &&
+                  "border-border bg-muted text-muted-foreground",
                 answered && "cursor-default",
               )}
             >
@@ -93,10 +91,8 @@ function QuizQuestion({
               : `grammar_quiz.error_state.${n}`
           }
           className={cn(
-            "mt-4 block rounded-md border-l-4 p-4 text-sm",
-            correct
-              ? "border-success bg-success/10"
-              : "border-destructive bg-destructive/10",
+            "mt-4 block rounded-md border p-4 text-sm",
+            correct ? "washi-answer-correct" : "washi-answer-wrong",
           )}
         >
           <p

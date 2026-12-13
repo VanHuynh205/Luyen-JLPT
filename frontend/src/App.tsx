@@ -12,27 +12,12 @@ import { normalizeReminderConfig } from "@/core/notifications/reminder";
 import { useContent } from "@/hooks/useContent";
 import { useDueSrsCount } from "@/hooks/useSrs";
 import { useThemePreference } from "@/hooks/useThemePreference";
-import AboutPage from "@/pages/AboutPage";
-import AccountPage from "@/pages/AccountPage";
-import ExamListPage from "@/pages/ExamListPage";
-import ExamRunnerPage from "@/pages/ExamRunnerPage";
-import GrammarComparisonDetailPage from "@/pages/GrammarComparisonDetailPage";
-import GrammarComparisonsPage from "@/pages/GrammarComparisonsPage";
-import GrammarConjugationsPage from "@/pages/GrammarConjugationsPage";
-import GrammarDetailPage from "@/pages/GrammarDetailPage";
-import GrammarKeigoPage from "@/pages/GrammarKeigoPage";
-import GrammarListPage from "@/pages/GrammarListPage";
-import GrammarVerbPairsPage from "@/pages/GrammarVerbPairsPage";
-import HomePage from "@/pages/HomePage";
-import KanjiLibraryPage from "@/pages/KanjiLibraryPage";
-import KanjiQuizPage from "@/pages/KanjiQuizPage";
-import LocalReaderPage from "@/pages/LocalReaderPage";
-import NotebooksPage from "@/pages/NotebooksPage";
-import ProgressPage from "@/pages/ProgressPage";
-import QuickLookupPage from "@/pages/QuickLookupPage";
-import ReadingDetailPage from "@/pages/ReadingDetailPage";
-import ReadingListPage from "@/pages/ReadingListPage";
-import VocabularyPage from "@/pages/VocabularyPage";
+import NotebooksPageModule from "@/pages/NotebooksPage";
+import { isQuickLookupPath } from "@/scene/corridorMap";
+import {
+  registerCorridorNavigator,
+  setCorridorPathname,
+} from "@/scene/corridorRouteStore";
 import {
   Link,
   Outlet,
@@ -44,8 +29,178 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { isTauri } from "@tauri-apps/api/core";
-import { useEffect } from "react";
+import { type ComponentType, Suspense, lazy, useEffect } from "react";
 import { toast } from "sonner";
+
+type PageLoader = () => Promise<{ default: ComponentType }>;
+
+export const pageLoaders = {
+  "/": () => import("@/pages/HomePage"),
+  "/gioi-thieu": () => import("@/pages/AboutPage"),
+  "/tai-khoan": () => import("@/pages/AccountPage"),
+  "/tu-vung": () => import("@/pages/VocabularyPage"),
+  "/kanji": () => import("@/pages/KanjiQuizPage"),
+  "/kanji/tra-cuu": () => import("@/pages/KanjiLibraryPage"),
+  "/ngu-phap": () => import("@/pages/GrammarListPage"),
+  "/ngu-phap/so-sanh": () => import("@/pages/GrammarComparisonsPage"),
+  "/ngu-phap/so-sanh/$comparisonId": () =>
+    import("@/pages/GrammarComparisonDetailPage"),
+  "/ngu-phap/cach-chia": () => import("@/pages/GrammarConjugationsPage"),
+  "/ngu-phap/kinh-ngu": () => import("@/pages/GrammarKeigoPage"),
+  "/ngu-phap/tu-dong-tha-dong": () => import("@/pages/GrammarVerbPairsPage"),
+  "/ngu-phap/$patternId": () => import("@/pages/GrammarDetailPage"),
+  "/doc-hieu": () => import("@/pages/ReadingListPage"),
+  "/doc-hieu/$passageId": () => import("@/pages/ReadingDetailPage"),
+  "/tu-doc": () => import("@/pages/LocalReaderPage"),
+  "/tra-nhanh": () => import("@/pages/QuickLookupPage"),
+  "/luyen-de": () => import("@/pages/ExamListPage"),
+  "/luyen-de/$examId": () => import("@/pages/ExamRunnerPage"),
+  "/so-tay": () => Promise.resolve({ default: NotebooksPageModule }),
+  "/tien-do": () => import("@/pages/ProgressPage"),
+} satisfies Record<string, PageLoader>;
+
+export type RoutePrefetchKey = keyof typeof pageLoaders;
+
+const STATIC_ROUTE_KEYS: ReadonlySet<string> = new Set<RoutePrefetchKey>([
+  "/",
+  "/gioi-thieu",
+  "/tai-khoan",
+  "/tu-vung",
+  "/kanji",
+  "/kanji/tra-cuu",
+  "/ngu-phap",
+  "/ngu-phap/so-sanh",
+  "/ngu-phap/cach-chia",
+  "/ngu-phap/kinh-ngu",
+  "/ngu-phap/tu-dong-tha-dong",
+  "/doc-hieu",
+  "/tu-doc",
+  "/tra-nhanh",
+  "/luyen-de",
+  "/so-tay",
+  "/tien-do",
+]);
+
+const DYNAMIC_ROUTE_MATCHERS: ReadonlyArray<
+  readonly [RegExp, RoutePrefetchKey]
+> = [
+  [/^\/luyen-de\/[^/]+$/, "/luyen-de/$examId"],
+  [/^\/doc-hieu\/[^/]+$/, "/doc-hieu/$passageId"],
+  [/^\/ngu-phap\/so-sanh\/[^/]+$/, "/ngu-phap/so-sanh/$comparisonId"],
+  [/^\/ngu-phap\/[^/]+$/, "/ngu-phap/$patternId"],
+];
+
+export function resolveRoutePrefetchKey(to: string): RoutePrefetchKey | null {
+  const rawPath = to.split(/[?#]/)[0]?.trim() ?? "";
+  if (!rawPath) return null;
+  const normalized =
+    rawPath.length > 1 && rawPath.endsWith("/")
+      ? rawPath.slice(0, -1)
+      : rawPath;
+
+  if (STATIC_ROUTE_KEYS.has(normalized)) {
+    return normalized as RoutePrefetchKey;
+  }
+
+  for (const [pattern, target] of DYNAMIC_ROUTE_MATCHERS) {
+    if (pattern.test(normalized)) {
+      return target;
+    }
+  }
+
+  return null;
+}
+
+const prefetchedRouteChunks = new Set<RoutePrefetchKey>();
+
+export function resetPrefetchedRouteChunks(): void {
+  prefetchedRouteChunks.clear();
+}
+
+export function prefetchRouteChunk(to: string): void {
+  const key = resolveRoutePrefetchKey(to);
+  if (!key || prefetchedRouteChunks.has(key)) return;
+  prefetchedRouteChunks.add(key);
+  void pageLoaders[key]().catch(() => {
+    prefetchedRouteChunks.delete(key);
+  });
+}
+
+function RouteFallback({ compact = false }: { compact?: boolean }) {
+  return (
+    <div
+      data-ocid="route.loading_fallback"
+      aria-busy="true"
+      className={
+        compact
+          ? "mx-auto min-h-[160px] w-full p-4"
+          : "mx-auto min-h-[60vh] w-full max-w-5xl px-4 py-8 md:px-6"
+      }
+    >
+      <div className="space-y-4">
+        <div className="h-7 w-48 animate-pulse rounded-md bg-muted/70" />
+        <div className="h-4 w-72 animate-pulse rounded bg-muted/50" />
+        <div className="mt-6 h-40 w-full animate-pulse rounded-xl border border-border/50 bg-card/60" />
+      </div>
+    </div>
+  );
+}
+
+function createLazyRouteComponent(
+  loader: PageLoader,
+  options?: { compact?: boolean },
+) {
+  const LazyPage = lazy(loader);
+  return function LazyRoutePage() {
+    return (
+      <Suspense fallback={<RouteFallback compact={options?.compact} />}>
+        <LazyPage />
+      </Suspense>
+    );
+  };
+}
+
+const AboutPage = createLazyRouteComponent(pageLoaders["/gioi-thieu"]);
+const AccountPage = createLazyRouteComponent(pageLoaders["/tai-khoan"]);
+const ExamListPage = createLazyRouteComponent(pageLoaders["/luyen-de"]);
+const ExamRunnerPage = createLazyRouteComponent(
+  pageLoaders["/luyen-de/$examId"],
+);
+const GrammarComparisonDetailPage = createLazyRouteComponent(
+  pageLoaders["/ngu-phap/so-sanh/$comparisonId"],
+);
+const GrammarComparisonsPage = createLazyRouteComponent(
+  pageLoaders["/ngu-phap/so-sanh"],
+);
+const GrammarConjugationsPage = createLazyRouteComponent(
+  pageLoaders["/ngu-phap/cach-chia"],
+);
+const GrammarDetailPage = createLazyRouteComponent(
+  pageLoaders["/ngu-phap/$patternId"],
+);
+const GrammarKeigoPage = createLazyRouteComponent(
+  pageLoaders["/ngu-phap/kinh-ngu"],
+);
+const GrammarListPage = createLazyRouteComponent(pageLoaders["/ngu-phap"]);
+const GrammarVerbPairsPage = createLazyRouteComponent(
+  pageLoaders["/ngu-phap/tu-dong-tha-dong"],
+);
+const HomePage = createLazyRouteComponent(pageLoaders["/"]);
+const KanjiLibraryPage = createLazyRouteComponent(
+  pageLoaders["/kanji/tra-cuu"],
+);
+const KanjiQuizPage = createLazyRouteComponent(pageLoaders["/kanji"]);
+const LocalReaderPage = createLazyRouteComponent(pageLoaders["/tu-doc"]);
+const NotebooksPage = NotebooksPageModule;
+const ProgressPage = createLazyRouteComponent(pageLoaders["/tien-do"]);
+const QuickLookupPage = createLazyRouteComponent(pageLoaders["/tra-nhanh"], {
+  compact: true,
+});
+const ReadingDetailPage = createLazyRouteComponent(
+  pageLoaders["/doc-hieu/$passageId"],
+);
+const ReadingListPage = createLazyRouteComponent(pageLoaders["/doc-hieu"]);
+const VocabularyPage = createLazyRouteComponent(pageLoaders["/tu-vung"]);
 
 function StudyReminderSync() {
   const { level } = useContent();
@@ -74,7 +229,12 @@ function StudyReminderSync() {
 function RootShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { resolved } = useThemePreference();
-  if (pathname === "/tra-nhanh") {
+
+  useEffect(() => {
+    setCorridorPathname(pathname);
+  }, [pathname]);
+
+  if (isQuickLookupPath(pathname)) {
     return (
       <>
         <Outlet />
@@ -85,7 +245,7 @@ function RootShell() {
   return (
     <>
       <Layout routeKey={pathname} />
-      <Toaster theme={resolved} position="bottom-right" closeButton />
+      <Toaster theme={resolved} position="top-center" closeButton />
       <NativeUpdates />
       <StudyReminderSync />
       <PwaUpdatePrompt />
@@ -235,6 +395,17 @@ const router = createRouter({
   scrollRestoration: true,
   defaultNotFoundComponent: NotFoundPage,
   history: isTauri() ? createHashHistory() : undefined,
+});
+
+setCorridorPathname(router.state.location.pathname);
+router.history.subscribe(() => {
+  setCorridorPathname(router.history.location.pathname);
+});
+router.subscribe("onBeforeLoad", ({ toLocation }) => {
+  setCorridorPathname(toLocation.pathname);
+});
+registerCorridorNavigator((to) => {
+  void router.navigate({ to });
 });
 
 declare module "@tanstack/react-router" {

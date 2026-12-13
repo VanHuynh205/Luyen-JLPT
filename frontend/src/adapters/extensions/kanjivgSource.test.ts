@@ -27,6 +27,7 @@ import {
   loadStrokeIndex,
   resetKanjiVgCache,
 } from "./kanjivgSource";
+import { enqueuePackMutation } from "./packEvents";
 
 function makeEntry(kanji: string, strokeD: string): KanjiVgEntry {
   const cp = kanji.codePointAt(0)!.toString(16).padStart(5, "0");
@@ -353,5 +354,68 @@ describe("kanjivgSource strokeIndex validation & legacy bbox-100 normalization (
     const secondLoad = await loadStrokeIndex();
     expect(mockGetEntryJson.mock.calls.length).toBe(callsBefore);
     expect(secondLoad).toEqual(firstLoad);
+  });
+
+  it("does not abort an in-flight KanjiVG read when unrelated pitch or dict packs mutate (#4)", async () => {
+    let resolveJson!: (value: KanjiVgPack) => void;
+    const deferredJson = new Promise<KanjiVgPack>((resolve) => {
+      resolveJson = resolve;
+    });
+    const n3Pack = makePack([makeEntry("議", "M10,10 L90,90")], 30);
+
+    mockGetMeta.mockImplementation(async (packId: ExtensionPackId) =>
+      packId === "kanjivg-n3" ? makeMeta("kanjivg-n3") : null,
+    );
+    mockGetEntryJson.mockImplementation((packId: ExtensionPackId) => {
+      if (packId === "kanjivg-n3") return deferredJson;
+      return Promise.resolve(null);
+    });
+
+    const pendingEntry = loadKanjiVgEntry("議");
+
+    // Let getMeta resolve so getEntryJson is in flight.
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Mutate unrelated packs while KanjiVG read is in flight.
+    await enqueuePackMutation("pitch-n4", "download", async () => {});
+    await enqueuePackMutation("dict-javi-core", "import", async () => {});
+
+    resolveJson(n3Pack);
+    const entry = await pendingEntry;
+    expect(entry?.kanji).toBe("議");
+    expect(entry?.strokes[0]?.d).toBe("M10,10 L90,90");
+  });
+
+  it("does not abort an in-flight kanjivg-n4 read when kanjivg-n3 is installed/invalidated (#4b)", async () => {
+    let resolveN4Json!: (value: KanjiVgPack) => void;
+    const deferredN4Json = new Promise<KanjiVgPack>((resolve) => {
+      resolveN4Json = resolve;
+    });
+    const n4Pack = makePack([makeEntry("食", "M1,1 L10,10")], 10);
+
+    mockGetMeta.mockImplementation(async (packId: ExtensionPackId) =>
+      packId === "kanjivg-n4" ? makeMeta("kanjivg-n4") : null,
+    );
+    mockGetEntryJson.mockImplementation((packId: ExtensionPackId) => {
+      if (packId === "kanjivg-n4") return deferredN4Json;
+      return Promise.resolve(null);
+    });
+
+    const pendingEntry = loadKanjiVgEntry("食");
+
+    // Let getMeta("kanjivg-n4") resolve so getEntryJson("kanjivg-n4", "pack.json") is in flight.
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Install/invalidate kanjivg-n3 while kanjivg-n4 read is still in flight.
+    await enqueuePackMutation("kanjivg-n3", "download", async () => {});
+
+    resolveN4Json(n4Pack);
+    const entry = await pendingEntry;
+    expect(entry?.kanji).toBe("食");
+    expect(entry?.strokes[0]?.d).toBe("M1,1 L10,10");
   });
 });

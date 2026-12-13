@@ -93,7 +93,7 @@ export function QuickRemediationModal({
         </DialogHeader>
 
         {!current ? (
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-muted/30 px-5 py-8 text-center">
+          <div className="washi-subtle-panel flex flex-col items-center gap-3 rounded-xl border px-5 py-8 text-center">
             <CheckCircle2 className="size-9 text-success" aria-hidden="true" />
             <p className="font-display text-lg font-semibold text-foreground">
               Không có câu sai cần ôn lại

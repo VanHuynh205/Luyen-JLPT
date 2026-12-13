@@ -1,3 +1,4 @@
+import { sharedExtensionCache } from "@/adapters/extensions/extensionCache";
 import { isQuickLookupOverlayWindow } from "@/adapters/native/windowContext";
 import type { DictPack } from "@/core/dictionary/types";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -146,17 +147,33 @@ const mocks = vi.hoisted(() => ({
   searchStr: "",
   isTauri: vi.fn(() => false),
   getCurrentWindow: vi.fn(() => ({ label: "main", hide: vi.fn() })),
+  listenCallback: null as (() => void | Promise<void>) | null,
   dexieDictPack: null as DictPack | null,
+  dexieGetMeta: vi.fn(async (packId: string) => {
+    if (packId === "dict-javi-core" && mocks.dexieDictPack) {
+      return {
+        packId: "dict-javi-core" as const,
+        version: mocks.dexieDictPack.version,
+        sha256: mocks.dexieDictPack.sha256,
+        sizeBytes: 128,
+        installedAt: "2026-12-08T00:00:00Z",
+        storageBackend: "dexie" as const,
+      };
+    }
+    return null;
+  }),
+  dexieGetEntryJson: vi.fn(async (packId: string, entryKey: string) => {
+    if (packId === "dict-javi-core" && entryKey === "pack.json") {
+      return mocks.dexieDictPack;
+    }
+    return null;
+  }),
 }));
 
 vi.mock("@/adapters/extensions/dexieExtensionStore", () => ({
   createDexieExtensionStore: () => ({
-    getEntryJson: vi.fn(async (packId: string, entryKey: string) => {
-      if (packId === "dict-javi-core" && entryKey === "pack.json") {
-        return mocks.dexieDictPack;
-      }
-      return null;
-    }),
+    getMeta: mocks.dexieGetMeta,
+    getEntryJson: mocks.dexieGetEntryJson,
   }),
 }));
 
@@ -190,7 +207,14 @@ vi.mock("@tauri-apps/api/window", () => ({
 }));
 
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn(async () => () => {}),
+  listen: vi.fn(async (_event: string, handler: () => void | Promise<void>) => {
+    mocks.listenCallback = handler;
+    return () => {
+      if (mocks.listenCallback === handler) {
+        mocks.listenCallback = null;
+      }
+    };
+  }),
 }));
 
 vi.mock("@/hooks/useAudio", () => ({
@@ -201,58 +225,60 @@ vi.mock("@/hooks/useAudio", () => ({
   }),
 }));
 
+const testPack = vi.hoisted(() => ({
+  manifest: { level: "n4" as const, version: "1.0.0" },
+  vocabulary: [
+    {
+      id: "v-1",
+      word: "図書館",
+      reading: "としょかん",
+      meaning: "thư viện",
+      lesson: 26,
+      section: "từ chính",
+    },
+    {
+      id: "v-2",
+      word: "食べる",
+      reading: "たべる",
+      meaning: "ăn",
+      lesson: 26,
+      section: "từ chính",
+    },
+  ],
+  kanji: [
+    {
+      id: "k-1",
+      kanji: "食",
+      hanViet: "THỰC",
+      meaning: "ăn",
+      onyomi: ["ショク"],
+      kunyomi: ["たべる"],
+      lessons: "26",
+    },
+  ],
+  compounds: [],
+  grammar: [],
+  reading: [
+    {
+      id: "r-1",
+      title: "図書館",
+      textJa: "図書館へ行きます。食べる。",
+      translationVi: "Đi thư viện.",
+      lesson: 26,
+      questions: [],
+    },
+  ],
+  exams: [],
+  comparisons: [],
+  conjugations: [],
+  keigo: [],
+  verbPairs: [],
+}));
+
 vi.mock("@/hooks/useContent", () => ({
   useContent: () => ({
     level: "n4",
-    pack: {
-      manifest: { level: "n4", version: "1.0.0" },
-      vocabulary: [
-        {
-          id: "v-1",
-          word: "図書館",
-          reading: "としょかん",
-          meaning: "thư viện",
-          lesson: 26,
-          section: "từ chính",
-        },
-        {
-          id: "v-2",
-          word: "食べる",
-          reading: "たべる",
-          meaning: "ăn",
-          lesson: 26,
-          section: "từ chính",
-        },
-      ],
-      kanji: [
-        {
-          id: "k-1",
-          kanji: "食",
-          hanViet: "THỰC",
-          meaning: "ăn",
-          onyomi: ["ショク"],
-          kunyomi: ["たべる"],
-          lessons: "26",
-        },
-      ],
-      compounds: [],
-      grammar: [],
-      reading: [
-        {
-          id: "r-1",
-          title: "図書館",
-          textJa: "図書館へ行きます。食べる。",
-          translationVi: "Đi thư viện.",
-          lesson: 26,
-          questions: [],
-        },
-      ],
-      exams: [],
-      comparisons: [],
-      conjugations: [],
-      keigo: [],
-      verbPairs: [],
-    },
+    pack: testPack,
     status: "ready",
     retry: () => {},
   }),
@@ -262,6 +288,10 @@ beforeEach(() => {
   mocks.searchStr = "";
   mocks.isTauri.mockReturnValue(false);
   mocks.getCurrentWindow.mockReturnValue({ label: "main", hide: vi.fn() });
+  mocks.listenCallback = null;
+  mocks.dexieGetMeta.mockClear();
+  mocks.dexieGetEntryJson.mockClear();
+  sharedExtensionCache.clear();
 });
 
 describe("QuickLookupPage (SEC-E12-02 / SEC-E12-03)", () => {
@@ -425,7 +455,9 @@ describe("QuickLookupPage cross-window BroadcastChannel reactivity", () => {
   afterEach(() => {
     hookHarness.reset();
     mocks.dexieDictPack = null;
+    sharedExtensionCache.clear();
     channels.clear();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -436,6 +468,7 @@ describe("QuickLookupPage cross-window BroadcastChannel reactivity", () => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     });
+    const getIndexSpy = vi.spyOn(sharedExtensionCache, "getUnifiedSearchIndex");
     mocks.dexieDictPack = null;
     mocks.searchStr = "";
     mocks.isTauri.mockReturnValue(false);
@@ -502,5 +535,240 @@ describe("QuickLookupPage cross-window BroadcastChannel reactivity", () => {
     await flush();
     const afterHtml = renderToStaticMarkup(renderPage());
     expect(afterHtml).toContain("Tra ngoại tuyến Minna N4 &amp; từ điển mở.");
+    expect(getIndexSpy).toHaveBeenCalledWith(expect.anything(), {
+      dexieOnly: true,
+    });
+    expect(mocks.dexieGetEntryJson).toHaveBeenCalledWith(
+      "dict-javi-core",
+      "pack.json",
+    );
+  });
+
+  it("prevents a stale quick-lookup:open read from overwriting a newer mutation-triggered dictionary result (#5)", async () => {
+    class TestBroadcastChannel extends FakeBroadcastChannel {}
+    vi.stubGlobal("BroadcastChannel", TestBroadcastChannel);
+    vi.stubGlobal("window", {
+      location: { search: "", hash: "" },
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    mocks.searchStr = "?q=%E6%8A%BD%E8%B1%A1";
+    mocks.isTauri.mockReturnValue(true);
+    mocks.getCurrentWindow.mockReturnValue({
+      label: "quick-lookup",
+      hide: vi.fn(),
+    });
+
+    const oldDictPack = {
+      id: "dict-javi-core",
+      schemaVersion: 2,
+      version: "1.0.0",
+      entryCount: 1,
+      sha256: "1".repeat(64),
+      auditedAt: "2026-12-08T00:00:00Z",
+      qaSummary: {
+        totalChecked: 1,
+        rejectedCount: 0,
+        minnaOverlapCount: 1,
+        minnaCrossCheckPassRate: 1,
+        minnaCrossCheckStatus: "measured",
+      },
+      entries: [
+        {
+          id: "jmd-old",
+          word: "抽象",
+          reading: "ちゅうしょう",
+          readingNorm: "ちゅうしょう",
+          sensesVi: [
+            {
+              text: "nghĩa cũ",
+              source: "jmdict-vi",
+              license: "CC-BY-SA-4.0",
+              reviewed: true,
+            },
+          ],
+        },
+      ],
+    } as unknown as DictPack;
+
+    const newDictPack = {
+      ...oldDictPack,
+      version: "2.0.0",
+      sha256: "2".repeat(64),
+      entries: [
+        {
+          id: "jmd-new",
+          word: "抽象",
+          reading: "ちゅうしょう",
+          readingNorm: "ちゅうしょう",
+          sensesVi: [
+            {
+              text: "nghĩa mới",
+              source: "jmdict-vi",
+              license: "CC-BY-SA-4.0",
+              reviewed: true,
+            },
+          ],
+        },
+      ],
+    } as unknown as DictPack;
+
+    const originalGetUnifiedSearchIndex =
+      sharedExtensionCache.getUnifiedSearchIndex;
+    let resolveSlowOpen!: (
+      value: Awaited<ReturnType<typeof originalGetUnifiedSearchIndex>>,
+    ) => void;
+    const slowOpenPromise = new Promise<
+      Awaited<ReturnType<typeof originalGetUnifiedSearchIndex>>
+    >((resolve) => {
+      resolveSlowOpen = resolve;
+    });
+
+    let callCount = 0;
+    const getIndexSpy = vi
+      .spyOn(sharedExtensionCache, "getUnifiedSearchIndex")
+      .mockImplementation((pack, opts) => {
+        callCount += 1;
+        if (callCount === 2) {
+          // 2nd call: triggered by quick-lookup:open — stays pending until after mutation completes.
+          return slowOpenPromise;
+        }
+        return originalGetUnifiedSearchIndex(pack, opts);
+      });
+
+    const renderPage = () => {
+      hookHarness.active = true;
+      hookHarness.cursor = 0;
+      const el = QuickLookupPage();
+      hookHarness.active = false;
+      hookHarness.runEffects();
+      return el;
+    };
+
+    const flush = async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+
+    // 1st call: initial mount with oldDictPack
+    mocks.dexieDictPack = oldDictPack;
+    renderPage();
+    await flush();
+    const initialResult = await originalGetUnifiedSearchIndex(
+      getIndexSpy.mock.calls[0]![0],
+      { dexieOnly: true },
+    );
+
+    // 2nd call: quick-lookup:open starts a slow read while oldDictPack is active
+    expect(mocks.listenCallback).not.toBeNull();
+    void mocks.listenCallback?.();
+    await Promise.resolve();
+
+    // 3rd call: mutation arrives with newDictPack and resolves first
+    mocks.dexieDictPack = newDictPack;
+    const sender = new TestBroadcastChannel("luyen-jlpt:extension-packs");
+    sender.postMessage({ type: "pack-mutated", packId: "dict-javi-core" });
+    sender.close();
+    renderPage();
+    await flush();
+
+    const afterMutationHtml = renderToStaticMarkup(renderPage());
+    expect(afterMutationHtml).toContain("nghĩa mới");
+    expect(afterMutationHtml).not.toContain("nghĩa cũ");
+
+    // Now resolve the older slow quick-lookup:open read with old index: must NOT overwrite!
+    resolveSlowOpen(initialResult);
+    await flush();
+
+    const finalHtml = renderToStaticMarkup(renderPage());
+    expect(finalHtml).toContain("nghĩa mới");
+    expect(finalHtml).not.toContain("nghĩa cũ");
+
+    for (const call of getIndexSpy.mock.calls) {
+      expect(call[1]).toEqual({ dexieOnly: true });
+    }
+  });
+
+  it("invalidates cached dict-javi-core on quick-lookup:open so removed entries are not served after missed cross-window removal (#5)", async () => {
+    vi.stubGlobal("window", {
+      location: { search: "", hash: "" },
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    mocks.searchStr = "?q=%E6%8A%BD%E8%B1%A1";
+    mocks.isTauri.mockReturnValue(true);
+    mocks.getCurrentWindow.mockReturnValue({
+      label: "quick-lookup",
+      hide: vi.fn(),
+    });
+
+    mocks.dexieDictPack = {
+      id: "dict-javi-core",
+      schemaVersion: 2,
+      version: "1.0.0",
+      entryCount: 1,
+      sha256: "3".repeat(64),
+      auditedAt: "2026-12-08T00:00:00Z",
+      qaSummary: {
+        totalChecked: 1,
+        rejectedCount: 0,
+        minnaOverlapCount: 1,
+        minnaCrossCheckPassRate: 1,
+        minnaCrossCheckStatus: "measured",
+      },
+      entries: [
+        {
+          id: "jmd-reopen-1",
+          word: "抽象",
+          reading: "ちゅうしょう",
+          readingNorm: "ちゅうしょう",
+          sensesVi: [
+            {
+              text: "trừu tượng",
+              source: "jmdict-vi",
+              license: "CC-BY-SA-4.0",
+              reviewed: true,
+            },
+          ],
+        },
+      ],
+    } as unknown as DictPack;
+
+    const renderPage = () => {
+      hookHarness.active = true;
+      hookHarness.cursor = 0;
+      const el = QuickLookupPage();
+      hookHarness.active = false;
+      hookHarness.runEffects();
+      return el;
+    };
+
+    const flush = async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+
+    renderPage();
+    await flush();
+    const initialHtml = renderToStaticMarkup(renderPage());
+    expect(initialHtml).toContain("trừu tượng");
+    expect(initialHtml).toContain("Tra ngoại tuyến Minna N4 &amp; từ điển mở.");
+
+    // Simulate dict-javi-core removal in another window WITHOUT any BroadcastChannel event arriving.
+    mocks.dexieDictPack = null;
+
+    // Reopen the quick-lookup overlay: must invalidate dict-javi-core cache and reload fresh from Dexie.
+    expect(mocks.listenCallback).not.toBeNull();
+    await mocks.listenCallback?.();
+    await flush();
+
+    const reopenedHtml = renderToStaticMarkup(renderPage());
+    expect(reopenedHtml).not.toContain("trừu tượng");
+    expect(reopenedHtml).toContain(
+      "Tra ngoại tuyến từ vựng, kanji và ngữ pháp Minna N4.",
+    );
+    expect(reopenedHtml).toContain("Không tìm thấy kết quả phù hợp");
   });
 });

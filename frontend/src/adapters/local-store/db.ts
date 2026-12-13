@@ -26,6 +26,7 @@ export interface ActiveExamDraft {
   owner: string;
   level: Level;
   examId: string;
+  examSha256?: string;
   attemptId: string;
   activeIndex: number;
   answers: Record<string, number>;

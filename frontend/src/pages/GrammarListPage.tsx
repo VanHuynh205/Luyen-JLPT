@@ -131,7 +131,7 @@ export default function GrammarListPage() {
       className="mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-14"
     >
       <header className="grid gap-6 md:grid-cols-[1fr_minmax(0,20rem)] md:items-end md:gap-8">
-        <div className="space-y-3">
+        <div className="washi-header-panel space-y-3 p-5 md:p-6">
           <p className="flex items-center gap-2 text-sm font-medium text-primary">
             <span className="font-jp text-lg" lang="ja">
               文法
@@ -196,7 +196,10 @@ export default function GrammarListPage() {
         </Select>
       </div>
       {filtered.length > 0 && (
-        <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">
+        <p
+          className="washi-floating-pill mt-3 inline-flex rounded-full px-3.5 py-1 text-sm tabular-nums text-foreground"
+          aria-live="polite"
+        >
           Hiển thị {filtered.length} / {grammarPatterns.length} mẫu
         </p>
       )}

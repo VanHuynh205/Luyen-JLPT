@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "totalBytes": 7017475,
+  "mobileBytes": 4831568,
+  "entries": [
+    {
+      "path": "env/morning-1k.hdr",
+      "bytes": 410585,
+      "sha256": "42a688ebffa008a3d4127c68dd91836312629ac765ad4d79045a64c3007bc55a",
+      "tier": "shared"
+    },
+    {
+      "path": "env/night-1k.hdr",
+      "bytes": 411080,
+      "sha256": "c15c409c27c68a6a09d5f447bf118c9f29f695861eaeab2332a327b27593ecf9",
+      "tier": "shared"
+    },
+    {
+      "path": "models/sakura-tree-b-lod0.glb",
+      "bytes": 168136,
+      "sha256": "bda21e207929d105186a323a6318bc92273e17bd257fab86d23981bd53c6fe87",
+      "tier": "shared"
+    },
+    {
+      "path": "models/sakura-tree-lod0.glb",
+      "bytes": 320300,
+      "sha256": "0fa04b8ccfd4d4ee1786160ec30d3ffb3f9016400b6cb58e97022389028c081d",
+      "tier": "shared"
+    },
+    {
+      "path": "models/sakura-tree-lod1.glb",
+      "bytes": 23644,
+      "sha256": "cd95dabe46ef3961673b8fe5c9487fbf44626e63283cc6347635805f14c90285",
+      "tier": "shared"
+    },
+    {
+      "path": "models/shrine-fence-lod0.glb",
+      "bytes": 40916,
+      "sha256": "88ad9110d2952390fffe5d41ea703cbd885a212cc7b95da47053fe9eb72dcc7a",
+      "tier": "shared"
+    },
+    {
+      "path": "models/shrine-haiden.glb",
+      "bytes": 997272,
+      "sha256": "5d6fc0130912c3642636780b43520b434505f5a17e08c87b97d7fbee884b195b",
+      "tier": "shared"
+    },
+    {
+      "path": "models/shrine-landscape-lod0.glb",
+      "bytes": 479788,
+      "sha256": "f3698e51b86675f165cd748aecc9af6646ff9e81b661d0602dc724ba5c19fae8",
+      "tier": "shared"
+    },
+    {
+      "path": "models/shrine-woodland-lod0.glb",
+      "bytes": 616796,
+      "sha256": "ca3bc2139c1c628c18579840ebd94a8cff6cea587db67d6ae4260b7847db6f73",
+      "tier": "shared"
+    },
+    {
+      "path": "models/spring-garden.glb",
+      "bytes": 41012,
+      "sha256": "a78863d1e264356cc15ac9195517d204f1535196b13f1f3bc35df5744233ead2",
+      "tier": "shared"
+    },
+    {
+      "path": "models/stone-lantern-lod0.glb",
+      "bytes": 131924,
+      "sha256": "7dece147654cca5cc6e12e716ca4bd3abbcc6f0380385846b8e386f138b4f4c4",
+      "tier": "shared"
+    },
+    {
+      "path": "models/torii-gate-lod0.glb",
+      "bytes": 136460,
+      "sha256": "ef23cf82c8fbf64828de15d4b22fec81a7524425a11d50cfba83d40723650b48",
+      "tier": "shared"
+    },
+    {
+      "path": "textures/leafy-grass.jpg",
+      "bytes": 374981,
+      "sha256": "9cda4910b0c9da446ee85bd112051c19d0e8a9c6ea421babb96dac25ee78c388",
+      "tier": "shared"
+    },
+    {
+      "path": "textures/leafy-surface.jpg",
+      "bytes": 110467,
+      "sha256": "314541b351ec6df507c8c3cf2c4aed0745b86b1dcaf3a136559635b66112227c",
+      "tier": "shared"
+    },
+    {
+      "path": "textures/moss-fibers.jpg",
+      "bytes": 115070,
+      "sha256": "13cd498c156214b84200349fff21a3ad74d663c742263bbb07d56d16f0f42706",
+      "tier": "shared"
+    },
+    {
+      "path": "textures/stone-1k/stone_diff.jpg",
+      "bytes": 192878,
+      "sha256": "bb792e11083bed6e0c9c972f29a25325977308c6b9a9cc8c725281bbf12824a3",
+      "tier": "shared"
+    },
+    {
+      "path": "textures/stone-1k/stone_nor.jpg",
+      "bytes": 183691,
+      "sha256": "9a16783ae32a5c41b142020e89d660d535511eac841e91e38fdab260a3499a49",
+      "tier": "shared"
+    },
+    {
+      "path": "textures/stone-1k/stone_rough.jpg",
+      "bytes": 76568,
+      "sha256": "894a17a8a85af00488eb123a68593cd7c84b3266ac36b6f5e58f6319b1b8886e",
+      "tier": "shared"
+    },
+    {
+      "path": "textures/stone-2k/stone_diff.jpg",
+      "bytes": 973767,
+      "sha256": "c16e2d8c74f1adbeb73264cfd80114ded3227c15adec9d7013ba996f7de8651b",
+      "tier": "desktop-only"
+    },
+    {
+      "path": "textures/stone-2k/stone_nor.jpg",
+      "bytes": 823334,
+      "sha256": "74f7b7bc4e7bc2a0ae777f69419fc40d803f4a78ab242e5f0d831f18c1f910ee",
+      "tier": "desktop-only"
+    },
+    {
+      "path": "textures/stone-2k/stone_rough.jpg",
+      "bytes": 388806,
+      "sha256": "b62c74bc39761af33033a3b3e0ab81d34e54848f0ee81fe45bcae99fa6f8f571",
+      "tier": "desktop-only"
+    }
+  ]
+}

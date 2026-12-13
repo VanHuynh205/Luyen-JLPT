@@ -18,8 +18,8 @@ export function DetailSection({
       data-ocid={`grammar_detail.${id.replace(/-/g, "_")}.section`}
       className="scroll-mt-24"
     >
-      <div className="mb-3 flex items-baseline gap-3">
-        <h2 id={`${id}-title`} className="text-xl font-semibold md:text-2xl">
+      <div className="washi-floating-pill mb-3 inline-flex items-baseline gap-3 rounded-full px-4 py-1.5">
+        <h2 id={`${id}-title`} className="text-lg font-semibold md:text-xl">
           {label}
         </h2>
         <span lang="ja" className="font-jp text-sm text-muted-foreground">

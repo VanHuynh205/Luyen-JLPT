@@ -177,7 +177,7 @@ export function GlobalSearchDialog() {
     useState<ConjugationTarget | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const examLocked = useExamTimedLock();
-  const { hits, hasExtDict } = useGlobalSearch(query, 24);
+  const { hits, hasExtDict } = useGlobalSearch(query, 24, undefined, open);
 
   useEffect(() => {
     if (examLocked) {

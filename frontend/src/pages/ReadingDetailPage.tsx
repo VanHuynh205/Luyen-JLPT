@@ -23,7 +23,7 @@ function BackLink() {
     <Link
       to="/doc-hieu"
       data-ocid="reading_detail.back.link"
-      className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground transition-smooth hover:text-primary"
+      className="washi-floating-pill inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-foreground transition-smooth hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />
       Quay lại danh sách bài đọc
@@ -84,7 +84,7 @@ function ReadingDetailContent({
       className="mx-auto max-w-6xl px-4 py-6 md:px-6 md:py-12"
     >
       <BackLink />
-      <header className="mb-6 mt-2">
+      <header className="washi-header-panel mb-6 mt-3 p-5 md:p-6">
         <p className="text-xs font-medium uppercase tracking-wider text-primary">
           Đọc hiểu {level.toUpperCase()} ·{" "}
           {passage.length === "short" ? "Đoạn ngắn" : "Đoạn vừa"}
@@ -144,7 +144,7 @@ function ReadingDetailContent({
         <div className="grid gap-4 lg:sticky lg:top-32">
           <article
             data-ocid="reading_detail.passage.panel"
-            className="rounded-xl border bg-card p-6 shadow-subtle md:p-8"
+            className="washi-paper-solid rounded-xl border p-6 shadow-subtle md:p-8"
           >
             {passage.textRuby && (
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-3">
@@ -213,7 +213,7 @@ function ReadingDetailContent({
             </p>
           )}
           {!submitted && total > 0 && (
-            <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="washi-control-bar flex flex-col items-start gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-muted-foreground">
                 {allAnswered
                   ? "Bạn đã trả lời tất cả câu hỏi."
@@ -250,23 +250,25 @@ export default function ReadingDetailPage() {
     return (
       <section
         data-ocid="reading_detail.empty_state"
-        className="mx-auto flex max-w-xl flex-col items-center px-4 py-20 text-center"
+        className="mx-auto max-w-xl px-4 py-20"
       >
-        <FileQuestion
-          className="mb-4 size-12 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <h1 className="font-display text-2xl font-semibold">
-          Không tìm thấy bài đọc
-        </h1>
-        <p className="mt-2 text-muted-foreground">
-          Bài đọc này không tồn tại hoặc đã bị gỡ. Hãy chọn một bài khác.
-        </p>
-        <Button asChild className="mt-6 min-h-11 rounded-md">
-          <Link to="/doc-hieu" data-ocid="reading_detail.back.primary_button">
-            Xem danh sách bài đọc
-          </Link>
-        </Button>
+        <div className="washi-header-panel flex flex-col items-center p-8 text-center">
+          <FileQuestion
+            className="mb-4 size-12 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <h1 className="font-display text-2xl font-semibold">
+            Không tìm thấy bài đọc
+          </h1>
+          <p className="mt-2 text-muted-foreground">
+            Bài đọc này không tồn tại hoặc đã bị gỡ. Hãy chọn một bài khác.
+          </p>
+          <Button asChild className="mt-6 min-h-11 rounded-md">
+            <Link to="/doc-hieu" data-ocid="reading_detail.back.primary_button">
+              Xem danh sách bài đọc
+            </Link>
+          </Button>
+        </div>
       </section>
     );
   }

@@ -26,6 +26,8 @@ const CANONICAL_ABOUT_URLS = [
   "https://creativecommons.org/licenses/by-sa/4.0/",
   "https://creativecommons.org/licenses/by-sa/3.0/",
   "https://creativecommons.org/licenses/by/4.0/",
+  "https://polyhaven.com/",
+  "https://creativecommons.org/publicdomain/zero/1.0/",
   "https://github.com/VanHuynh205/Luyen-JLPT/releases",
 ];
 
@@ -123,6 +125,7 @@ test("tauri.conf.json registers quick-lookup capability and keeps strict CSP (SE
     const connectTokens = getDirectiveTokens(csp, "connect-src");
     const expectedConnectTokens = [
       "'self'",
+      "blob:",
       "ipc:",
       "http://ipc.localhost",
       "https://*.supabase.co",
@@ -144,7 +147,7 @@ test("tauri.conf.json registers quick-lookup capability and keeps strict CSP (SE
   }
 });
 
-test("Desktop and Mobile opener:allow-open-url allowlists are identical and match the 18 canonical URLs (TK-18)", () => {
+test("Desktop and Mobile opener:allow-open-url allowlists are identical and match the 20 canonical URLs (TK-18)", () => {
   const desktopCap = readJson(resolve(TAURI_DIR, "capabilities", "default.json"));
   const mobileCap = readJson(resolve(MOBILE_TAURI_DIR, "capabilities", "default.json"));
 
@@ -161,7 +164,7 @@ test("Desktop and Mobile opener:allow-open-url allowlists are identical and matc
   }
 });
 
-test("AboutPage ExternalLink URLs match the 18 allowlisted URLs 1-1 (TK-18)", () => {
+test("AboutPage ExternalLink URLs match the 20 allowlisted URLs 1-1 (TK-18)", () => {
   const aboutSource = readFileSync(
     resolve(REPO_ROOT, "frontend", "src", "pages", "AboutPage.tsx"),
     "utf8",

@@ -70,7 +70,7 @@ export function ConjugationDrawer({
 
       <div className="max-h-80 overflow-y-auto rounded-lg border">
         <table className="w-full text-left text-sm">
-          <thead className="sticky top-0 bg-muted/80 text-xs text-muted-foreground backdrop-blur-sm">
+          <thead className="sticky top-0 bg-muted/80 text-xs text-muted-foreground desktop-blur-safe">
             <tr>
               <th className="px-3 py-2 font-medium">Thể chia</th>
               <th className="px-3 py-2 font-medium">Dạng tiếng Nhật</th>

@@ -93,7 +93,7 @@ export function JlptScoreBreakdown({
       data-ocid="exam_runner.jlpt_breakdown"
       aria-labelledby="jlpt-score-breakdown-title"
       className={cn(
-        "space-y-4 rounded-xl border border-border bg-muted/25 p-4 sm:p-5",
+        "washi-subtle-panel space-y-4 rounded-xl border p-4 sm:p-5",
         className,
       )}
     >
@@ -117,12 +117,12 @@ export function JlptScoreBreakdown({
           </span>
           <span
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium",
+              "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium",
               report.passed
-                ? "bg-success/15 text-success"
+                ? "washi-answer-correct text-success"
                 : hasCutoffFailure
-                  ? "bg-destructive/10 text-destructive"
-                  : "bg-muted text-muted-foreground",
+                  ? "washi-answer-wrong text-destructive"
+                  : "border-border bg-card text-muted-foreground",
             )}
           >
             {report.passed
@@ -198,9 +198,9 @@ export function JlptScoreBreakdown({
         className={cn(
           "flex items-start gap-2.5 rounded-lg border p-3.5 text-sm leading-relaxed",
           report.passed
-            ? "border-success/40 bg-success/10 text-foreground"
+            ? "washi-answer-correct text-foreground"
             : hasCutoffFailure
-              ? "border-destructive/40 bg-destructive/10 text-foreground"
+              ? "washi-answer-wrong text-foreground"
               : "border-border bg-card text-foreground",
         )}
       >

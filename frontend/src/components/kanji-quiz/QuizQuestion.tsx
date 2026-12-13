@@ -137,7 +137,7 @@ export function QuizQuestion({
 
   return (
     <div data-ocid="kanji_quiz.question.panel" className="space-y-6">
-      <div className="space-y-2">
+      <div className="washi-control-bar space-y-2 px-4 py-3">
         <div className="flex items-center justify-between text-sm">
           <span className="font-semibold tabular-nums text-foreground">
             Câu {number}/{total}
@@ -151,7 +151,7 @@ export function QuizQuestion({
 
       <div
         ref={questionCardRef}
-        className="rounded-xl border bg-card p-6 shadow-subtle md:p-8"
+        className="washi-paper-solid rounded-xl border p-6 shadow-subtle md:p-8"
       >
         <p className="text-center text-sm text-muted-foreground">
           {question.instruction}
@@ -175,14 +175,15 @@ export function QuizQuestion({
                 onClick={() => onSelect(i)}
                 data-ocid={`kanji_quiz.choice.${i + 1}`}
                 className={cn(
-                  "flex min-h-12 items-center gap-3 rounded-lg border bg-background px-4 py-3 text-left transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  !answered && "hover:border-primary hover:bg-primary/5",
-                  answered && isCorrect && "border-success bg-success/10",
+                  "flex min-h-12 items-center gap-3 rounded-lg border px-4 py-3 text-left transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  !answered &&
+                    "border-border bg-card text-foreground hover:border-primary hover:bg-secondary",
+                  answered && isCorrect && "washi-answer-correct",
+                  answered && isPicked && !isCorrect && "washi-answer-wrong",
                   answered &&
-                    isPicked &&
                     !isCorrect &&
-                    "border-destructive bg-destructive/10",
-                  answered && !isCorrect && !isPicked && "opacity-60",
+                    !isPicked &&
+                    "border-border bg-muted text-muted-foreground",
                 )}
               >
                 <span className="text-sm font-semibold text-muted-foreground">

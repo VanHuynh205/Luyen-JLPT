@@ -393,7 +393,7 @@ export function ChoukaiPlayer({
           </div>
 
           {recordedUrl && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+            <div className="washi-subtle-panel flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs text-muted-foreground">
               <Volume2 className="size-4 text-primary" aria-hidden="true" />
               <span>Bản thu tạm trên máy (chỉ lưu trong RAM):</span>
               {/* biome-ignore lint/a11y/useMediaCaption: local user voice comparison clip */}

@@ -33,12 +33,13 @@ export default defineConfig({
       ]
     : undefined,
   outputDir: "../../test-results",
-  fullyParallel: true,
-  workers: 2,
+  fullyParallel: false,
+  workers: 1,
   reporter: "list",
   use: {
     baseURL,
     browserName: "chromium",
+    reducedMotion: "reduce",
     serviceWorkers: "block",
   },
   webServer: staging

@@ -23,7 +23,7 @@ function ToggleSection({
         aria-expanded={open}
         aria-controls={`reading-${id}`}
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-12 w-full items-center gap-3 rounded-xl px-5 py-3 text-left font-medium transition-smooth hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-12 w-full items-center gap-3 rounded-xl px-5 py-3 text-left font-medium transition-smooth hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {icon}
         <span className="flex-1">

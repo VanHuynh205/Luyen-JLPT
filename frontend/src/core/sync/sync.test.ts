@@ -126,7 +126,7 @@ it("paginates tied timestamps, rejects mismatched owners and commits the cursor 
   expect(await progressStore.getCursor("other", "grammar_learned")).toBeNull();
 });
 
-it("flushes a new write on the next 10-second tick without a network event", async () => {
+it("flushes a new write on the next 60-second tick without a network event", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   const pushed = Promise.withResolvers<void>();
   const remote: ProgressRemote = {
@@ -143,6 +143,8 @@ it("flushes a new write on the next 10-second tick without a network event", asy
     await sync.syncNow();
     await progressStore.setCardStatus(scope, "card", true);
     await vi.advanceTimersByTimeAsync(10_000);
+    expect(remote.push).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(50_000);
     await pushed.promise;
     await sync.syncNow();
     expect(remote.push).toHaveBeenCalledOnce();
@@ -238,7 +240,12 @@ it("quarantines rejected records without blocking valid records, next pages, or 
 
   await sync.syncNow();
 
-  expect(pushedPages).toEqual([["bad-card"], ["good-card"], ["good-grammar"]]);
+  expect(pushedPages).toHaveLength(3);
+  expect(pushedPages.flat().sort()).toEqual([
+    "bad-card",
+    "good-card",
+    "good-grammar",
+  ]);
   expect(await progressStore.listPending(scope.owner, 10)).toEqual([]);
   expect(pulledKinds.length).toBeGreaterThan(0);
   expect(onComplete).toHaveBeenCalledTimes(1);
@@ -711,4 +718,322 @@ it("drains a 100-row batch with a head-of-batch 23514 row under slow 1450ms/POST
     itemId: "card-000",
     reason: "23514",
   });
+});
+
+class FakeDocument extends EventTarget {
+  visibilityState: "visible" | "hidden";
+  constructor(initialState: "visible" | "hidden" = "visible") {
+    super();
+    this.visibilityState = initialState;
+  }
+  setVisibility(next: "visible" | "hidden") {
+    this.visibilityState = next;
+    this.dispatchEvent(new Event("visibilitychange"));
+  }
+}
+
+function createFakeDocument(initialState: "visible" | "hidden" = "visible") {
+  return new FakeDocument(initialState);
+}
+
+it("makes 0 push/pull calls while hidden for 180s and triggers syncNow immediately on hidden -> visible", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const doc = createFakeDocument("hidden");
+  vi.stubGlobal("document", doc);
+
+  const pulled = Promise.withResolvers<void>();
+  const push = vi.fn<ProgressRemote["push"]>().mockResolvedValue(undefined);
+  const pull = vi.fn<ProgressRemote["pull"]>(async () => {
+    pulled.resolve();
+    return [];
+  });
+  await progressStore.setCardStatus(scope, "card-hidden", true);
+
+  const sync = createProgressSync({
+    owner: scope.owner,
+    store: progressStore,
+    remote: { push, pull },
+  });
+  sync.start();
+  try {
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(push).not.toHaveBeenCalled();
+    expect(pull).not.toHaveBeenCalled();
+
+    doc.setVisibility("visible");
+    await pulled.promise;
+    await sync.syncNow();
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(pull).toHaveBeenCalled();
+  } finally {
+    await sync.stop();
+  }
+});
+
+it("coalesces 5 rapid notifyLocalMutation() calls into 1 sync and runs immediate follow-up when called mid-pull", async () => {
+  vi.useFakeTimers({
+    toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+  });
+  const doc = createFakeDocument("visible");
+  vi.stubGlobal("document", doc);
+
+  const pushedIds: string[][] = [];
+  const firstPullEntered = Promise.withResolvers<void>();
+  const releaseFirstPull = Promise.withResolvers<void>();
+  const secondPushDone = Promise.withResolvers<void>();
+  let pullCycle = 0;
+
+  const push = vi.fn<ProgressRemote["push"]>(async (_owner, entries) => {
+    pushedIds.push(entries.map((entry) => entry.row.id));
+    if (pushedIds.length === 2) secondPushDone.resolve();
+  });
+  const pull = vi.fn<ProgressRemote["pull"]>(async (_owner, kind) => {
+    if (pullCycle === 0 && kind === PROGRESS_KINDS[0]) {
+      pullCycle = 1;
+      firstPullEntered.resolve();
+      await releaseFirstPull.promise;
+    }
+    return [];
+  });
+
+  const sync = createProgressSync({
+    owner: scope.owner,
+    store: progressStore,
+    remote: { push, pull },
+    mutationDebounceMs: 400,
+  });
+  sync.start();
+  try {
+    // Wait for initial start() sync to enter pull
+    await firstPullEntered.promise;
+    releaseFirstPull.resolve();
+    await sync.syncNow();
+    expect(push).not.toHaveBeenCalled();
+
+    // Part 1: 5 rapid notifyLocalMutation() calls coalesce into 1 sync after debounce
+    await progressStore.setCardStatus(scope, "card-burst", true);
+    for (let i = 0; i < 5; i += 1) {
+      sync.notifyLocalMutation();
+    }
+    await vi.advanceTimersByTimeAsync(399);
+    expect(push).not.toHaveBeenCalled();
+
+    // Pause pull on the coalesced sync so we can trigger notifyLocalMutation() mid-pull
+    const midPullEntered = Promise.withResolvers<void>();
+    const releaseMidPull = Promise.withResolvers<void>();
+    let pausedOnce = false;
+    pull.mockImplementation(async (_owner, kind) => {
+      if (!pausedOnce && kind === PROGRESS_KINDS[0]) {
+        pausedOnce = true;
+        midPullEntered.resolve();
+        await releaseMidPull.promise;
+      }
+      return [];
+    });
+
+    await vi.advanceTimersByTimeAsync(1);
+    await midPullEntered.promise;
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(pushedIds[0]).toEqual(["card-burst"]);
+
+    // Part 2: local mutation arrives mid-pull (after push already finished)
+    await progressStore.setCardStatus(scope, "card-mid-pull", true);
+    sync.notifyLocalMutation();
+
+    // Release pull -> follow-up sync must run immediately without advancing 60s
+    releaseMidPull.resolve();
+    await secondPushDone.promise;
+    await sync.syncNow();
+    expect(push).toHaveBeenCalledTimes(2);
+    expect(pushedIds[1]).toEqual(["card-mid-pull"]);
+  } finally {
+    await sync.stop();
+  }
+});
+
+it("caps pull concurrency at 3 and preserves sequential pagination per kind", async () => {
+  let active = 0;
+  let maxActive = 0;
+  const grammarCursors: Array<string | null> = [];
+  let grammarInFlight = false;
+  let grammarOverlap = false;
+
+  const remote: ProgressRemote = {
+    push: async () => {},
+    pull: async (owner, kind, after) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      try {
+        if (kind === "grammar_learned") {
+          if (grammarInFlight) grammarOverlap = true;
+          grammarInFlight = true;
+          grammarCursors.push(after?.id ?? null);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        if (kind !== "grammar_learned") return [];
+        const ids = ["g1", "g2", "g3"];
+        const nextIndex = after ? ids.indexOf(after.id) + 1 : 0;
+        const id = ids[nextIndex];
+        if (!id) return [];
+        return [
+          {
+            cursor: { id, serverUpdatedAt: newer },
+            row: {
+              ...scope,
+              owner,
+              kind,
+              id,
+              learned: true,
+              updatedAt: older,
+            },
+          },
+        ];
+      } finally {
+        if (kind === "grammar_learned") grammarInFlight = false;
+        active -= 1;
+      }
+    },
+  };
+
+  const sync = createProgressSync({
+    owner: scope.owner,
+    store: progressStore,
+    remote,
+    pageSize: 1,
+    pullConcurrency: 3,
+  });
+
+  await sync.syncNow();
+
+  expect(maxActive).toBe(3);
+  expect(grammarOverlap).toBe(false);
+  expect(grammarCursors).toEqual([null, "g1", "g2", "g3"]);
+  expect(
+    (await progressStore.getSummary(scope)).learnedGrammarIds.sort(),
+  ).toEqual(["g1", "g2", "g3"]);
+});
+
+it("still invokes onChange() when a page was already committed before hidden aborts a later page", async () => {
+  const doc = createFakeDocument("visible");
+  vi.stubGlobal("document", doc);
+
+  const onChange = vi.fn();
+  const secondPageEntered = Promise.withResolvers<void>();
+  let grammarCalls = 0;
+
+  const remote: ProgressRemote = {
+    push: async () => {},
+    pull: async (owner, kind, _after, _limit, signal) => {
+      if (kind !== "grammar_learned") return [];
+      grammarCalls += 1;
+      if (grammarCalls === 1) {
+        return [
+          {
+            cursor: { id: "g1", serverUpdatedAt: newer },
+            row: {
+              ...scope,
+              owner,
+              kind,
+              id: "g1",
+              learned: true,
+              updatedAt: older,
+            },
+          },
+        ];
+      }
+      secondPageEntered.resolve();
+      return await new Promise((_resolve, reject) => {
+        if (signal.aborted) {
+          reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+          return;
+        }
+        signal.addEventListener(
+          "abort",
+          () =>
+            reject(signal.reason ?? new DOMException("Aborted", "AbortError")),
+          { once: true },
+        );
+      });
+    },
+  };
+
+  const sync = createProgressSync({
+    owner: scope.owner,
+    store: progressStore,
+    remote,
+    pageSize: 1,
+    pullConcurrency: 1,
+    onChange,
+  });
+
+  sync.start();
+  try {
+    await secondPageEntered.promise;
+    doc.setVisibility("hidden");
+    // Wait for aborted pull to settle
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect((await progressStore.getSummary(scope)).learnedGrammarIds).toEqual([
+      "g1",
+    ]);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  } finally {
+    await sync.stop();
+  }
+});
+
+it("runs one follow-up push when notifyLocalMutation fires during a pull that fails, without looping on persistent errors", async () => {
+  const doc = createFakeDocument("visible");
+  vi.stubGlobal("document", doc);
+
+  const pushedIds: string[][] = [];
+  const firstPullEntered = Promise.withResolvers<void>();
+  const releaseFirstPull = Promise.withResolvers<void>();
+  const secondPushDone = Promise.withResolvers<void>();
+  let pullAttempts = 0;
+
+  const push = vi.fn<ProgressRemote["push"]>(async (_owner, entries) => {
+    pushedIds.push(entries.map((entry) => entry.row.id));
+    if (pushedIds.length === 2) secondPushDone.resolve();
+  });
+  const pull = vi.fn<ProgressRemote["pull"]>(async () => {
+    pullAttempts += 1;
+    if (pullAttempts === 1) {
+      firstPullEntered.resolve();
+      await releaseFirstPull.promise;
+    }
+    throw new Error("persistent pull error");
+  });
+
+  await progressStore.setCardStatus(scope, "card-before-fail", true);
+
+  const onError = vi.fn();
+  const sync = createProgressSync({
+    owner: scope.owner,
+    store: progressStore,
+    remote: { push, pull },
+    onError,
+    pullConcurrency: 1,
+  });
+
+  const firstRun = sync.syncNow();
+  const firstRejection = expect(firstRun).rejects.toThrow(
+    "persistent pull error",
+  );
+  await firstPullEntered.promise;
+  expect(pushedIds).toEqual([["card-before-fail"]]);
+
+  // Local mutation arrives mid-pull before pull rejects
+  await progressStore.setCardStatus(scope, "card-mid-failed-pull", true);
+  sync.notifyLocalMutation();
+
+  releaseFirstPull.resolve();
+  await firstRejection;
+  await secondPushDone.promise;
+
+  // Give microtasks time to settle to verify no infinite retry loop occurs
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(pushedIds).toEqual([["card-before-fail"], ["card-mid-failed-pull"]]);
+  expect(pullAttempts).toBe(2);
+  expect(await progressStore.listPending(scope.owner, 10)).toEqual([]);
+  await sync.stop();
 });

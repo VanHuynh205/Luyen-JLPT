@@ -25,6 +25,10 @@ type Stage = "start" | "quiz" | "result";
 
 const SUBNAV_BASE =
   "inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm font-medium transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const SUBNAV_ACTIVE =
+  "border-primary bg-primary text-primary-foreground shadow-subtle";
+const SUBNAV_INACTIVE =
+  "border-border bg-card text-foreground hover:border-primary/50 hover:bg-secondary hover:text-secondary-foreground";
 
 export default function KanjiQuizPage() {
   const [stage, setStage] = useState<Stage>("start");
@@ -140,7 +144,7 @@ export default function KanjiQuizPage() {
       data-ocid="kanji_quiz.page"
       className="mx-auto max-w-4xl px-4 py-8 md:px-6 md:py-14"
     >
-      <header className="mb-6 md:mb-8">
+      <header className="washi-header-panel mb-6 p-5 md:mb-8 md:p-6">
         <p
           lang="ja"
           className="font-jp text-sm tracking-widest text-muted-foreground"
@@ -164,10 +168,13 @@ export default function KanjiQuizPage() {
             to="/kanji"
             activeOptions={{ exact: true }}
             data-ocid="kanji_subnav.quiz.link"
-            className={`${SUBNAV_BASE} border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-secondary/60 hover:text-foreground`}
+            className={SUBNAV_BASE}
             activeProps={{
-              className: `${SUBNAV_BASE} border-primary bg-primary text-primary-foreground shadow-subtle`,
+              className: SUBNAV_ACTIVE,
               "aria-current": "page",
+            }}
+            inactiveProps={{
+              className: SUBNAV_INACTIVE,
             }}
           >
             Trắc nghiệm
@@ -177,10 +184,13 @@ export default function KanjiQuizPage() {
               to="/kanji/tra-cuu"
               activeOptions={{ exact: false }}
               data-ocid="kanji_subnav.library.link"
-              className={`${SUBNAV_BASE} border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-secondary/60 hover:text-foreground`}
+              className={SUBNAV_BASE}
               activeProps={{
-                className: `${SUBNAV_BASE} border-primary bg-primary text-primary-foreground shadow-subtle`,
+                className: SUBNAV_ACTIVE,
                 "aria-current": "page",
+              }}
+              inactiveProps={{
+                className: SUBNAV_INACTIVE,
               }}
             >
               Tra cứu Kanji
@@ -209,7 +219,10 @@ export default function KanjiQuizPage() {
         />
       )}
       {stage === "start" && noQuestions && (
-        <p role="alert" className="mt-4 text-sm text-muted-foreground">
+        <p
+          role="alert"
+          className="washi-subtle-panel mt-4 rounded-lg border px-4 py-3 text-sm text-foreground"
+        >
           Chưa đủ nội dung để tạo câu hỏi cho dạng bài này.
         </p>
       )}

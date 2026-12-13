@@ -102,7 +102,10 @@ function assertPage(
   }
 }
 
-const RETRY_MS = 10_000;
+export const DEFAULT_BACKGROUND_INTERVAL_MS = 60_000;
+const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
+const DEFAULT_PULL_CONCURRENCY = 3;
+const DEFAULT_MUTATION_DEBOUNCE_MS = 400;
 
 export function createProgressSync({
   store,
@@ -112,6 +115,10 @@ export function createProgressSync({
   onComplete,
   onError,
   pageSize = 100,
+  backgroundIntervalMs = DEFAULT_BACKGROUND_INTERVAL_MS,
+  requestTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+  pullConcurrency = DEFAULT_PULL_CONCURRENCY,
+  mutationDebounceMs = DEFAULT_MUTATION_DEBOUNCE_MS,
 }: {
   store: ProgressSyncStore;
   remote: ProgressRemote;
@@ -120,17 +127,47 @@ export function createProgressSync({
   onComplete?: () => void;
   onError?: (error: unknown) => void;
   pageSize?: number;
+  backgroundIntervalMs?: number;
+  requestTimeoutMs?: number;
+  pullConcurrency?: number;
+  mutationDebounceMs?: number;
 }) {
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100)
     throw new Error("Invalid progress page size");
+  const resolvedPullConcurrency = Number.isFinite(pullConcurrency)
+    ? Math.min(4, Math.max(1, Math.floor(pullConcurrency)))
+    : DEFAULT_PULL_CONCURRENCY;
   let inFlight:
     | { controller: AbortController; promise: Promise<void> }
     | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
+  let mutationTimer: ReturnType<typeof setTimeout> | undefined;
+  let dirtyAfterPush = false;
+  let started = false;
   let stopped = false;
   const online = () => globalThis.navigator?.onLine !== false;
+  const isHidden = () =>
+    typeof document !== "undefined" && document.visibilityState === "hidden";
+
+  function startBackgroundTimer() {
+    if (timer !== undefined || !started || stopped || isHidden()) return;
+    timer = setInterval(tick, backgroundIntervalMs);
+  }
+
+  function stopBackgroundTimer() {
+    if (timer === undefined) return;
+    clearInterval(timer);
+    timer = undefined;
+  }
+
+  function clearMutationTimer() {
+    if (mutationTimer === undefined) return;
+    clearTimeout(mutationTimer);
+    mutationTimer = undefined;
+  }
 
   async function run(signal: AbortSignal) {
+    dirtyAfterPush = false;
     let changed = false;
     let pushIncomplete = false;
     try {
@@ -139,8 +176,10 @@ export function createProgressSync({
         const batch = await store.listPending(owner, pageSize);
         if (!batch.length) break;
         throwIfAborted(signal);
-        const result = await withAbortDeadline(signal, RETRY_MS, (request) =>
-          remote.push(owner, batch, request),
+        const result = await withAbortDeadline(
+          signal,
+          requestTimeoutMs,
+          (request) => remote.push(owner, batch, request),
         );
         throwIfAborted(signal);
         const batchOpIds = batch.map(({ opId }) => opId);
@@ -186,47 +225,113 @@ export function createProgressSync({
         }
       }
 
-      for (const kind of PROGRESS_KINDS) {
+      const pullController = new AbortController();
+      const abortPull = () => pullController.abort(signal.reason);
+      if (signal.aborted) {
+        abortPull();
+      } else {
+        signal.addEventListener("abort", abortPull, { once: true });
+      }
+      let nextKindIndex = 0;
+      let firstPullError: unknown;
+      let hasPullError = false;
+
+      async function pullWorker() {
         while (true) {
-          throwIfAborted(signal);
-          const cursor = await store.getCursor(owner, kind);
-          throwIfAborted(signal);
-          const page = await withAbortDeadline(signal, RETRY_MS, (request) =>
-            remote.pull(owner, kind, cursor, pageSize, request),
-          );
-          throwIfAborted(signal);
-          if (!page.length) break;
-          assertPage(owner, kind, cursor, page, pageSize);
-          if (await store.applyPulledPage(owner, kind, cursor, page)) {
-            changed = true;
-            if (page.length < pageSize) break;
+          if (pullController.signal.aborted) return;
+          const index = nextKindIndex;
+          if (index >= PROGRESS_KINDS.length) return;
+          nextKindIndex = index + 1;
+          const kind = PROGRESS_KINDS[index];
+          try {
+            while (true) {
+              throwIfAborted(pullController.signal);
+              if (isHidden()) {
+                throw new DOMException("Aborted", "AbortError");
+              }
+              const cursor = await store.getCursor(owner, kind);
+              throwIfAborted(pullController.signal);
+              if (isHidden()) {
+                throw new DOMException("Aborted", "AbortError");
+              }
+              const page = await withAbortDeadline(
+                pullController.signal,
+                requestTimeoutMs,
+                (request) =>
+                  remote.pull(owner, kind, cursor, pageSize, request),
+              );
+              throwIfAborted(pullController.signal);
+              if (!page.length) break;
+              assertPage(owner, kind, cursor, page, pageSize);
+              if (await store.applyPulledPage(owner, kind, cursor, page)) {
+                changed = true;
+                if (page.length < pageSize) break;
+              }
+            }
+          } catch (error) {
+            if (!hasPullError) {
+              hasPullError = true;
+              firstPullError = error;
+              pullController.abort(error);
+            }
+            return;
           }
         }
       }
+
+      try {
+        const workerCount = Math.min(
+          resolvedPullConcurrency,
+          PROGRESS_KINDS.length,
+        );
+        await Promise.all(
+          Array.from({ length: workerCount }, () => pullWorker()),
+        );
+      } finally {
+        signal.removeEventListener("abort", abortPull);
+      }
+      if (hasPullError) throw firstPullError;
+      throwIfAborted(signal);
     } finally {
-      if (changed && !signal.aborted) onChange?.();
+      // Notify UI whenever at least one page was already committed, even if aborted later.
+      if (changed) onChange?.();
     }
     if (!signal.aborted && !pushIncomplete) onComplete?.();
   }
 
   function syncNow(): Promise<void> {
-    if (stopped || !owner || owner === GUEST_OWNER || !online())
+    if (stopped || !owner || owner === GUEST_OWNER || !online() || isHidden())
       return Promise.resolve();
     if (inFlight) {
       if (!inFlight.controller.signal.aborted) return inFlight.promise;
       return inFlight.promise.catch(() => {}).then(syncNow);
     }
     const controller = new AbortController();
-    const promise = run(controller.signal).finally(() => {
-      inFlight = undefined;
-    });
+    const flushDirtyFollowUp = () => {
+      if (dirtyAfterPush && !stopped && !isHidden() && online()) {
+        dirtyAfterPush = false;
+        tick();
+      }
+    };
+    const promise = run(controller.signal).then(
+      () => {
+        inFlight = undefined;
+        flushDirtyFollowUp();
+      },
+      (error) => {
+        inFlight = undefined;
+        flushDirtyFollowUp();
+        throw error;
+      },
+    );
     inFlight = { controller, promise };
     return promise;
   }
 
   function tick() {
+    if (stopped || isHidden() || !online()) return;
     void syncNow().catch((error) => {
-      if (timer !== undefined && online() && error?.name !== "AbortError")
+      if (!stopped && !isHidden() && online() && error?.name !== "AbortError")
         onError?.(error);
     });
   }
@@ -235,22 +340,68 @@ export function createProgressSync({
     inFlight?.controller.abort();
   }
 
+  function notifyLocalMutation() {
+    if (stopped || !owner || owner === GUEST_OWNER) return;
+    if (inFlight) {
+      dirtyAfterPush = true;
+      clearMutationTimer();
+      return;
+    }
+    clearMutationTimer();
+    mutationTimer = setTimeout(() => {
+      mutationTimer = undefined;
+      if (stopped) return;
+      if (inFlight) {
+        dirtyAfterPush = true;
+        return;
+      }
+      tick();
+    }, mutationDebounceMs);
+  }
+
+  function handleVisibilityChange() {
+    if (stopped || !started) return;
+    if (isHidden()) {
+      stopBackgroundTimer();
+      clearMutationTimer();
+      cancel();
+    } else {
+      startBackgroundTimer();
+      tick();
+    }
+  }
+
   return {
     syncNow,
+    notifyLocalMutation,
     start() {
-      if (timer !== undefined || !owner || owner === GUEST_OWNER) return;
+      if (started || !owner || owner === GUEST_OWNER) return;
       stopped = false;
+      started = true;
       globalThis.window?.addEventListener("online", tick);
       globalThis.window?.addEventListener("offline", cancel);
-      timer = setInterval(tick, RETRY_MS);
-      tick();
+      if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+      }
+      if (!isHidden()) {
+        startBackgroundTimer();
+        tick();
+      }
     },
     stop() {
       stopped = true;
-      clearInterval(timer);
-      timer = undefined;
+      started = false;
+      dirtyAfterPush = false;
+      stopBackgroundTimer();
+      clearMutationTimer();
       globalThis.window?.removeEventListener("online", tick);
       globalThis.window?.removeEventListener("offline", cancel);
+      if (typeof document !== "undefined") {
+        document.removeEventListener(
+          "visibilitychange",
+          handleVisibilityChange,
+        );
+      }
       cancel();
       return inFlight?.promise.catch(() => {}) ?? Promise.resolve();
     },

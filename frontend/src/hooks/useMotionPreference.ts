@@ -1,16 +1,24 @@
 import {
   type MotionMode,
   type MotionPreference,
+  type QualityPreference,
+  type QualityTier,
   parseMotionPreference,
+  parseQualityPreference,
   resolveMotionMode,
+  resolveQualityTier,
 } from "@/core/motion";
+import { MAX_AUTO_QUALITY_STEP } from "@/scene/qualityTier";
 import { useSyncExternalStore } from "react";
 
-export type { MotionMode, MotionPreference };
+export type { MotionMode, MotionPreference, QualityPreference, QualityTier };
 
 export interface MotionSnapshot {
   preference: MotionPreference;
   mode: MotionMode;
+  qualityPreference: QualityPreference;
+  qualityTier: QualityTier;
+  autoStep: number;
   osReduced: boolean;
   webglSupported: boolean | null;
   lowPerf: boolean;
@@ -18,15 +26,23 @@ export interface MotionSnapshot {
 
 export interface MotionState extends MotionSnapshot {
   setPreference: (preference: MotionPreference) => void;
+  setQualityPreference: (qualityPreference: QualityPreference) => void;
   markLowPerf: () => void;
+  stepDownQualityTier: () => void;
 }
 
 const STORAGE_KEY = "jlpt:motionPreference";
+const QUALITY_STORAGE_KEY = "jlpt:corridorQuality";
+const LEGACY_QUALITY_STORAGE_KEY = "jlpt:qualityPreference";
 const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
+const MOBILE_QUERY = "(max-width: 767px), (pointer: coarse)";
 
 const SERVER_SNAPSHOT: MotionSnapshot = {
   preference: "auto",
   mode: "static",
+  qualityPreference: "auto",
+  qualityTier: "static2d",
+  autoStep: 0,
   osReduced: false,
   webglSupported: null,
   lowPerf: false,
@@ -36,17 +52,52 @@ const listeners = new Set<() => void>();
 let initialized = false;
 let snapshot: MotionSnapshot = SERVER_SNAPSHOT;
 
-function readStoredPreference(): MotionPreference {
+function readStoredPreferences(): {
+  preference: MotionPreference;
+  qualityPreference: QualityPreference;
+} {
   try {
-    return parseMotionPreference(window.localStorage.getItem(STORAGE_KEY));
+    const rawMotion = window.localStorage.getItem(STORAGE_KEY);
+    const preference = parseMotionPreference(rawMotion);
+
+    const rawQuality = window.localStorage.getItem(QUALITY_STORAGE_KEY);
+    if (rawQuality !== null) {
+      return {
+        preference,
+        qualityPreference: parseQualityPreference(rawQuality),
+      };
+    }
+
+    const rawLegacyQuality = window.localStorage.getItem(
+      LEGACY_QUALITY_STORAGE_KEY,
+    );
+    if (rawLegacyQuality !== null) {
+      return {
+        preference,
+        qualityPreference: parseQualityPreference(rawLegacyQuality),
+      };
+    }
+
+    return {
+      preference,
+      qualityPreference: "auto",
+    };
   } catch {
-    return "auto";
+    return { preference: "auto", qualityPreference: "auto" };
   }
 }
 
-function writeStoredPreference(preference: MotionPreference): void {
+function writeMotionPreference(preference: MotionPreference): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, preference);
+  } catch {
+    // Ignore storage quota or private browsing errors.
+  }
+}
+
+function writeQualityPreference(qualityPreference: QualityPreference): void {
+  try {
+    window.localStorage.setItem(QUALITY_STORAGE_KEY, qualityPreference);
   } catch {
     // Ignore storage quota or private browsing errors.
   }
@@ -64,6 +115,34 @@ function readOsReduced(): boolean {
   }
 }
 
+export function readIsMobileDevice(): boolean {
+  if (import.meta.env.VITE_ASSET_TIER === "mobile") {
+    return true;
+  }
+  try {
+    return (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia(MOBILE_QUERY).matches
+    );
+  } catch {
+    return false;
+  }
+}
+
+function readDeviceMemoryGb(): number | undefined {
+  try {
+    if (typeof navigator === "undefined") return undefined;
+    const raw = (navigator as Navigator & { deviceMemory?: unknown })
+      .deviceMemory;
+    return typeof raw === "number" && Number.isFinite(raw) && raw > 0
+      ? raw
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Probe WebGL once without logging console errors in headless or SSR runtimes. */
 function probeWebGLSupport(): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") {
@@ -74,11 +153,13 @@ function probeWebGLSupport(): boolean {
   }
   try {
     const canvas = document.createElement("canvas");
-    const attrs: WebGLContextAttributes = {
+    const preferredAttrs: WebGLContextAttributes = {
       failIfMajorPerformanceCaveat: true,
       powerPreference: "default",
     };
-    const gl = canvas.getContext("webgl2", attrs);
+    const gl =
+      canvas.getContext("webgl2", preferredAttrs) ??
+      canvas.getContext("webgl2", { powerPreference: "default" });
     if (!gl) return false;
     // Release the probe context immediately to preserve WebView context limits.
     gl.getExtension("WEBGL_lose_context")?.loseContext();
@@ -88,19 +169,31 @@ function probeWebGLSupport(): boolean {
   }
 }
 
-function syncDocumentClass(mode: MotionMode): void {
+function syncDocumentAttributes(
+  mode: MotionMode,
+  qualityTier: QualityTier,
+  preference: MotionPreference,
+): void {
   if (typeof document === "undefined") return;
   document.documentElement.classList.toggle(
     "reduce-motion",
     mode === "reduced",
   );
+  document.documentElement.dataset.qualityTier = qualityTier;
+  if (preference === "full") {
+    document.documentElement.dataset.motionOverride = "full";
+  } else {
+    delete document.documentElement.dataset.motionOverride;
+  }
 }
 
 function buildSnapshot(
   preference: MotionPreference,
+  qualityPreference: QualityPreference,
   osReduced: boolean,
   webglSupported: boolean | null,
   lowPerf: boolean,
+  autoStep: number,
 ): MotionSnapshot {
   const mode = resolveMotionMode({
     preference,
@@ -108,13 +201,36 @@ function buildSnapshot(
     webglSupported,
     lowPerf,
   });
-  return { preference, mode, osReduced, webglSupported, lowPerf };
+  const qualityTier = resolveQualityTier({
+    qualityPreference,
+    osReduced,
+    webglSupported,
+    lowPerf,
+    motionReduced: preference === "reduced",
+    motionOverrideFull: preference === "full",
+    isMobile: readIsMobileDevice(),
+    deviceMemoryGb: readDeviceMemoryGb(),
+    autoStep,
+  });
+  return {
+    preference,
+    mode,
+    qualityPreference,
+    qualityTier,
+    autoStep,
+    osReduced,
+    webglSupported,
+    lowPerf,
+  };
 }
 
 function updateSnapshot(next: MotionSnapshot): void {
   if (
     snapshot.preference === next.preference &&
     snapshot.mode === next.mode &&
+    snapshot.qualityPreference === next.qualityPreference &&
+    snapshot.qualityTier === next.qualityTier &&
+    snapshot.autoStep === next.autoStep &&
     snapshot.osReduced === next.osReduced &&
     snapshot.webglSupported === next.webglSupported &&
     snapshot.lowPerf === next.lowPerf
@@ -122,7 +238,7 @@ function updateSnapshot(next: MotionSnapshot): void {
     return;
   }
   snapshot = next;
-  syncDocumentClass(next.mode);
+  syncDocumentAttributes(next.mode, next.qualityTier, next.preference);
   for (const listener of listeners) listener();
 }
 
@@ -130,10 +246,21 @@ function ensureInitialized(): void {
   if (initialized || typeof window === "undefined") return;
   initialized = true;
 
-  const preference = readStoredPreference();
+  const { preference, qualityPreference } = readStoredPreferences();
   const osReduced = readOsReduced();
-  snapshot = buildSnapshot(preference, osReduced, null, false);
-  syncDocumentClass(snapshot.mode);
+  snapshot = buildSnapshot(
+    preference,
+    qualityPreference,
+    osReduced,
+    null,
+    false,
+    0,
+  );
+  syncDocumentAttributes(
+    snapshot.mode,
+    snapshot.qualityTier,
+    snapshot.preference,
+  );
 
   try {
     if (typeof window.matchMedia === "function") {
@@ -142,9 +269,11 @@ function ensureInitialized(): void {
         updateSnapshot(
           buildSnapshot(
             snapshot.preference,
+            snapshot.qualityPreference,
             event.matches,
             snapshot.webglSupported,
             snapshot.lowPerf,
+            snapshot.autoStep,
           ),
         );
       };
@@ -153,22 +282,58 @@ function ensureInitialized(): void {
       } else if (typeof mql.addListener === "function") {
         mql.addListener(onMediaChange);
       }
+
+      const mobileMql = window.matchMedia(MOBILE_QUERY);
+      const onMobileChange = () => {
+        updateSnapshot(
+          buildSnapshot(
+            snapshot.preference,
+            snapshot.qualityPreference,
+            snapshot.osReduced,
+            snapshot.webglSupported,
+            snapshot.lowPerf,
+            snapshot.autoStep,
+          ),
+        );
+      };
+      if (typeof mobileMql.addEventListener === "function") {
+        mobileMql.addEventListener("change", onMobileChange);
+      } else if (typeof mobileMql.addListener === "function") {
+        mobileMql.addListener(onMobileChange);
+      }
     }
   } catch {
     // Ignore unsupported matchMedia listeners.
   }
 
   window.addEventListener("storage", (event) => {
-    if (event.key !== STORAGE_KEY) return;
-    const nextPref = parseMotionPreference(event.newValue);
-    updateSnapshot(
-      buildSnapshot(
-        nextPref,
-        snapshot.osReduced,
-        snapshot.webglSupported,
-        snapshot.lowPerf,
-      ),
-    );
+    if (event.key === QUALITY_STORAGE_KEY) {
+      const nextQuality = parseQualityPreference(event.newValue);
+      updateSnapshot(
+        buildSnapshot(
+          snapshot.preference,
+          nextQuality,
+          snapshot.osReduced,
+          snapshot.webglSupported,
+          false,
+          0,
+        ),
+      );
+      return;
+    }
+    if (event.key === STORAGE_KEY) {
+      const nextPref = parseMotionPreference(event.newValue);
+      updateSnapshot(
+        buildSnapshot(
+          nextPref,
+          snapshot.qualityPreference,
+          snapshot.osReduced,
+          snapshot.webglSupported,
+          snapshot.lowPerf,
+          snapshot.autoStep,
+        ),
+      );
+    }
   });
 }
 
@@ -191,13 +356,33 @@ function getServerSnapshot(): MotionSnapshot {
 
 export function setMotionPreference(preference: MotionPreference): void {
   ensureInitialized();
-  writeStoredPreference(preference);
+  writeMotionPreference(preference);
+  const resetPerf = preference === "full";
   updateSnapshot(
     buildSnapshot(
       preference,
+      snapshot.qualityPreference,
       snapshot.osReduced,
       snapshot.webglSupported,
-      snapshot.lowPerf,
+      resetPerf ? false : snapshot.lowPerf,
+      resetPerf ? 0 : snapshot.autoStep,
+    ),
+  );
+}
+
+export function setQualityPreference(
+  qualityPreference: QualityPreference,
+): void {
+  ensureInitialized();
+  writeQualityPreference(qualityPreference);
+  updateSnapshot(
+    buildSnapshot(
+      snapshot.preference,
+      qualityPreference,
+      snapshot.osReduced,
+      snapshot.webglSupported,
+      false,
+      0,
     ),
   );
 }
@@ -208,9 +393,29 @@ export function markMotionLowPerf(): void {
   updateSnapshot(
     buildSnapshot(
       snapshot.preference,
+      snapshot.qualityPreference,
       snapshot.osReduced,
       snapshot.webglSupported,
       true,
+      snapshot.autoStep,
+    ),
+  );
+}
+
+export function stepDownQualityTier(): void {
+  ensureInitialized();
+  if (snapshot.qualityPreference !== "auto") return;
+  if (snapshot.qualityTier === "static2d" && snapshot.lowPerf) return;
+  const nextStep = Math.min(MAX_AUTO_QUALITY_STEP, snapshot.autoStep + 1);
+  const nextLowPerf = snapshot.lowPerf || nextStep >= MAX_AUTO_QUALITY_STEP;
+  updateSnapshot(
+    buildSnapshot(
+      snapshot.preference,
+      snapshot.qualityPreference,
+      snapshot.osReduced,
+      snapshot.webglSupported,
+      nextLowPerf,
+      nextStep,
     ),
   );
 }
@@ -221,9 +426,11 @@ export function checkMotionWebGL(): void {
   updateSnapshot(
     buildSnapshot(
       snapshot.preference,
+      snapshot.qualityPreference,
       snapshot.osReduced,
       probeWebGLSupport(),
       snapshot.lowPerf,
+      snapshot.autoStep,
     ),
   );
 }
@@ -237,6 +444,8 @@ export function useMotionPreference(): MotionState {
   return {
     ...current,
     setPreference: setMotionPreference,
+    setQualityPreference,
     markLowPerf: markMotionLowPerf,
+    stepDownQualityTier,
   };
 }

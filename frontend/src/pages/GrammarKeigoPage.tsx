@@ -97,7 +97,7 @@ export default function GrammarKeigoPage() {
       data-ocid="grammar_keigo.page"
       className="mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-14"
     >
-      <header className="max-w-2xl space-y-3">
+      <header className="washi-header-panel max-w-2xl space-y-3 p-5 md:p-6">
         <p className="flex items-center gap-2 text-sm font-medium text-primary">
           <span className="font-jp text-lg" lang="ja">
             敬語
@@ -151,7 +151,7 @@ export default function GrammarKeigoPage() {
       </div>
 
       <p
-        className="mt-3 text-sm text-muted-foreground tabular-nums"
+        className="washi-floating-pill mt-3 inline-flex rounded-full px-3.5 py-1 text-sm text-foreground tabular-nums"
         aria-live="polite"
       >
         Hiển thị {filtered.length} / {keigo.length} mục
@@ -211,7 +211,7 @@ export default function GrammarKeigoPage() {
               <div className="mt-4 overflow-hidden rounded-lg border border-border">
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                    <TableRow className="bg-muted hover:bg-muted">
                       <TableHead className="w-32 whitespace-normal sm:w-48">
                         Phân loại
                       </TableHead>
@@ -267,7 +267,7 @@ export default function GrammarKeigoPage() {
               )}
 
               {(entry.exampleJa.trim() || entry.exampleVi.trim()) && (
-                <div className="mt-4 rounded-lg bg-muted/40 px-4 py-3">
+                <div className="washi-subtle-panel mt-4 rounded-lg border px-4 py-3">
                   {entry.exampleJa.trim() && (
                     <p
                       lang="ja"

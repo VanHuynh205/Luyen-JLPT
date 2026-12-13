@@ -158,6 +158,7 @@ test.describe("Epic 10: KanjiVG Strokes, Personal Mnemonics, Offline Handwriting
       .click();
     const canvas = page.getByTestId("kanji.genkoyoshi.canvas");
     await expect(canvas).toBeVisible();
+    await canvas.scrollIntoViewIfNeeded();
 
     const box = await canvas.boundingBox();
     if (!box) throw new Error("Canvas bounding box missing");

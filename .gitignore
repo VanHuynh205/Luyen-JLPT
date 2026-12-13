@@ -22,3 +22,6 @@ graphify-out/
 /infra/content/n3/
 /infra/extensions-dist/personal/
 /frontend/.vite-dist-inventory.json
+infra/assets/3d/trials/
+infra/assets/3d/**/*.blend
+infra/assets/3d/**/*.blend[0-9]*

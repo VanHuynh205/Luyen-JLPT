@@ -48,7 +48,7 @@ const BASE_LINK_CLASS =
 const ACTIVE_LINK_CLASS =
   "border-primary bg-primary text-primary-foreground shadow-subtle";
 const INACTIVE_LINK_CLASS =
-  "border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-secondary/60 hover:text-foreground";
+  "border-border bg-card text-foreground hover:border-primary/50 hover:bg-secondary hover:text-secondary-foreground";
 const COUNT_BADGE_CLASS =
   "rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground group-aria-[current=page]:bg-primary-foreground/20 group-aria-[current=page]:text-primary-foreground";
 
