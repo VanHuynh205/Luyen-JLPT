@@ -304,6 +304,15 @@ test("walkthrough: Home -> Vocab (3 stable flashcard flips) -> continuous walk G
   // Flip 3 flashcards consecutively and verify camera, header, and card geometry stay rock-solid.
   const card = page.locator('[data-ocid="flashcard.card"]');
   await expect(card).toBeVisible();
+  const mainStage = page.locator("main.corridor-content-stage");
+  await expect(mainStage).toHaveAttribute("data-corridor-travel", "idle");
+  await expect(mainStage).toHaveCSS("transform", "none");
+  await expect(mainStage).toHaveCSS("opacity", "1");
+  const pageTransition = mainStage
+    .locator("[data-transition-direction]")
+    .first();
+  await expect(pageTransition).toHaveCSS("transform", "none");
+  await expect(pageTransition).toHaveCSS("opacity", "1");
   const readDocBox = async () =>
     card.evaluate((el) => {
       const r = el.getBoundingClientRect();
