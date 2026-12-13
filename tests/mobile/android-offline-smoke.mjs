@@ -134,6 +134,12 @@ try {
   shell("am", "start", "-W", "-n", `${id}/.MainActivity`);
   await waitForUi((xml) => {
     if (xml.includes(expectedHeading)) return true;
+    if (
+      xml.includes("Chế độ hiển thị mặc định 3D") &&
+      tapNode(xml, (node) => /(?:text|content-desc)="Để sau"/.test(node))
+    ) {
+      return false;
+    }
     const foundStart = tapNode(xml, (node) =>
       /(?:text|content-desc)="Bắt đầu học"/.test(node),
     );
@@ -146,10 +152,11 @@ try {
     }
     return false;
   }, `the ${profile} N4 vocabulary heading (${expectedHeading}) after tapping Bắt đầu học`);
-  if (!uiDump().includes(card.word)) {
+  await waitForUi((xml) => {
+    if (xml.includes(card.word)) return true;
     scrollDown();
-    await waitForUi((xml) => xml.includes(card.word), `the first N4 card (${card.word})`);
-  }
+    return false;
+  }, `the first N4 card (${card.word})`);
   console.log(
     `PASS Android offline smoke (${profile}): fresh install loaded "${expectedHeading}" and N4 card ${card.word} in airplane mode.`,
   );

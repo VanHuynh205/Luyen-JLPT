@@ -1,4 +1,5 @@
 import { completeNativeSignIn } from "@/adapters/auth/client";
+import { useAuth } from "@/adapters/auth/session";
 import { db } from "@/adapters/local-store/db";
 import { listenForAppDeepLinks } from "@/adapters/native/deepLinkDispatcher";
 import { syncLocalStudyReminder } from "@/adapters/native/localNotifications";
@@ -415,8 +416,9 @@ declare module "@tanstack/react-router" {
 }
 
 export default function App() {
+  const { authReady } = useAuth();
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!isTauri() || !authReady) return;
     // Skip deep-link listener inside the isolated quick-lookup window (denies deep-link:allow-get-current).
     if (isQuickLookupOverlayWindow()) {
       return;
@@ -475,6 +477,6 @@ export default function App() {
       active = false;
       cleanup?.();
     };
-  }, []);
+  }, [authReady]);
   return <RouterProvider router={router} />;
 }

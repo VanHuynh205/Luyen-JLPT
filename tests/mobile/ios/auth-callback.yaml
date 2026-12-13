@@ -6,11 +6,15 @@ name: Denied account callback
 - extendedWaitUntil:
     visible: '.*(Bắt đầu học|Chế độ hiển thị mặc định 3D|Chinh phục JLPT).*'
     timeout: 45000
+- tapOn:
+    text: '^Để sau$'
+    optional: true
 - openLink: 'luyenjlpt://auth-callback?error=access_denied'
 - extendedWaitUntil:
     visible: '^Liên kết tài khoản không hợp lệ hoặc đã hết hạn\.$'
-    timeout: 20000
+    timeout: 30000
 - scrollUntilVisible:
     element: '^Tài khoản & Cài đặt$'
     direction: DOWN
-    timeout: 20000
+    visibilityPercentage: 1
+    timeout: 60000

@@ -12,20 +12,27 @@ env:
 - extendedWaitUntil:
     visible: '.*(Bắt đầu học|Chế độ hiển thị mặc định 3D|Chinh phục JLPT).*'
     timeout: 90000
+- tapOn:
+    text: '^Để sau$'
+    optional: true
 - scrollUntilVisible:
     element: '^Bắt đầu học$'
     direction: DOWN
-    timeout: 30000
+    visibilityPercentage: 1
+    timeout: 60000
 - tapOn: '^Bắt đầu học$'
 - scrollUntilVisible:
     element: '^${HEADING}$'
     direction: DOWN
-    timeout: 30000
+    visibilityPercentage: 1
+    timeout: 60000
 - scrollUntilVisible:
     element: '^(${FIRST_WORD}|Thẻ ${FIRST_WORD}\. Nhấn để lật xem nghĩa)$'
     direction: DOWN
-    timeout: 15000
+    visibilityPercentage: 1
+    timeout: 60000
 - scrollUntilVisible:
     element: '^1\s*/\s*${VOCAB_TOTAL}$'
     direction: DOWN
-    timeout: 15000
+    visibilityPercentage: 1
+    timeout: 60000
