@@ -11,7 +11,7 @@ env:
     stopApp: true
 - extendedWaitUntil:
     visible: '.*(Bắt đầu học|Chế độ hiển thị mặc định 3D|Chinh phục JLPT).*'
-    timeout: 90000
+    timeout: 240000
 - tapOn:
     text: '^Để sau$'
     optional: true

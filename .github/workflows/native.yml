@@ -144,7 +144,7 @@ jobs:
           $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
           New-Item -Path $key -Force | Out-Null
           New-ItemProperty -LiteralPath $key -Name 'luyen-jlpt-desktop.exe' -PropertyType String -Force `
-            -Value '--remote-debugging-port=0 --proxy-server=127.0.0.1:9 --proxy-bypass-list=<-loopback>;tauri.localhost;ipc.localhost' | Out-Null
+            -Value '--remote-debugging-port=0 --disable-webgl --proxy-server=127.0.0.1:9 --proxy-bypass-list=<-loopback>;tauri.localhost;ipc.localhost' | Out-Null
       - name: Install and check the Windows bundle
         shell: pwsh
         run: ./tests/desktop/ci-smoke.ps1

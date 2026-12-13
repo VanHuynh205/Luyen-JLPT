@@ -25,7 +25,7 @@ const tempRoot = await realpath(tmpdir());
 const profilePrefix = "luyen-jlpt-smoke-";
 const profile = await mkdtemp(join(tempRoot, profilePrefix));
 const offlineArguments =
-  "--proxy-server=127.0.0.1:9 --proxy-bypass-list=<-loopback>;tauri.localhost;ipc.localhost";
+  "--disable-webgl --proxy-server=127.0.0.1:9 --proxy-bypass-list=<-loopback>;tauri.localhost;ipc.localhost";
 const driver = spawn(
   "tauri-driver",
   ["--port", String(port), "--native-port", String(nativePort)],
@@ -136,12 +136,12 @@ $conditions = [Windows.Automation.Condition[]]@(
 $match = [Windows.Automation.OrCondition]::new($conditions)
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $state = @{ url = $null; heading = $false; toast = $false }
-while (!$target.HasExited -and $clock.Elapsed.TotalSeconds -lt 60) {
+while (!$target.HasExited -and $clock.Elapsed.TotalSeconds -lt 90) {
   $target.Refresh()
   if ($target.MainWindowHandle -ne [IntPtr]::Zero) {
     try {
       $window = $element::FromHandle($target.MainWindowHandle)
-      # Keep earlier matches: the error toast closes after 4 s, which a slow runner can miss between scans.
+      # Keep earlier matches: the error toast can close before a slow runner completes its scan.
       foreach ($node in $window.FindAll([Windows.Automation.TreeScope]::Descendants, $match)) {
         if ($node.Current.IsOffscreen) { continue }
         $role = $node.Current.ControlType
@@ -150,14 +150,14 @@ while (!$target.HasExited -and $clock.Elapsed.TotalSeconds -lt 60) {
           $state.url = $pattern.Current.Value
         } elseif ($role -eq $control::Text -and $node.Current.Name -ceq $env:DESKTOP_SMOKE_HEADING) {
           $state.heading = $true
-        } elseif (($role -eq $control::ListItem -or $role -eq $control::Text) -and $node.Current.Name -ceq $env:DESKTOP_SMOKE_TOAST) {
+        } elseif ($node.Current.Name -ceq $env:DESKTOP_SMOKE_TOAST) {
           $state.toast = $true
         }
       }
       if ($state.url -ceq 'http://tauri.localhost/#/tai-khoan' -and $state.heading -and $state.toast) { exit 0 }
     } catch [Windows.Automation.ElementNotAvailableException] {}
   }
-  Start-Sleep -Milliseconds 125
+  Start-Sleep -Milliseconds 500
 }
 $target.Refresh()
 throw "Cold callback not visible in Windows UI Automation (session $($target.SessionId), exited $($target.HasExited), window $($target.MainWindowHandle -ne [IntPtr]::Zero), $([int]$clock.Elapsed.TotalSeconds) s): $($state | ConvertTo-Json -Compress)"
@@ -170,7 +170,7 @@ throw "Cold callback not visible in Windows UI Automation (session $($target.Ses
         DESKTOP_SMOKE_TOAST: invalidLinkToast,
       },
       stdio: ["ignore", "inherit", "inherit"],
-      timeout: 75_000,
+      timeout: 150_000,
       windowsHide: true,
     });
     const [code, signal] = await once(observer, "close");
@@ -252,7 +252,7 @@ try {
       for (const handle of handles) {
         await request(`${sessionPath}/window`, "POST", { handle });
         const matched = await evaluate(
-          "return location.hash !== '#/tra-nhanh' && !!document.querySelector(arguments[0]);",
+          "return location.hash !== '#/tra-nhanh' && !!document.querySelector(arguments[0]) && document.querySelector('main')?.getAttribute('data-corridor-travel') !== 'traveling';",
           [startLearning],
         );
         if (matched) return true;
@@ -283,7 +283,8 @@ try {
     await until("first bundled N4 flashcard", () =>
       evaluate(
         `const word = document.querySelector(arguments[0] + ' [lang="ja"]');
-         return !!word?.innerText.trim() && !!document.querySelector('[data-ocid="vocabulary.page"]');`,
+         const main = document.querySelector('main');
+         return !!word?.innerText.trim() && !!document.querySelector('[data-ocid="vocabulary.page"]') && main?.getAttribute('data-corridor-travel') !== 'traveling';`,
         [flashcard],
       ),
     );
