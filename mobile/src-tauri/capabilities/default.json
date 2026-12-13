@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "mobile-main",
   "description": "Version and OAuth callback permissions for the bundled UI.",
-  "platforms": ["android", "iOS"],
+  "platforms": ["android"],
   "local": true,
   "windows": ["main"],
   "permissions": [

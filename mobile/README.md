@@ -4,7 +4,7 @@ Android dùng ID `vn.luyenjlpt.app`, hỗ trợ Android 8.0 (API 26) trở lên.
 
 ## Dựng Android
 
-Kênh phát trực tiếp giữ ID `vn.luyenjlpt.app`. Bản thử cũ dùng `.mobile` là ứng dụng khác: không gỡ nếu còn tiến độ chưa đồng bộ. Khi chuyển ID, sinh lại project Android/iOS trong checkout sạch để Gradle và Xcode không giữ namespace cũ.
+Kênh phát trực tiếp giữ ID `vn.luyenjlpt.app`. Bản thử cũ dùng `.mobile` là ứng dụng khác: không gỡ nếu còn tiến độ chưa đồng bộ. Khi chuyển ID, sinh lại project Android trong checkout sạch để Gradle không giữ namespace cũ.
 
 Từ root, cài dependency của workspace và build frontend với tier mobile (`VITE_ASSET_TIER=mobile pnpm --filter @luyen/frontend build`, đồng thời được cấu hình tự động trong `build.beforeBuildCommand` của `mobile/src-tauri/tauri.conf.json` để lược texture 2K desktop-only và kiểm tra bằng `node infra/scripts/src/verify-3d-assets.mjs --check-dist --mobile`). Sau đó:
 
@@ -21,7 +21,7 @@ pnpm exec tauri android build --ci --apk --debug --target x86_64
 
 CLI phải là `2.12.6`; CI dùng Rust `1.100.0`. Thêm target `x86_64-linux-android` cho emulator x86_64 và `aarch64-linux-android` cho máy ARM64. Runner dùng JDK 21, SDK `platforms;android-37.0`, Platform Tools, Build Tools `37.0.0` và NDK `29.0.14206865`. Đặt `JAVA_HOME`, `ANDROID_HOME` (hoặc `ANDROID_SDK_ROOT`) và `NDK_HOME`. Cài thêm system image/API để chạy emulator. Trên Windows, Tauri cần quyền tạo symbolic link khi sinh APK; nếu host không có quyền này, dùng runner Linux.
 
-`android init` tạo `mobile/src-tauri/gen/android/`. Chạy `tauri icon` sau `init` để sinh icon Rust và cập nhật resource của project đã sinh. Git bỏ qua `gen/android`, `gen/apple`, schema và icon sinh ra; giữ `Cargo.lock`. Đầu ra APK nằm dưới `mobile/src-tauri/gen/android/app/build/outputs/apk/`.
+`android init` tạo `mobile/src-tauri/gen/android/`. Chạy `tauri icon` sau `init` để sinh icon Rust và cập nhật resource của project đã sinh. Git bỏ qua `gen/android`, schema và icon sinh ra; giữ `Cargo.lock`. Đầu ra APK nằm dưới `mobile/src-tauri/gen/android/app/build/outputs/apk/`.
 
 Từ root, chạy `node tests/mobile/android-offline-smoke.mjs <debug.apk> --required` trên emulator API 34+ đã mở khóa, chưa cài app. Smoke test cài APK, bật chế độ máy bay và tắt Wi-Fi trước lần mở đầu tiên, rồi dùng UI Automator để mở Từ vựng và kiểm tra từ đầu tiên của gói N4. Script gỡ APK thử và khôi phục cài đặt mạng sau khi chạy. Khi không có APK, `adb` hoặc emulator, chạy không có `--required` sẽ in `SKIP`. Dùng `ANDROID_SERIAL` để chọn emulator khi có nhiều thiết bị.
 
@@ -53,7 +53,3 @@ Chỉ ký khi `ANDROID_RELEASE_SIGNING_ENABLED=true`. Release job phải cấp `
 Mỗi release tăng `version` trong `src-tauri/tauri.conf.json`, dùng `X.Y.Z` với `Y` và `Z` dưới 1000. Để `versionCode` và `autoIncrementVersionCode` unset. CLI Android tính `X × 1_000_000 + Y × 1_000 + Z`; `0.1.0` tương ứng `1000`. Frontend lấy phiên bản cài đặt bằng `getVersion()`. `node mobile/scripts/android-release.mjs version` in contract dự kiến; `check` đối chiếu versionCode, versionName, application ID và min SDK trong APK. `metadata` chỉ in JSON sau khi manifest và chữ ký của APK đều qua kiểm tra.
 
 Đăng hai file vào GitHub Release tag `vX.Y.Z` của `VanHuynh205/Luyen-JLPT`. `android-latest.json` chứa `version`, `versionCode`, `url`; `url` trỏ tới `https://github.com/VanHuynh205/Luyen-JLPT/releases/download/vX.Y.Z/Luyen-JLPT-android.apk`. App Android đọc metadata từ `https://github.com/VanHuynh205/Luyen-JLPT/releases/latest/download/android-latest.json`. Native ACL giới hạn URL metadata và redirect HTTPS của GitHub Release Assets. Plugin opener giới hạn APK theo tên và repo, OAuth theo endpoint Supabase authorize, cùng các liên kết Giới thiệu. Giữ nguyên keystore để Android cho cài đè.
-
-## iOS
-
-Trên macOS có Xcode, Rust target iOS và toolchain của Tauri, chạy `pnpm exec tauri ios init --ci` từ `mobile/`, rồi `pnpm exec tauri icon app-icon.svg`. Project được sinh vào `mobile/src-tauri/gen/apple/`; deployment target là iOS 15. Chạy smoke test bằng iOS Simulator trước khi thử thiết bị thật. Windows không có lệnh `tauri ios` và không build hoặc ký iOS.

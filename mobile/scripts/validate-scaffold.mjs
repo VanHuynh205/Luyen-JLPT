@@ -10,8 +10,8 @@ const readJson = (url) => JSON.parse(readFileSync(url, "utf8"));
 createMetadata(config);
 if (config.build.frontendDist !== "../../frontend/dist" || config.identifier !== "vn.luyenjlpt.app")
   throw new Error("Unexpected shared frontend path or mobile identifier");
-if (config.bundle.android.minSdkVersion !== 26 || config.bundle.iOS.minimumSystemVersion !== "15.0")
-  throw new Error("Expected Android API 26 and iOS 15 minimums");
+if (config.bundle.android.minSdkVersion !== 26)
+  throw new Error("Expected Android API 26 minimum");
 if (!config.app.windows[0].useHttpsScheme)
   throw new Error("Android asset origin must be secure for Web Crypto pack validation");
 for (const expectedHost of ["auth-callback", "lookup"]) {

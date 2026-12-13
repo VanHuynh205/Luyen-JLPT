@@ -167,9 +167,6 @@ export default function AboutPage() {
             Android: tải bộ cài <code>.apk</code> từ trang phát hành. Chỉ cho
             phép cài từ ứng dụng dùng để mở bộ cài, rồi tắt quyền sau khi cài.
           </p>
-          <p>
-            iOS: dùng iOS Simulator trên macOS để thử. Không có bản App Store.
-          </p>
           <ExternalLink href={nativeReleases}>Mở trang phát hành</ExternalLink>
         </CardContent>
       </Card>

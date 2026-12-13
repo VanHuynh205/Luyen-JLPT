@@ -1,6 +1,6 @@
 # Luyện JLPT N4
 
-Ứng dụng ôn luyện tiếng Nhật trình độ **JLPT N4** bám sát giáo trình **Minna no Nihongo (bài 26–50)**, giao diện hoàn toàn bằng tiếng Việt. Dự án chạy trên **Web**, **Windows Desktop** và **Android** (kèm cấu hình dựng thử trên **iOS Simulator**) từ cùng một mã nguồn frontend, học **ngoại tuyến ngay lần đầu mở** và đồng bộ tiến độ giữa các thiết bị qua tài khoản.
+Ứng dụng ôn luyện tiếng Nhật trình độ **JLPT N4** bám sát giáo trình **Minna no Nihongo (bài 26–50)**, giao diện hoàn toàn bằng tiếng Việt. Dự án chạy trên **Web**, **Windows Desktop** và **Android** từ cùng một mã nguồn frontend, học **ngoại tuyến ngay lần đầu mở** và đồng bộ tiến độ giữa các thiết bị qua tài khoản.
 
 - **Trang phát hành chính thức:** https://github.com/VanHuynh205/Luyen-JLPT/releases/latest
 - **Giấy phép mã nguồn:** GNU Affero General Public License v3.0 ([`LICENSE`](LICENSE))
@@ -30,7 +30,6 @@
 | --- | --- | --- |
 | **Windows (x64)** | [Luyen-JLPT-windows-x64-setup.exe](https://github.com/VanHuynh205/Luyen-JLPT/releases/latest/download/Luyen-JLPT-windows-x64-setup.exe) | Windows 10 trở lên. Tích hợp sẵn WebView2 offline và tự cập nhật đã ký Ed25519. |
 | **Android (ARM64 / x86_64)** | [Luyen-JLPT-android.apk](https://github.com/VanHuynh205/Luyen-JLPT/releases/latest/download/Luyen-JLPT-android.apk) | Android 8.0 (API 26) trở lên. Báo bản mới và mở trang tải trong ứng dụng. |
-| **iOS (Simulator)** | Không phát hành qua App Store | Chỉ dựng bản iOS Simulator (iOS 15+) trên macOS từ mã nguồn. |
 
 ### Hướng dẫn cài đặt nhanh
 
@@ -102,7 +101,7 @@ pnpm e2e:web       # Chạy E2E Playwright (cần chạy: pnpm exec playwright i
 .
 ├── frontend/          # Giao diện React, Vite, Tailwind, 3D scene (dùng chung Web/Desktop/Mobile)
 ├── desktop/           # Vỏ Tauri 2 cho Windows (NSIS, deep link, tự cập nhật)
-├── mobile/            # Vỏ Tauri 2 cho Android và iOS Simulator
+├── mobile/            # Vỏ Tauri 2 cho Android
 ├── backend/           # Cấu hình Supabase, Postgres migrations, Edge Functions & pgTAP tests
 ├── infra/             # Dataset nguồn, nội dung N4 và script đóng gói/kiểm chứng gói học tập
 ├── tests/             # Bộ kiểm thử E2E web (Playwright), desktop smoke và mobile smoke

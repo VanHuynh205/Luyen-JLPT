@@ -116,10 +116,10 @@ test("checks the APK application ID, version and minimum API instead of its name
   ]) assert.throws(() => assertApkBadging(badging.replace(original, replacement), settings), /APK/);
 });
 
-test("opens only the approved About links on Android and iOS", () => {
+test("opens only the approved About links on Android", () => {
   const capability = JSON.parse(readFileSync(new URL("../../mobile/src-tauri/capabilities/default.json", import.meta.url), "utf8"));
   const opener = capability.permissions.find(({ identifier }) => identifier === "opener:allow-open-url");
-  assert.deepEqual(capability.platforms, ["android", "iOS"]);
+  assert.deepEqual(capability.platforms, ["android"]);
   assert.deepEqual(opener.allow.map(({ url }) => url).slice(1), [
     "https://www.edrdg.org/wiki/index.php/KANJIDIC_Project",
     "https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project",

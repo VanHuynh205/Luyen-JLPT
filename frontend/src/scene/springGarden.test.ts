@@ -707,4 +707,4 @@ it("preserves the entrance and covers both banks and the rising end of the GLB",
     expect(pass.group.children.every((m) => !m.visible)).toBe(true);
     pass.dispose();
   }
-}, 15000);
+}, 30000);

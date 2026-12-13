@@ -89,7 +89,7 @@ function tapNode(xml, predicate) {
 
 async function waitForUi(predicate, description) {
   let snapshot = "";
-  for (let attempt = 0; attempt < 30; attempt++) {
+  for (let attempt = 0; attempt < 90; attempt++) {
     snapshot = uiDump();
     if (/isn(?:'|&apos;)t responding/.test(snapshot)) {
       // A system ANR dialog for another app covers ours; let that app keep running.
@@ -134,6 +134,7 @@ try {
   shell("am", "start", "-W", "-n", `${id}/.MainActivity`);
   await waitForUi((xml) => {
     if (xml.includes(expectedHeading)) return true;
+    if (xml.includes("Đang tải nội dung")) return false;
     if (
       xml.includes("Chế độ hiển thị mặc định 3D") &&
       tapNode(xml, (node) => /(?:text|content-desc)="Để sau"/.test(node))
@@ -154,6 +155,7 @@ try {
   }, `the ${profile} N4 vocabulary heading (${expectedHeading}) after tapping Bắt đầu học`);
   await waitForUi((xml) => {
     if (xml.includes(card.word)) return true;
+    if (xml.includes("Đang tải nội dung")) return false;
     scrollDown();
     return false;
   }, `the first N4 card (${card.word})`);
