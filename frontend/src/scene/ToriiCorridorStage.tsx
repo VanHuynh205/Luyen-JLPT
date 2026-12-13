@@ -578,8 +578,10 @@ export function ToriiCorridorStage({
       <div
         className={
           shouldRender3D && canvasReady
-            ? "pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-500"
-            : "pointer-events-none absolute inset-0 z-10 opacity-100 transition-opacity duration-500"
+            ? reducedMotionActive
+              ? "pointer-events-none absolute inset-0 z-10 opacity-0"
+              : "pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-500"
+            : "pointer-events-none absolute inset-0 z-10 opacity-100"
         }
       >
         <ToriiCorridorFallback

@@ -171,6 +171,19 @@ test("first visit idle 10s then click Cài đặt walks continuously through all
   const idleSnap = await readTelemetry(page);
   expect(idleSnap?.renderedFramesWhenIdle).toBe(0);
 
+  // After verifying first-visit default "auto" stays quiet during 10s idle without downgrading,
+  // pin "high" for the 90m CPU SwiftShader walk so software rasterization (~0.8 FPS) does not
+  // exhaust autoStep into 2D eco (allowWebGL: false) mid-walk before Gate 10.
+  await page.evaluate(() => {
+    window.localStorage.setItem("jlpt:corridorQuality", "high");
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: "jlpt:corridorQuality",
+        newValue: "high",
+      }),
+    );
+  });
+
   // Record intermediate camera Z positions, HUD premature-flip checks, and history length across 1 -> 10.
   const historyBefore = await page.evaluate(() => window.history.length);
   await page.evaluate(() => {
