@@ -442,11 +442,17 @@ export default function App() {
             if (!active) return;
             await router.navigate({ to: "/tai-khoan", replace: true });
             if (!signedIn) {
-              toast.error("Liên kết tài khoản không hợp lệ hoặc đã hết hạn.");
+              toast.error("Liên kết tài khoản không hợp lệ hoặc đã hết hạn.", {
+                duration: 15_000,
+              });
             }
           })
           .catch(() => {
-            if (active) toast.error("Không mở được liên kết tài khoản.");
+            if (active) {
+              toast.error("Không mở được liên kết tài khoản.", {
+                duration: 15_000,
+              });
+            }
           });
       },
       onLookup: (query) => {
@@ -459,7 +465,11 @@ export default function App() {
         else unlisten();
       })
       .catch(() => {
-        if (active) toast.error("Không mở được liên kết tài khoản.");
+        if (active) {
+          toast.error("Không mở được liên kết tài khoản.", {
+            duration: 15_000,
+          });
+        }
       });
     return () => {
       active = false;

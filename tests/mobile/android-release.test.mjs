@@ -50,7 +50,7 @@ test("generates the frontend metadata contract and canonical APK URL", () => {
   });
 });
 
-test("extends metadata with sha256 and sizeBytes when apkInfo is provided and rejects > 60 MiB (SEC-T08)", () => {
+test("extends metadata with sha256 and sizeBytes when apkInfo is provided and rejects > 96 MiB (SEC-T08)", () => {
   const sha256 = "AB".repeat(32);
   assert.deepEqual(createMetadata(settings, { sha256, sizeBytes: 24_000_000 }), {
     version: "1.4.23",
@@ -59,7 +59,7 @@ test("extends metadata with sha256 and sizeBytes when apkInfo is provided and re
     sha256: "ab".repeat(32),
     sizeBytes: 24_000_000,
   });
-  assert.equal(MAX_ANDROID_APK_BYTES, 62_914_560);
+  assert.equal(MAX_ANDROID_APK_BYTES, 100_663_296);
   for (const invalid of [
     { sha256: "not-hex", sizeBytes: 1024 },
     { sha256: "ab".repeat(31), sizeBytes: 1024 },

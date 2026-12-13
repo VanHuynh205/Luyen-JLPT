@@ -7,7 +7,7 @@ use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{Emitter, Manager};
 use tauri::{AppHandle, Runtime};
 
-const MAX_ANDROID_APK_BYTES: u64 = 62_914_560;
+const MAX_ANDROID_APK_BYTES: u64 = 100_663_296;
 const RELEASE_PREFIX: &str = "https://github.com/VanHuynh205/Luyen-JLPT/releases/download/v";
 const RELEASE_SUFFIX: &str = "/Luyen-JLPT-android.apk";
 

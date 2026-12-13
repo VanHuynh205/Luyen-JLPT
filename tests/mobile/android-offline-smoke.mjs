@@ -79,11 +79,12 @@ function tapNode(xml, predicate) {
     // A node in the bottom 25% sits under the fixed mobile bottom tab bar or system nav bar, where taps miss the content.
     if (y > height * 0.75) {
       scrollDown();
-      return;
+      return true;
     }
     shell("input", "tap", String(Math.floor((left + right) / 2)), String(y));
-    return;
+    return true;
   }
+  return false;
 }
 
 async function waitForUi(predicate, description) {
@@ -133,7 +134,16 @@ try {
   shell("am", "start", "-W", "-n", `${id}/.MainActivity`);
   await waitForUi((xml) => {
     if (xml.includes(expectedHeading)) return true;
-    tapNode(xml, (node) => /(?:text|content-desc)="Bắt đầu học"/.test(node));
+    const foundStart = tapNode(xml, (node) =>
+      /(?:text|content-desc)="Bắt đầu học"/.test(node),
+    );
+    if (
+      !foundStart &&
+      (xml.includes("Chế độ hiển thị mặc định 3D") ||
+        xml.includes("Chinh phục JLPT"))
+    ) {
+      scrollDown();
+    }
     return false;
   }, `the ${profile} N4 vocabulary heading (${expectedHeading}) after tapping Bắt đầu học`);
   if (!uiDump().includes(card.word)) {

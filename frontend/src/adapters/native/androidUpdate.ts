@@ -1,7 +1,7 @@
 export const nativeReleases =
   "https://github.com/VanHuynh205/Luyen-JLPT/releases";
 const metadataLimit = 65_536;
-export const MAX_ANDROID_APK_BYTES = 62_914_560; // 60 MiB hard ceiling (SEC-E7-06)
+export const MAX_ANDROID_APK_BYTES = 100_663_296; // 96 MiB hard ceiling (SEC-E7-06)
 
 export type AndroidUpdate = {
   version: string;

@@ -150,7 +150,7 @@ while (!$target.HasExited -and $clock.Elapsed.TotalSeconds -lt 60) {
           $state.url = $pattern.Current.Value
         } elseif ($role -eq $control::Text -and $node.Current.Name -ceq $env:DESKTOP_SMOKE_HEADING) {
           $state.heading = $true
-        } elseif ($role -eq $control::ListItem -and $node.Current.Name -ceq $env:DESKTOP_SMOKE_TOAST) {
+        } elseif (($role -eq $control::ListItem -or $role -eq $control::Text) -and $node.Current.Name -ceq $env:DESKTOP_SMOKE_TOAST) {
           $state.toast = $true
         }
       }
@@ -166,7 +166,7 @@ throw "Cold callback not visible in Windows UI Automation (session $($target.Ses
       env: {
         ...process.env,
         DESKTOP_SMOKE_PID: String(cold.pid),
-        DESKTOP_SMOKE_HEADING: "Tài khoản",
+        DESKTOP_SMOKE_HEADING: "Tài khoản & Cài đặt",
         DESKTOP_SMOKE_TOAST: invalidLinkToast,
       },
       stdio: ["ignore", "inherit", "inherit"],
@@ -210,7 +210,7 @@ async function waitForCallback(phase) {
       evaluate(
         `return location.hash === '#/tai-khoan'
         && [...document.querySelectorAll('h1, h2, [role="heading"]')]
-          .some((heading) => heading.innerText.trim() === 'Tài khoản')
+          .some((heading) => heading.innerText.trim() === 'Tài khoản & Cài đặt')
         && [...document.querySelectorAll('[data-sonner-toast] [data-title]')]
           .some((toast) => toast.innerText.trim() === arguments[0]);`,
         [invalidLinkToast],

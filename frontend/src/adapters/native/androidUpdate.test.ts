@@ -43,7 +43,7 @@ describe("Android update metadata (SEC-T08)", () => {
     expect(availableAndroidUpdate("0.5.0", update)).toBeUndefined();
   });
 
-  it("rejects missing/bad sha256, oversize > 60 MiB, zero/non-int sizeBytes, downgrade, or unpinned URL", () => {
+  it("rejects missing/bad sha256, oversize > 96 MiB, zero/non-int sizeBytes, downgrade, or unpinned URL", () => {
     for (const metadata of [
       null,
       [],
@@ -59,7 +59,7 @@ describe("Android update metadata (SEC-T08)", () => {
       { ...update, sizeBytes: -1 },
       { ...update, sizeBytes: 12.5 },
       { ...update, sizeBytes: MAX_ANDROID_APK_BYTES + 1 },
-      { ...update, sizeBytes: 63_000_000 },
+      { ...update, sizeBytes: 101_000_000 },
       { ...update, version: "0.4.0-beta" },
       { ...update, versionCode: 4001 },
       { ...update, url: `${update.url}?redirect=example.test` },

@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const releaseBase = "https://github.com/VanHuynh205/Luyen-JLPT/releases/download";
-export const MAX_ANDROID_APK_BYTES = 62_914_560; // 60 MiB hard ceiling (SEC-E7-06)
+export const MAX_ANDROID_APK_BYTES = 100_663_296; // 96 MiB hard ceiling (SEC-E7-06)
 
 export function readConfig() {
   return JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"));

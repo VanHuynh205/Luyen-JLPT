@@ -4,8 +4,13 @@ name: Denied account callback
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: '^Bắt đầu học$'
+    visible: '.*(Bắt đầu học|Chế độ hiển thị mặc định 3D|Chinh phục JLPT).*'
     timeout: 45000
 - openLink: 'luyenjlpt://auth-callback?error=access_denied'
-- assertVisible: '^Liên kết tài khoản không hợp lệ hoặc đã hết hạn\.$'
-- assertVisible: '^Tài khoản$'
+- extendedWaitUntil:
+    visible: '^Liên kết tài khoản không hợp lệ hoặc đã hết hạn\.$'
+    timeout: 20000
+- scrollUntilVisible:
+    element: '^Tài khoản & Cài đặt$'
+    direction: DOWN
+    timeout: 20000

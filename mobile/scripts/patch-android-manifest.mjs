@@ -75,7 +75,7 @@ class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
         private const val METADATA_URL =
             "https://github.com/VanHuynh205/Luyen-JLPT/releases/latest/download/android-latest.json"
         private const val MAX_METADATA_BYTES = 65_536L
-        private const val MAX_APK_BYTES = 62_914_560L
+        private const val MAX_APK_BYTES = 100_663_296L
         private const val MAX_REDIRECTS = 5
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 30_000

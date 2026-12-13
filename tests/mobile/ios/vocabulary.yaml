@@ -10,10 +10,17 @@ env:
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: '^Bắt đầu học$'
+    visible: '.*(Bắt đầu học|Chế độ hiển thị mặc định 3D|Chinh phục JLPT).*'
     timeout: 90000
+- scrollUntilVisible:
+    element: '^Bắt đầu học$'
+    direction: DOWN
+    timeout: 30000
 - tapOn: '^Bắt đầu học$'
-- assertVisible: '^${HEADING}$'
+- scrollUntilVisible:
+    element: '^${HEADING}$'
+    direction: DOWN
+    timeout: 30000
 - scrollUntilVisible:
     element: '^(${FIRST_WORD}|Thẻ ${FIRST_WORD}\. Nhấn để lật xem nghĩa)$'
     direction: DOWN
