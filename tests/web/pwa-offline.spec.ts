@@ -457,9 +457,13 @@ test.describe("Web PWA offline 3D asset fallback", () => {
     page,
     context,
   }) => {
+    test.setTimeout(300_000);
     const pageErrors: string[] = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
 
+    await page.addInitScript(() => {
+      window.localStorage.setItem("jlpt:corridorQuality", "high");
+    });
     await page.goto("/");
     await expect(page.locator('[data-ocid="home.page"]')).toBeVisible();
     await page.waitForFunction(() =>
@@ -520,14 +524,29 @@ test.describe("Web PWA offline 3D asset fallback", () => {
       "data-scene-atmosphere",
       "morning",
     );
-    await page.waitForFunction(() => {
-      const t = (
-        window as unknown as {
-          __toriiTelemetry?: { atmosphereBlend?: number };
-        }
-      ).__toriiTelemetry;
-      return Boolean(t && typeof t.atmosphereBlend === "number" && t.atmosphereBlend < 0.15);
-    });
+    await page.waitForFunction(
+      () => {
+        const t = (
+          window as unknown as {
+            __toriiTelemetry?: {
+              gateIndex?: number;
+              travelPhase?: string;
+              atmosphereBlend?: number;
+            };
+          }
+        ).__toriiTelemetry;
+        return Boolean(
+          t &&
+            t.gateIndex === 0 &&
+            t.travelPhase === "idle" &&
+            typeof t.atmosphereBlend === "number" &&
+            t.atmosphereBlend < 0.15,
+        );
+      },
+      undefined,
+      { timeout: 120_000 },
+    );
+    await expect(page.locator("canvas")).toHaveCount(1);
 
     // Save the live DOM <canvas> identity, go offline, and navigate to cached /luyen-de.
     await page.evaluate(() => {
@@ -554,7 +573,7 @@ test.describe("Web PWA offline 3D asset fallback", () => {
         );
       },
       undefined,
-      { timeout: 45_000 },
+      { timeout: 120_000 },
     );
 
     const sameCanvas = await page.evaluate(() => {

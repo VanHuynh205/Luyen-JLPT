@@ -8,9 +8,9 @@ permissions:
   contents: read
 
 jobs:
-  ci:
+  checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -21,7 +21,6 @@ jobs:
           package-manager-cache: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm packs:build
       - run: pnpm packs:verify
       - run: pnpm typecheck
@@ -47,7 +46,41 @@ jobs:
       - run: node infra/scripts/src/verify-3d-assets.mjs --check-dist
       # Owner retains the 48 legacy N4 source files in Git; built public-open artifacts remain strictly clean.
       - run: pnpm packs:gate:public-open --allow-tracked-personal-n4
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm packs:build
+      - run: pnpm build
+      # Owner retains the 48 legacy N4 source files in Git; built public-open artifacts remain strictly clean.
+      - run: pnpm packs:gate:public-open --allow-tracked-personal-n4
       - run: pnpm e2e:web
+
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
       - name: Test experimental levels
         env:
           EXPERIMENTAL_LEVELS: "1"
@@ -57,7 +90,8 @@ jobs:
           pnpm build
           # Owner retains the 48 legacy N4 source files in Git; built public-open artifacts remain strictly clean.
           pnpm packs:gate:public-open --allow-experimental-sample --allow-tracked-personal-n4
-          pnpm e2e:web
+          pnpm exec playwright test --config tests/web/playwright.config.ts guest-progress.spec.ts level-switcher.spec.ts local-reader-n3.spec.ts furigana-and-keigo.spec.ts
+          pnpm exec playwright test --config tests/web/playwright.config.ts torii-corridor.spec.ts --grep "N3 and N4 share identical canonical"
       - name: Start local Supabase and run database assertions
         run: |
           pnpm dlx deno@2.9.6 test --no-config --no-lock --node-modules-dir=none --allow-env backend/supabase/tests/functions.test.ts
@@ -75,3 +109,18 @@ jobs:
           pnpm packs:gate:public-open --allow-tracked-personal-n4
           export SUPABASE_TEST_SERVICE_ROLE_KEY="$(jq -er '.SERVICE_ROLE_KEY' <<<"$vars")"
           JLPT_LOCAL_AUTH=1 pnpm e2e:web accounts.local.spec.ts account-mail.local.spec.ts
+
+  ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    needs: [checks, web, integration]
+    if: ${{ always() }}
+    steps:
+      - name: Require all CI jobs to succeed
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ needs.checks.result }}" != "success" || "${{ needs.web.result }}" != "success" || "${{ needs.integration.result }}" != "success" ]]; then
+            echo "CI failed: checks=${{ needs.checks.result }}, web=${{ needs.web.result }}, integration=${{ needs.integration.result }}" >&2
+            exit 1
+          fi

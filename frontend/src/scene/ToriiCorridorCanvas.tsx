@@ -57,7 +57,7 @@ export function corridorDpr(
   const name = info && context.getParameter(info.UNMASKED_RENDERER_WEBGL);
   return name &&
     /swiftshader|llvmpipe|softpipe|microsoft basic render driver/i.test(name)
-    ? Math.min(1, Math.sqrt((512 * 320) / pixels))
+    ? Math.min(1, Math.sqrt((384 * 240) / pixels))
     : requested;
 }
 

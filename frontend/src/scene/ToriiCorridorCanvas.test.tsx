@@ -343,7 +343,7 @@ describe("ToriiCorridorCanvas single-canvas R3F init", () => {
     const dpr = makeProps().budget.dpr;
     expect(
       corridorDpr(context("ANGLE SwiftShader"), 1280 * 800, dpr),
-    ).toBeCloseTo(0.4);
+    ).toBeCloseTo(0.3);
     expect(corridorDpr(context("NVIDIA RTX"), 1280 * 800, dpr)).toBe(dpr);
     expect(corridorDpr(context(), 1280 * 800, dpr)).toBe(dpr);
   });

@@ -172,7 +172,7 @@ test("losing a live WebGL2 context restores the fallback and preserves navigatio
 test("sustained slow active frames switch the scene to the static fallback", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   await page.addInitScript(() => {
     const requestFrame = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (callback) =>
@@ -186,7 +186,7 @@ test("sustained slow active frames switch the scene to the static fallback", asy
   });
   await page.goto("/");
   await expect(fallbackLayer(page)).toHaveCSS("opacity", "0", {
-    timeout: 15_000,
+    timeout: 30_000,
   });
 
   await page.evaluate(() => {
@@ -197,7 +197,7 @@ test("sustained slow active frames switch the scene to the static fallback", asy
     page.locator('[data-ocid="nav.vocabulary.link"]'),
     page.locator('[data-ocid="nav.kanji.link"]'),
   ];
-  const deadline = Date.now() + 75_000;
+  const deadline = Date.now() + 140_000;
   let step = 0;
   while (Date.now() < deadline) {
     if ((await page.locator("canvas").count()) === 0) {

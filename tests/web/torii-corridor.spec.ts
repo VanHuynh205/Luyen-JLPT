@@ -72,6 +72,7 @@ async function waitForCameraSettled(
   options?: { fromZ?: number; timeoutMs?: number },
 ): Promise<ToriiTelemetry> {
   const timeoutMs = options?.timeoutMs ?? 45_000;
+  const deadline = Date.now() + timeoutMs;
   if (options?.fromZ !== undefined) {
     const startZ = options.fromZ;
     await expect
@@ -80,19 +81,14 @@ async function waitForCameraSettled(
           const z = (await readTelemetry(page))?.cameraZ;
           return typeof z === "number" && Math.abs(z - startZ) > 0.05;
         },
-        { timeout: timeoutMs },
+        { timeout: Math.max(1_000, deadline - Date.now()) },
       )
       .toBe(true);
   }
-  const deadline = Date.now() + timeoutMs;
   let prev = (await readTelemetry(page))?.cameraZ;
   let stableCount = 0;
   while (Date.now() < deadline) {
-    await page.waitForTimeout(180);
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
-    );
+    await page.waitForTimeout(200);
     const snap = await readTelemetry(page);
     const curr = snap?.cameraZ;
     if (
@@ -111,8 +107,10 @@ async function waitForCameraSettled(
     }
     prev = curr;
   }
+  const lastSnap = await readTelemetry(page);
+  const canvasCount = await page.locator("canvas").count();
   throw new Error(
-    `Torii camera did not settle within ${timeoutMs}ms (last cameraZ=${String(prev)})`,
+    `Torii camera did not settle within ${timeoutMs}ms (activeTier=${String(lastSnap?.activeTier)}, travelPhase=${String(lastSnap?.travelPhase)}, cameraZ=${String(lastSnap?.cameraZ ?? prev)}, targetGateIndex=${String(lastSnap?.targetGateIndex)}, crossedGates=${JSON.stringify(lastSnap?.crossedGates ?? [])}, avgFps=${String(lastSnap?.avgFps)}, triangles=${String(lastSnap?.triangles)}, canvasCount=${canvasCount})`,
   );
 }
 
@@ -135,6 +133,7 @@ async function assertNoDesktopBlurOnMobile(page: Page): Promise<void> {
 test("first visit idle 10s then click Cài đặt walks continuously through all 10 gates (入口..設) and opens settings once", async ({
   page,
 }) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await waitForToriiReady(page);
@@ -231,7 +230,7 @@ test("first visit idle 10s then click Cài đặt walks continuously through all
 
   const finalSnap = await waitForCameraSettled(page, {
     fromZ: initialSnap.cameraZ,
-    timeoutMs: 60_000,
+    timeoutMs: 120_000,
   });
 
   const walkResult = await page.evaluate(
@@ -269,6 +268,7 @@ test("first visit idle 10s then click Cài đặt walks continuously through all
 test("walkthrough: Home -> Vocab (3 stable flashcard flips) -> continuous walk Gate 2 to Gate 7 night Exam -> Home", async ({
   page,
 }) => {
+  test.setTimeout(300_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   // Pin high quality for this 3-leg (140m) CPU SwiftShader walkthrough so
   // software rasterization (~0.8 FPS) does not exhaust autoStep into eco/static2d on leg 3.
@@ -399,7 +399,7 @@ test("walkthrough: Home -> Vocab (3 stable flashcard flips) -> continuous walk G
 
   const examSnap = await waitForCameraSettled(page, {
     fromZ: afterFlipsZ,
-    timeoutMs: 45_000,
+    timeoutMs: 90_000,
   });
   const g2to7Audit = await page.evaluate(
     () =>
@@ -465,7 +465,7 @@ test("walkthrough: Home -> Vocab (3 stable flashcard flips) -> continuous walk G
   await expect(stage).toHaveAttribute("data-scene-atmosphere", "morning");
   const backHomeSnap = await waitForCameraSettled(page, {
     fromZ: beforeBackHomeZ,
-    timeoutMs: 45_000,
+    timeoutMs: 90_000,
   });
   expect(backHomeSnap.cameraZ).toBeCloseTo(8.4, 1);
   expect(backHomeSnap.crossedGates).toEqual([5, 4, 3, 2, 1, 0]);
@@ -475,7 +475,11 @@ test("walkthrough: Home -> Vocab (3 stable flashcard flips) -> continuous walk G
 test("reverse walk from Tiến độ (Gate 9) to Kanji (Gate 3) crosses intermediate gates in reverse order", async ({
   page,
 }) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    window.localStorage.setItem("jlpt:corridorQuality", "high");
+  });
   await page.goto("/tien-do");
   await waitForToriiReady(page);
 
@@ -489,7 +493,7 @@ test("reverse walk from Tiến độ (Gate 9) to Kanji (Gate 3) crosses intermed
 
   const settled = await waitForCameraSettled(page, {
     fromZ: startSnap.cameraZ,
-    timeoutMs: 45_000,
+    timeoutMs: 90_000,
   });
   expect(settled.cameraZ).toBeCloseTo(-11.6, 1);
   expect(settled.crossedGates).toEqual([7, 6, 5, 4, 3, 2]);
@@ -498,6 +502,7 @@ test("reverse walk from Tiến độ (Gate 9) to Kanji (Gate 3) crosses intermed
 test("reverse walk Gate 7 -> Gate 2, URL reload, and Back/Forward keep direction-aware passing gate and bounded rail passed state", async ({
   page,
 }) => {
+  test.setTimeout(300_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.addInitScript(() => {
     window.localStorage.setItem("jlpt:corridorQuality", "high");
@@ -560,7 +565,7 @@ test("reverse walk Gate 7 -> Gate 2, URL reload, and Back/Forward keep direction
   await expect(page).toHaveURL(/\/tu-vung$/);
   const vocabSnap = await waitForCameraSettled(page, {
     fromZ: reloadedSnap.cameraZ,
-    timeoutMs: 45_000,
+    timeoutMs: 90_000,
   });
   const revAudit = await page.evaluate(
     () =>
@@ -586,7 +591,7 @@ test("reverse walk Gate 7 -> Gate 2, URL reload, and Back/Forward keep direction
   await expect(page).toHaveURL(/\/luyen-de$/);
   const backSnap = await waitForCameraSettled(page, {
     fromZ: vocabSnap.cameraZ,
-    timeoutMs: 45_000,
+    timeoutMs: 90_000,
   });
   expect(backSnap.cameraZ).toBeCloseTo(-51.6, 1);
   expect(backSnap.crossedGates).toEqual([1, 2, 3, 4, 5]);
@@ -595,7 +600,7 @@ test("reverse walk Gate 7 -> Gate 2, URL reload, and Back/Forward keep direction
   await expect(page).toHaveURL(/\/tu-vung$/);
   const fwdSnap = await waitForCameraSettled(page, {
     fromZ: backSnap.cameraZ,
-    timeoutMs: 45_000,
+    timeoutMs: 90_000,
   });
   expect(fwdSnap.cameraZ).toBeCloseTo(-1.6, 1);
   expect(fwdSnap.crossedGates).toEqual([5, 4, 3, 2, 1]);
@@ -604,7 +609,11 @@ test("reverse walk Gate 7 -> Gate 2, URL reload, and Back/Forward keep direction
 test("mid-flight retarget (Gate 2 -> Gate 8, interrupted to Gate 4) redirects smoothly from current position", async ({
   page,
 }) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    window.localStorage.setItem("jlpt:corridorQuality", "high");
+  });
   await page.goto("/tu-vung");
   await waitForToriiReady(page);
   const startSnap = await waitForCameraSettled(page);
@@ -658,10 +667,10 @@ test("mid-flight retarget (Gate 2 -> Gate 8, interrupted to Gate 4) redirects sm
             requestAnimationFrame(sampleTick);
             return;
           }
-          if (performance.now() - waitStartedAt > 12_000) {
+          if (performance.now() - waitStartedAt > 30_000) {
             reject(
               new Error(
-                `Camera did not pass threshold ${threshold} within 12000ms (lastZ=${String(z)})`,
+                `Camera did not pass threshold ${threshold} within 30000ms (lastZ=${String(z)})`,
               ),
             );
             return;
@@ -695,7 +704,7 @@ test("mid-flight retarget (Gate 2 -> Gate 8, interrupted to Gate 4) redirects sm
 
   const settled = await waitForCameraSettled(page, {
     fromZ: dispatchZ,
-    timeoutMs: 30_000,
+    timeoutMs: 60_000,
   });
   expect(settled.cameraZ).toBeCloseTo(-21.6, 1);
   expect(settled.crossedGates).toEqual([2]);

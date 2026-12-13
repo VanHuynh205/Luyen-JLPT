@@ -306,7 +306,7 @@ it("cleans stale personal-study packs, exams, and nested personal tar files when
   buildPacks(root, { profile: "public-open" });
   verifyPacks(root, { profile: "public-open" });
   expect(existsSync(join(root, published, "review-extension"))).toBe(false);
-});
+}, 20_000);
 
 it("rejects non-allowlisted extensions-index.json entries in public-open profile", () => {
   buildPacks(root, { profile: "public-open" });

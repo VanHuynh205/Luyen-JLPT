@@ -23,6 +23,32 @@ test("ReadingDetailPage renders audited furigana by default and persists toggle 
   await expect(rtTags).toHaveCount(0);
   await expect(panel).toContainText(N4_FIXTURE.readingPlainSnippet);
 
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open("luyen-jlpt");
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        return new Promise<unknown>((resolve, reject) => {
+          const request = db
+            .transaction("settings")
+            .objectStore("settings")
+            .get("furigana:n4");
+          request.onsuccess = () => {
+            db.close();
+            resolve(request.result?.value);
+          };
+          request.onerror = () => {
+            db.close();
+            reject(request.error);
+          };
+        });
+      }),
+    )
+    .toBe("off");
+
   await page.reload();
   await expect(offBtn).toHaveAttribute("aria-pressed", "true");
   await expect(panel.locator("ruby rt")).toHaveCount(0);
