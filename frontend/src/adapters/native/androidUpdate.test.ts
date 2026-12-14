@@ -4,6 +4,7 @@ import {
   availableAndroidUpdate,
   checkAndroidUpdate,
   downloadAndInstallAndroidUpdate,
+  inspectAndroidUpdateMetadata,
 } from "./androidUpdate";
 
 const invokeMock = vi.fn();
@@ -122,20 +123,82 @@ describe("Android update metadata (SEC-T08)", () => {
     expect(unlisten).toHaveBeenCalledTimes(1);
   });
 
+  it("inspects metadata into available, up-to-date, incompatible, and invalid results", () => {
+    expect(inspectAndroidUpdateMetadata("0.3.1", update)).toEqual({
+      kind: "available",
+      update,
+    });
+    expect(inspectAndroidUpdateMetadata("0.4.0", update)).toEqual({
+      kind: "up-to-date",
+    });
+    expect(inspectAndroidUpdateMetadata("0.5.0", update)).toEqual({
+      kind: "up-to-date",
+    });
+    expect(
+      inspectAndroidUpdateMetadata("0.3.1", {
+        ...update,
+        sizeBytes: MAX_ANDROID_APK_BYTES + 1,
+      }),
+    ).toEqual({
+      kind: "incompatible",
+      version: update.version,
+      sizeBytes: MAX_ANDROID_APK_BYTES + 1,
+    });
+    for (const invalid of [
+      null,
+      [],
+      { ...update, sha256: "bad" },
+      { ...update, sizeBytes: 0 },
+      { ...update, url: "https://evil.example/app.apk" },
+      { ...update, versionCode: 4001 },
+    ]) {
+      expect(inspectAndroidUpdateMetadata("0.3.1", invalid)).toEqual({
+        kind: "invalid",
+      });
+    }
+    expect(inspectAndroidUpdateMetadata("unknown", update)).toEqual({
+      kind: "invalid",
+    });
+  });
+
   it("fetches android-latest.json via native fetch_android_update_metadata command and validates payload", async () => {
     invokeMock.mockResolvedValueOnce(JSON.stringify(update));
     const controller = new AbortController();
 
     await expect(
       checkAndroidUpdate("0.3.1", controller.signal),
-    ).resolves.toEqual(update);
+    ).resolves.toEqual({ kind: "available", update });
     expect(invokeMock).toHaveBeenCalledWith("fetch_android_update_metadata");
 
-    // Oversized payload is rejected without throwing
+    // Genuinely up-to-date release
+    invokeMock.mockResolvedValueOnce(JSON.stringify(update));
+    await expect(
+      checkAndroidUpdate("0.4.0", controller.signal),
+    ).resolves.toEqual({ kind: "up-to-date" });
+
+    // Oversized APK (> MAX_ANDROID_APK_BYTES) is reported as incompatible
+    invokeMock.mockResolvedValueOnce(
+      JSON.stringify({ ...update, sizeBytes: MAX_ANDROID_APK_BYTES + 1024 }),
+    );
+    await expect(
+      checkAndroidUpdate("0.3.1", controller.signal),
+    ).resolves.toEqual({
+      kind: "incompatible",
+      version: update.version,
+      sizeBytes: MAX_ANDROID_APK_BYTES + 1024,
+    });
+
+    // Oversized metadata payload (> 64 KiB) is reported as invalid
     invokeMock.mockResolvedValueOnce(" ".repeat(70_000));
     await expect(
       checkAndroidUpdate("0.3.1", controller.signal),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ kind: "invalid" });
+
+    // Malformed JSON is reported as invalid
+    invokeMock.mockResolvedValueOnce("{not-json");
+    await expect(
+      checkAndroidUpdate("0.3.1", controller.signal),
+    ).resolves.toEqual({ kind: "invalid" });
 
     // Already-aborted signal short-circuits without invoking native command
     invokeMock.mockClear();

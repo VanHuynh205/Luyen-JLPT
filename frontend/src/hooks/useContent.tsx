@@ -1,5 +1,6 @@
 import { supabase } from "@/adapters/auth/client";
 import { useAuth } from "@/adapters/auth/session";
+import { clearExamIndexNegativeCache } from "@/adapters/content-pack/examSource";
 import {
   type AvailableLevelMeta,
   listAvailableLevelMeta,
@@ -44,6 +45,7 @@ const ContentContext = createContext<ContentState | null>(null);
 
 const LEVEL_SYNC_INTERVAL_MS = 60_000;
 const LEVEL_SYNC_TIMEOUT_MS = 10_000;
+const VISIBILITY_REFRESH_MIN_INTERVAL_MS = 60_000;
 
 function sameLevels(left: Level[] | null, right: Level[]): boolean {
   return (
@@ -341,7 +343,20 @@ function OwnerContentProvider({
       preferCache: true,
       onBackgroundUpdate: (updatedPack) => {
         if (!active) return;
+        clearExamIndexNegativeCache();
         applyPack(updatedPack);
+        void listAvailableLevelMeta()
+          .then((meta) => {
+            if (!active) return;
+            const next: AvailableLevelMeta = {
+              ...meta,
+              levels: meta.levels.length ? meta.levels : ["n4"],
+            };
+            setAvailableMeta((prev) =>
+              sameAvailableMeta(prev, next) ? prev : next,
+            );
+          })
+          .catch(() => undefined);
       },
     })
       .then((result) => {
@@ -405,18 +420,59 @@ function OwnerContentProvider({
   const queryClient = useContext(QueryClientContext);
 
   useEffect(() => {
-    const handleOnline = () => {
+    let lastRefreshAt = Date.now();
+    const triggerRefresh = () => {
+      lastRefreshAt = Date.now();
       clearReadIndexCache();
       setRefreshTick((tick) => tick + 1);
     };
+    const handleOnline = () => {
+      triggerRefresh();
+    };
+    const handleVisibilityChange = () => {
+      if (
+        typeof document === "undefined" ||
+        document.hidden ||
+        (typeof navigator !== "undefined" && navigator.onLine === false)
+      ) {
+        return;
+      }
+      if (Date.now() - lastRefreshAt < VISIBILITY_REFRESH_MIN_INTERVAL_MS) {
+        return;
+      }
+      triggerRefresh();
+    };
+    const handleControllerChange = () => {
+      // Warm /packs/index.json through the newly active SW NetworkFirst cache for first-load offline support.
+      if (typeof fetch === "function") {
+        void fetch("/packs/index.json", { cache: "no-cache" }).catch(
+          () => undefined,
+        );
+      }
+    };
     window.addEventListener("online", handleOnline);
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+    const sw =
+      typeof navigator !== "undefined" ? navigator.serviceWorker : undefined;
+    sw?.addEventListener?.("controllerchange", handleControllerChange);
     return () => {
       window.removeEventListener("online", handleOnline);
+      if (typeof document !== "undefined") {
+        document.removeEventListener(
+          "visibilitychange",
+          handleVisibilityChange,
+        );
+      }
+      sw?.removeEventListener?.("controllerchange", handleControllerChange);
     };
   }, []);
 
   useEffect(() => {
-    if (!queryClient || (!packProfile && !packVersion)) return;
+    if (!packProfile && !packVersion) return;
+    clearExamIndexNegativeCache();
+    if (!queryClient) return;
     void queryClient.invalidateQueries({ queryKey: ["exams"] });
     void queryClient.invalidateQueries({ queryKey: ["exam-index"] });
     void queryClient.invalidateQueries({ queryKey: ["exam-document"] });
@@ -443,6 +499,7 @@ function OwnerContentProvider({
     },
     retry: () => {
       clearReadIndexCache();
+      clearExamIndexNegativeCache();
       setAvailableMeta(null);
       setPublished(null);
       setAttempt((current) => current + 1);

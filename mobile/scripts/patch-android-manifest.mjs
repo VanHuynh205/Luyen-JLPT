@@ -190,6 +190,18 @@ class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
                     throw SecurityException("Phiên bản cập nhật không mới hơn bản đang cài.")
                 }
 
+                if (!activity.packageManager.canRequestPackageInstalls()) {
+                    activity.runOnUiThread {
+                        val settingsIntent = Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:\${activity.packageName}")
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        activity.startActivity(settingsIntent)
+                    }
+                    invoke.reject("PERMISSION_REQUIRED: Hãy bật quyền cài đặt ứng dụng không rõ nguồn cho Luyện JLPT rồi thử lại.")
+                    return@Thread
+                }
+
                 val sizeCap = minOf(args.expectedSizeBytes, MAX_APK_BYTES)
                 downloadHttpsApk(args.url, pendingFile, sizeCap, args.onProgress)
 
@@ -205,19 +217,6 @@ class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
                     installedVersionCode,
                     args.expectedVersionCode
                 )
-
-                if (!activity.packageManager.canRequestPackageInstalls()) {
-                    pendingFile.delete()
-                    activity.runOnUiThread {
-                        val settingsIntent = Intent(
-                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:\${activity.packageName}")
-                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        activity.startActivity(settingsIntent)
-                    }
-                    invoke.reject("PERMISSION_REQUIRED: Hãy bật quyền cài đặt ứng dụng không rõ nguồn cho Luyện JLPT rồi thử lại.")
-                    return@Thread
-                }
 
                 val contentUri = FileProvider.getUriForFile(
                     activity,
@@ -432,7 +431,7 @@ class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
             if (signingInfo.hasMultipleSigners()) {
                 signingInfo.apkContentsSigners
             } else {
-                signingInfo.signingCertificateHistory
+                (signingInfo.signingCertificateHistory?.takeIf { it.isNotEmpty() } ?: signingInfo.apkContentsSigners)
             }
         } else {
             info.signatures

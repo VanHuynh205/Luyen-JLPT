@@ -11,7 +11,7 @@ pnpm --filter @luyen/frontend build
 pnpm tauri:desktop build --bundles nsis --ci '--' --locked
 ```
 
-The installer is under `desktop/src-tauri/target/release/bundle/nsis/` unless Cargo's target directory is overridden. Building it downloads the WebView2 offline installer; installing it does not require a WebView2 download. Start Tauri in `desktop/` to select this crate when the repo also contains a mobile crate.
+The installer is under `desktop/src-tauri/target/release/bundle/nsis/` unless Cargo's target directory is overridden. It uses WebView2 `embedBootstrapper` (lightweight ~20 MiB NSIS installer that reuses the system WebView2 Runtime or bootstraps it if missing). Start Tauri in `desktop/` to select this crate when the repo also contains a mobile crate.
 
 For development, run `pnpm --filter @luyen/frontend dev` at `http://localhost:5173`, then run `pnpm tauri:desktop dev`. On Windows, use the installed NSIS build to exercise the protocol registration.
 

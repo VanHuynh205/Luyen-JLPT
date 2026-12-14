@@ -1665,4 +1665,422 @@ describe("content pack source", () => {
     );
     expect(v2ManifestCalls).toHaveLength(1);
   });
+
+  it("preserves cached personal-study pack and exams when native remote unexpectedly serves public-open", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+    const personalN4 = fixture("1.1.1", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+      vocabMeaning: "Minna đầy đủ",
+    });
+    const publicN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "public-open",
+      vocabId: "open-n4-01",
+    });
+
+    // Seed native personal-study cache and exam cache
+    mockFetch(servePack(remoteBase, personalN4));
+    expect(await loadPack("n4")).toEqual({ ok: true, value: personalN4 });
+    const cachedExamIndex = { level: "n4", version: "1.0.0", exams: [] };
+    await db.settings.put({ key: "examIndex:n4", value: cachedExamIndex });
+    await db.examPacks.put({
+      level: "n4",
+      id: "n4-2024-12",
+      sha256: "a".repeat(64),
+      exam: {
+        id: "n4-2024-12",
+        level: "n4",
+        year: 2024,
+        month: 12,
+        code: "2024-12",
+        title: "Personal Exam",
+        answerSourceSummary: "official_key",
+        hasListeningScript: false,
+        hasSourceAudio: false,
+        sections: [],
+      },
+    });
+
+    // Remote unexpectedly reports public-open 1.0.0
+    mockFetch(servePack(remoteBase, publicN4));
+
+    const meta = await listAvailableLevelMeta();
+    expect(meta.levels).toEqual(["n4"]);
+    expect(meta.profile).toBe("personal-study");
+
+    expect(await loadPack("n4")).toEqual({ ok: true, value: personalN4 });
+    expect((await db.packs.get(["n4", "1.1.1"]))?.pack).toEqual(personalN4);
+    expect(await db.packs.get(["n4", "1.0.0"])).toBeUndefined();
+    expect((await db.settings.get("contentPackProfile"))?.value).toBe(
+      "personal-study",
+    );
+    expect((await db.settings.get("examIndex:n4"))?.value).toEqual(
+      cachedExamIndex,
+    );
+    expect(await db.examPacks.count()).toBe(1);
+  });
+
+  it("preserves existing native public-open cache when upgrading to personal-study fails during fetchPack", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+    const publicN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "public-open",
+      vocabId: "open-n4-01",
+    });
+    await cache(publicN4);
+    await db.settings.put({ key: "contentPackProfile", value: "public-open" });
+
+    const brokenPersonalN4 = fixture("1.1.1", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+    });
+    brokenPersonalN4.manifest.sha256.vocabulary = "0".repeat(64);
+    mockFetch(servePack(remoteBase, brokenPersonalN4));
+
+    // Even if metadata check runs first, cache must NOT be wiped before fetchPack succeeds
+    await listAvailableLevelMeta();
+    expect(await loadPack("n4")).toEqual({ ok: true, value: publicN4 });
+    expect((await db.packs.get(["n4", "1.0.0"]))?.pack).toEqual(publicN4);
+    expect(await db.packs.get(["n4", "1.1.1"])).toBeUndefined();
+    expect((await db.settings.get("contentPackProfile"))?.value).toBe(
+      "public-open",
+    );
+  });
+
+  it("upgrades native public-open 1.0.0 to valid remote personal-study 1.1.1 cleanly", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+    const publicN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "public-open",
+      vocabId: "open-n4-01",
+    });
+    await cache(publicN4);
+    await db.settings.put({ key: "contentPackProfile", value: "public-open" });
+
+    const personalN4 = fixture("1.1.1", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+      vocabMeaning: "Minna đầy đủ",
+    });
+    mockFetch(servePack(remoteBase, personalN4));
+
+    expect(await loadPack("n4")).toEqual({ ok: true, value: personalN4 });
+    expect(await db.packs.get(["n4", "1.0.0"])).toBeUndefined();
+    expect((await db.packs.get(["n4", "1.1.1"]))?.pack).toEqual(personalN4);
+    expect((await db.settings.get("contentPackProfile"))?.value).toBe(
+      "personal-study",
+    );
+  });
+
+  it("refuses out-of-order stale remote public-open write after personal-study commits and preserves exams", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+    const publicN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "public-open",
+      vocabId: "open-n4-01",
+    });
+    const personalN4 = fixture("1.1.1", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+      vocabMeaning: "Minna đầy đủ",
+    });
+
+    const publicResponses = servePack(remoteBase, publicN4);
+    const personalResponses = servePack(remoteBase, personalN4);
+
+    let releasePublicManifest!: () => void;
+    let servePersonal = false;
+    const publicManifestStarted = new Promise<void>((resolve) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: string | URL | Request) => {
+          const url =
+            typeof input === "string"
+              ? input
+              : input instanceof URL
+                ? input.href
+                : input.url;
+          if (
+            !servePersonal &&
+            url === `${remoteBase}/n4/1.0.0/manifest.json`
+          ) {
+            resolve();
+            await new Promise<void>((r) => {
+              releasePublicManifest = r;
+            });
+          }
+          const table = servePersonal
+            ? (personalResponses.get(url) ?? publicResponses.get(url))
+            : publicResponses.get(url);
+          if (table === undefined) throw new TypeError(`Offline: ${url}`);
+          return new Response(table, {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }),
+      );
+    });
+
+    // 1. Start slow remote fetch that sees public-open while cache is empty
+    const slowPublicLoad = loadPack("n4");
+    await publicManifestStarted;
+
+    // 2. Newer remote fetch commits personal-study N4 + caches examIndex:n4
+    servePersonal = true;
+    clearReadIndexCache();
+    expect(await loadPack("n4")).toEqual({ ok: true, value: personalN4 });
+    const cachedExamIndex = { level: "n4", version: "1.0.0", exams: [] };
+    await db.settings.put({ key: "examIndex:n4", value: cachedExamIndex });
+
+    // 3. Stale public-open fetch resumes -> must NOT overwrite personal-study or return public-open
+    releasePublicManifest();
+    expect(await slowPublicLoad).toEqual({ ok: true, value: personalN4 });
+    expect((await db.settings.get("contentPackProfile"))?.value).toBe(
+      "personal-study",
+    );
+    expect((await db.packs.get(["n4", "1.1.1"]))?.pack).toEqual(personalN4);
+    expect(await db.packs.get(["n4", "1.0.0"])).toBeUndefined();
+    expect((await db.settings.get("examIndex:n4"))?.value).toEqual(
+      cachedExamIndex,
+    );
+  });
+
+  it("preserves personal-study pack and exams when an older public-open listAvailableLevelMeta finishes after personal-study commits", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+    const publicN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "public-open",
+      vocabId: "open-n4-01",
+    });
+    const personalN4 = fixture("1.1.1", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+      vocabMeaning: "Minna đầy đủ",
+    });
+
+    const publicResponses = servePack(remoteBase, publicN4);
+    const personalResponses = servePack(remoteBase, personalN4);
+
+    let releaseFirstIndex!: () => void;
+    let indexCalls = 0;
+    const firstIndexStarted = new Promise<void>((resolve) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: string | URL | Request) => {
+          const url =
+            typeof input === "string"
+              ? input
+              : input instanceof URL
+                ? input.href
+                : input.url;
+          if (url === `${remoteBase}/index.json`) {
+            indexCalls += 1;
+            if (indexCalls === 1) {
+              resolve();
+              await new Promise<void>((r) => {
+                releaseFirstIndex = r;
+              });
+              const body = publicResponses.get(url);
+              if (body === undefined) throw new TypeError(`Offline: ${url}`);
+              return new Response(body, {
+                status: 200,
+                headers: { "Content-Type": "application/json" },
+              });
+            }
+          }
+          const body = personalResponses.get(url);
+          if (body === undefined) throw new TypeError(`Offline: ${url}`);
+          return new Response(body, {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }),
+      );
+    });
+
+    // 1. Start older listAvailableLevelMeta that will resolve to public-open
+    const staleMetaPromise = listAvailableLevelMeta();
+    await firstIndexStarted;
+
+    // 2. Newer loadPack commits personal-study N4 + caches examIndex:n4
+    clearReadIndexCache();
+    expect(await loadPack("n4")).toEqual({ ok: true, value: personalN4 });
+    const cachedExamIndex = { level: "n4", version: "1.0.0", exams: [] };
+    await db.settings.put({ key: "examIndex:n4", value: cachedExamIndex });
+
+    // 3. Stale public-open listAvailableLevelMeta resumes -> must NOT purge personal-study or exams
+    releaseFirstIndex();
+    const meta = await staleMetaPromise;
+    expect(meta.profile).toBe("personal-study");
+    expect(meta.levels).toEqual(["n4"]);
+    expect((await db.settings.get("contentPackProfile"))?.value).toBe(
+      "personal-study",
+    );
+    expect((await db.packs.get(["n4", "1.1.1"]))?.pack).toEqual(personalN4);
+    expect((await db.settings.get("examIndex:n4"))?.value).toEqual(
+      cachedExamIndex,
+    );
+  });
+
+  it("returns cached personal-study pack instead of falling back to bundled public-open when a stale remote public-open write is refused", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+    const publicN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "public-open",
+      vocabId: "open-n4-01",
+      vocabMeaning: "bản mẫu công khai",
+    });
+    const personalN4 = fixture("1.1.1", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+      vocabMeaning: "Minna đầy đủ",
+    });
+
+    const publicResponses = servePack(remoteBase, publicN4);
+    const personalResponses = servePack(remoteBase, personalN4);
+    const bundledResponses = servePack("/packs", publicN4);
+
+    let releasePublicManifest!: () => void;
+    let servePersonal = false;
+    const publicManifestStarted = new Promise<void>((resolve) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: string | URL | Request) => {
+          const url =
+            typeof input === "string"
+              ? input
+              : input instanceof URL
+                ? input.href
+                : input.url;
+          if (
+            !servePersonal &&
+            url === `${remoteBase}/n4/1.0.0/manifest.json`
+          ) {
+            resolve();
+            await new Promise<void>((r) => {
+              releasePublicManifest = r;
+            });
+          }
+          const body =
+            bundledResponses.get(url) ??
+            (servePersonal
+              ? (personalResponses.get(url) ?? publicResponses.get(url))
+              : publicResponses.get(url));
+          if (body === undefined) throw new TypeError(`Offline: ${url}`);
+          return new Response(body, {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }),
+      );
+    });
+
+    // Start loadPack with empty cache (so sources = [remoteBase, "/packs"])
+    const slowPublicLoad = loadPack("n4");
+    await publicManifestStarted;
+
+    // Newer loadPack commits personal-study N4
+    servePersonal = true;
+    clearReadIndexCache();
+    expect(await loadPack("n4")).toEqual({ ok: true, value: personalN4 });
+
+    // Stale remote public-open resumes -> must return cached personalN4, NOT bundled publicN4
+    releasePublicManifest();
+    expect(await slowPublicLoad).toEqual({ ok: true, value: personalN4 });
+    expect((await db.packs.get(["n4", "1.1.1"]))?.pack).toEqual(personalN4);
+    expect(await db.packs.get(["n4", "1.0.0"])).toBeUndefined();
+  });
+
+  it("returns cached personal-study N4 when a stale bundled fallback completes after personal-study N4 commits", async () => {
+    tauriMock.isTauri.mockReturnValue(true);
+    const remoteBase = `${DEFAULT_NATIVE_CONTENT_ORIGIN}/packs`;
+    const bundledN4 = fixture("1.0.0", {
+      level: "n4",
+      profile: "public-open",
+      vocabId: "open-n4-01",
+      vocabMeaning: "bản mẫu công khai",
+    });
+    const personalN4 = fixture("1.1.1", {
+      level: "n4",
+      profile: "personal-study",
+      vocabId: "v001",
+      vocabMeaning: "Minna đầy đủ",
+    });
+
+    const bundledResponses = servePack("/packs", bundledN4);
+    const personalResponses = servePack(remoteBase, personalN4);
+
+    let releaseBundledManifest!: () => void;
+    let remoteAvailable = false;
+    const bundledManifestStarted = new Promise<void>((resolve) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: string | URL | Request) => {
+          const url =
+            typeof input === "string"
+              ? input
+              : input instanceof URL
+                ? input.href
+                : input.url;
+          if (url.startsWith(remoteBase)) {
+            if (!remoteAvailable) throw new TypeError(`Offline: ${url}`);
+            const body = personalResponses.get(url);
+            if (body === undefined) throw new TypeError(`Offline: ${url}`);
+            return new Response(body, {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            });
+          }
+          if (url === "/packs/n4/1.0.0/manifest.json") {
+            resolve();
+            await new Promise<void>((r) => {
+              releaseBundledManifest = r;
+            });
+          }
+          const body = bundledResponses.get(url);
+          if (body === undefined) throw new TypeError(`Offline: ${url}`);
+          return new Response(body, {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }),
+      );
+    });
+
+    // 1. Remote fails -> stale loadPack("n4") falls back to bundled public-open N4
+    const staleFallbackLoad = loadPack("n4");
+    await bundledManifestStarted;
+
+    // 2. Remote recovers -> newer loadPack("n4") commits personal-study N4 + caches examIndex:n4
+    remoteAvailable = true;
+    clearReadIndexCache();
+    expect(await loadPack("n4")).toEqual({ ok: true, value: personalN4 });
+    const cachedExamIndex = { level: "n4", version: "1.0.0", exams: [] };
+    await db.settings.put({ key: "examIndex:n4", value: cachedExamIndex });
+
+    // 3. Stale bundled fallback finishes -> must return personalN4 (not bundledN4) and preserve cache/exams
+    releaseBundledManifest();
+    expect(await staleFallbackLoad).toEqual({ ok: true, value: personalN4 });
+    expect((await db.settings.get("contentPackProfile"))?.value).toBe(
+      "personal-study",
+    );
+    expect((await db.packs.get(["n4", "1.1.1"]))?.pack).toEqual(personalN4);
+    expect(await db.packs.get(["n4", "1.0.0"])).toBeUndefined();
+    expect((await db.settings.get("examIndex:n4"))?.value).toEqual(
+      cachedExamIndex,
+    );
+  });
 });

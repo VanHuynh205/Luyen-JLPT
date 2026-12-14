@@ -25,6 +25,7 @@ export default function HomePage() {
   const { hasExamsByLevel } = useContent();
   const queryClient = useContext(QueryClientContext);
   const levelCode = pack.manifest.level;
+  const packProfile = pack.manifest.profile;
   const hasExamsHint = hasExamsByLevel?.[levelCode];
   const level = levelCode.toUpperCase();
   const studySections = useMemo(() => getStudySections(pack), [pack]);
@@ -38,9 +39,12 @@ export default function HomePage() {
     const run = () => {
       if (cancelled) return;
       try {
-        void prefetchExamIndex(queryClient, levelCode, hasExamsHint).catch(
-          () => {},
-        );
+        void prefetchExamIndex(
+          queryClient,
+          levelCode,
+          hasExamsHint,
+          packProfile,
+        ).catch(() => {});
       } catch {
         // Ignore idle prefetch errors
       }
@@ -66,7 +70,7 @@ export default function HomePage() {
       cancelled = true;
       globalThis.clearTimeout(timer);
     };
-  }, [queryClient, levelCode, hasExamsHint]);
+  }, [queryClient, levelCode, hasExamsHint, packProfile]);
 
   const stats = useMemo(
     () => (progress.data ? computeSectionStats(progress.data, pack) : null),

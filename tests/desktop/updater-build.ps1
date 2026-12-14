@@ -57,8 +57,9 @@ try {
     $env:TAURI_SIGNING_PRIVATE_KEY = [IO.File]::ReadAllText($privateKey).Trim()
     $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ''
     $windows = (Get-Content -LiteralPath "$tauri/tauri.conf.json" -Raw | ConvertFrom-Json -AsHashtable).app.windows
-    if ($windows.Count -ne 1 -or $windows[0].label -ne 'main') { throw 'Expected exactly one main WebView' }
-    $windows[0].additionalBrowserArgs = "--remote-debugging-port=$debuggerPort --remote-debugging-address=127.0.0.1 --proxy-server=127.0.0.1:9 --proxy-bypass-list=<-loopback>;tauri.localhost;ipc.localhost"
+    $mainWindows = @($windows | Where-Object { $_.label -eq 'main' })
+    if ($mainWindows.Count -ne 1) { throw 'Expected exactly one main WebView' }
+    $mainWindows[0].additionalBrowserArgs = "--remote-debugging-port=$debuggerPort --remote-debugging-address=127.0.0.1 --proxy-server=127.0.0.1:9 --proxy-bypass-list=<-loopback>;tauri.localhost;ipc.localhost"
     $override = @{
         productName = $product
         mainBinaryName = $binary

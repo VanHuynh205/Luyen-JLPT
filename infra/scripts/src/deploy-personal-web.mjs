@@ -37,6 +37,8 @@ const DEFAULT_REPO_ROOT = resolve(
 const DEFAULT_LOCK_REL = "infra/extensions-catalog.lock.json";
 const NEMO_PATTERN = /(?:^|[^a-z])nemo(?:[^a-z]|$)|voicevox/i;
 const WORKER_NAME_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
+const DEFAULT_WORKER_NAME = "luyen-jlpt";
+const WORKER_SUBDOMAIN = "vanhuynh20050808.workers.dev";
 const ALLOWED_EXTENSIONS = [".json.gz", ".json", ".tar"];
 const SUPABASE_WILDCARD_PLACEHOLDER = "https://*.supabase.co";
 
@@ -423,6 +425,242 @@ export function defaultRunCommand(command, args, opts) {
 }
 
 /**
+ * Fetches a JSON endpoint strictly, rejecting non-200, non-JSON (e.g. text/html SPA fallback),
+ * or duplicate/invalid Access-Control-Allow-Origin headers (e.g. "*, *").
+ * @param {string} url
+ * @param {typeof fetch} fetchImpl
+ */
+async function fetchStrictJson(url, fetchImpl) {
+  const res = await fetchImpl(url, { cache: "no-store" });
+  const contentType = res.headers?.get?.("content-type") ?? "";
+  if (res.status !== 200) {
+    throw new Error(`Expected HTTP 200 from ${url}, got ${res.status}.`);
+  }
+  if (!contentType.toLowerCase().includes("application/json")) {
+    throw new Error(
+      `Expected application/json from ${url}, got "${contentType || "none"}".`,
+    );
+  }
+  const acao = res.headers?.get?.("access-control-allow-origin") ?? null;
+  if (acao?.trim() !== "*") {
+    throw new Error(
+      `Expected Access-Control-Allow-Origin "*" from ${url}, got ${JSON.stringify(acao)}.`,
+    );
+  }
+  return res.json();
+}
+
+/**
+ * Reads expected personal-study pack metadata from a local frontend/dist directory.
+ * @param {string} distDir
+ */
+function readExpectedFromDist(distDir) {
+  const packsDir = resolve(distDir, "packs");
+  const index = JSON.parse(readFileSync(join(packsDir, "index.json"), "utf8"));
+  const levels = Array.isArray(index?.levels) ? index.levels : [];
+  const n4 = levels.find((entry) => entry?.level === "n4");
+  const n3 = levels.find((entry) => entry?.level === "n3");
+  if (!n4?.version || !n3?.version) {
+    throw new Error(
+      `Built dist index at ${packsDir} is missing n4/n3 entries.`,
+    );
+  }
+  const n4Manifest = JSON.parse(
+    readFileSync(join(packsDir, "n4", n4.version, "manifest.json"), "utf8"),
+  );
+  const n3Manifest = JSON.parse(
+    readFileSync(join(packsDir, "n3", n3.version, "manifest.json"), "utf8"),
+  );
+  const examIndex = JSON.parse(
+    readFileSync(join(packsDir, "n4", "exams", "index.json"), "utf8"),
+  );
+  return {
+    n4Version: n4.version,
+    n3Version: n3.version,
+    n4VocabCount: n4Manifest?.counts?.vocabulary,
+    n3VocabCount: n3Manifest?.counts?.vocabulary,
+    n4ExamIds: Array.isArray(examIndex?.exams)
+      ? examIndex.exams.map((item) => item?.id)
+      : [],
+  };
+}
+
+/**
+ * Verifies the live deployed personal-study Worker serves personal-study packs and exams (not public-open or SPA HTML).
+ * @param {{
+ *   workerName?: string;
+ *   fetchImpl?: typeof fetch;
+ *   retryDelayMs?: number;
+ *   distDir?: string;
+ *   expected?: {
+ *     n4Version?: string;
+ *     n3Version?: string;
+ *     n4VocabCount?: number;
+ *     n3VocabCount?: number;
+ *     n4ExamIds?: readonly string[];
+ *   };
+ * }} [params]
+ */
+export async function verifyDeployedPersonalWeb({
+  workerName = DEFAULT_WORKER_NAME,
+  fetchImpl = fetch,
+  retryDelayMs = 2_000,
+  distDir,
+  expected,
+} = {}) {
+  const origin = `https://${workerName}.${WORKER_SUBDOMAIN}`;
+  const resolvedExpected =
+    expected ?? (distDir ? readExpectedFromDist(distDir) : undefined);
+  const maxAttempts = 3;
+  let lastError;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const indexUrl = `${origin}/packs/index.json`;
+      const index = await fetchStrictJson(indexUrl, fetchImpl);
+      if (index?.profile !== "personal-study") {
+        throw new Error(
+          `Expected profile "personal-study" at ${indexUrl}, got ${JSON.stringify(index?.profile)}.`,
+        );
+      }
+      const levels = Array.isArray(index?.levels) ? index.levels : [];
+      const n4 = levels.find((entry) => entry?.level === "n4");
+      const n3 = levels.find((entry) => entry?.level === "n3");
+      if (!n4 || typeof n4.version !== "string" || !n4.version) {
+        throw new Error(`Missing n4 entry in ${indexUrl}.`);
+      }
+      if (n4.hasExams !== true) {
+        throw new Error(`Expected n4.hasExams === true in ${indexUrl}.`);
+      }
+      if (!n3 || typeof n3.version !== "string" || !n3.version) {
+        throw new Error(`Missing n3 entry in ${indexUrl}.`);
+      }
+      if (
+        resolvedExpected?.n4Version !== undefined &&
+        n4.version !== resolvedExpected.n4Version
+      ) {
+        throw new Error(
+          `Expected n4 version ${resolvedExpected.n4Version}, got ${n4.version}.`,
+        );
+      }
+      if (
+        resolvedExpected?.n3Version !== undefined &&
+        n3.version !== resolvedExpected.n3Version
+      ) {
+        throw new Error(
+          `Expected n3 version ${resolvedExpected.n3Version}, got ${n3.version}.`,
+        );
+      }
+
+      const n4ManifestUrl = `${origin}/packs/n4/${n4.version}/manifest.json`;
+      const n4Manifest = await fetchStrictJson(n4ManifestUrl, fetchImpl);
+      if (n4Manifest?.level !== "n4" || n4Manifest?.version !== n4.version) {
+        throw new Error(
+          `Expected n4 manifest identity n4/${n4.version} at ${n4ManifestUrl}, got ${JSON.stringify(n4Manifest?.level)}/${JSON.stringify(n4Manifest?.version)}.`,
+        );
+      }
+      if (n4Manifest?.profile !== "personal-study") {
+        throw new Error(
+          `Expected manifest.profile "personal-study" at ${n4ManifestUrl}, got ${JSON.stringify(n4Manifest?.profile)}.`,
+        );
+      }
+      if (
+        typeof n4Manifest?.counts?.vocabulary !== "number" ||
+        n4Manifest.counts.vocabulary < 1000
+      ) {
+        throw new Error(
+          `Expected n4 counts.vocabulary >= 1000 at ${n4ManifestUrl}, got ${JSON.stringify(n4Manifest?.counts?.vocabulary)}.`,
+        );
+      }
+      if (
+        resolvedExpected?.n4VocabCount !== undefined &&
+        n4Manifest.counts.vocabulary !== resolvedExpected.n4VocabCount
+      ) {
+        throw new Error(
+          `Expected n4 counts.vocabulary === ${resolvedExpected.n4VocabCount}, got ${n4Manifest.counts.vocabulary}.`,
+        );
+      }
+
+      const n3ManifestUrl = `${origin}/packs/n3/${n3.version}/manifest.json`;
+      const n3Manifest = await fetchStrictJson(n3ManifestUrl, fetchImpl);
+      if (n3Manifest?.level !== "n3" || n3Manifest?.version !== n3.version) {
+        throw new Error(
+          `Expected n3 manifest identity n3/${n3.version} at ${n3ManifestUrl}, got ${JSON.stringify(n3Manifest?.level)}/${JSON.stringify(n3Manifest?.version)}.`,
+        );
+      }
+      if (n3Manifest?.profile !== "personal-study") {
+        throw new Error(
+          `Expected manifest.profile "personal-study" at ${n3ManifestUrl}, got ${JSON.stringify(n3Manifest?.profile)}.`,
+        );
+      }
+      if (
+        typeof n3Manifest?.counts?.vocabulary !== "number" ||
+        n3Manifest.counts.vocabulary < 800
+      ) {
+        throw new Error(
+          `Expected n3 counts.vocabulary >= 800 at ${n3ManifestUrl}, got ${JSON.stringify(n3Manifest?.counts?.vocabulary)}.`,
+        );
+      }
+      if (
+        resolvedExpected?.n3VocabCount !== undefined &&
+        n3Manifest.counts.vocabulary !== resolvedExpected.n3VocabCount
+      ) {
+        throw new Error(
+          `Expected n3 counts.vocabulary === ${resolvedExpected.n3VocabCount}, got ${n3Manifest.counts.vocabulary}.`,
+        );
+      }
+
+      const examIndexUrl = `${origin}/packs/n4/exams/index.json`;
+      const examIndex = await fetchStrictJson(examIndexUrl, fetchImpl);
+      if (!Array.isArray(examIndex?.exams) || examIndex.exams.length < 9) {
+        throw new Error(
+          `Expected at least 9 N4 exams at ${examIndexUrl}, got ${Array.isArray(examIndex?.exams) ? examIndex.exams.length : "non-array"}.`,
+        );
+      }
+      const actualExamIds = [];
+      for (const item of examIndex.exams) {
+        if (
+          typeof item !== "object" ||
+          item === null ||
+          typeof item.id !== "string" ||
+          item.id.trim().length === 0
+        ) {
+          throw new Error(
+            `Invalid exam entry in ${examIndexUrl}: expected object with non-empty string id.`,
+          );
+        }
+        actualExamIds.push(item.id);
+      }
+      if (resolvedExpected?.n4ExamIds !== undefined) {
+        const expectedIds = [...resolvedExpected.n4ExamIds];
+        const matches =
+          actualExamIds.length === expectedIds.length &&
+          actualExamIds.every((id, idx) => id === expectedIds[idx]);
+        if (!matches) {
+          throw new Error(`Deployed N4 exam IDs mismatch at ${examIndexUrl}.`);
+        }
+      }
+
+      return {
+        origin,
+        n4Version: n4.version,
+        n3Version: n3.version,
+        n4VocabCount: n4Manifest.counts.vocabulary,
+        n3VocabCount: n3Manifest.counts.vocabulary,
+        n4ExamCount: examIndex.exams.length,
+      };
+    } catch (error) {
+      lastError = error;
+      if (attempt < maxAttempts && retryDelayMs > 0) {
+        await new Promise((r) => setTimeout(r, retryDelayMs));
+      }
+    }
+  }
+
+  throw lastError;
+}
+
+/**
  * Executes the personal-study Cloudflare Workers web deploy pipeline.
  * @param {readonly string[]} [argv]
  * @param {{
@@ -432,6 +670,8 @@ export function defaultRunCommand(command, args, opts) {
  *   runCommand?: (command: string, args: readonly string[], opts: { cwd: string; env: Record<string, string | undefined> }) => void;
  *   stageExtensions?: typeof stageExtensionsFromLock;
  *   rmSyncImpl?: typeof rmSync;
+ *   verifyDeployed?: typeof verifyDeployedPersonalWeb;
+ *   fetchImpl?: typeof fetch;
  * }} [options]
  */
 export async function runDeployPersonalWeb(
@@ -443,6 +683,7 @@ export async function runDeployPersonalWeb(
   const runCommand = options.runCommand ?? defaultRunCommand;
   const stageExtensions = options.stageExtensions ?? stageExtensionsFromLock;
   const removePath = options.rmSyncImpl ?? rmSync;
+  const verifyDeployed = options.verifyDeployed ?? verifyDeployedPersonalWeb;
 
   assertNotCiEnvironment(env);
   const cli = parseDeployArgs(argv);
@@ -534,6 +775,11 @@ export async function runDeployPersonalWeb(
       runCommand("pnpm", wranglerArgs, {
         cwd: repoRoot,
         env,
+      });
+      await verifyDeployed({
+        workerName: cli.workerName ?? DEFAULT_WORKER_NAME,
+        fetchImpl: options.fetchImpl,
+        distDir,
       });
     }
 

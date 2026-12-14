@@ -147,4 +147,36 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm dlx wrangler@4.14.4 deploy
+        run: pnpm dlx wrangler@4.14.4 deploy --name luyen-jlpt-open
+      - name: Verify deployed public-open pack index
+        if: ${{ steps.guard_deploy.outputs.should_deploy == 'true' }}
+        run: |
+          node --input-type=module -e '
+            const url = "https://luyen-jlpt-open.vanhuynh20050808.workers.dev/packs/index.json";
+            let lastError;
+            for (let attempt = 1; attempt <= 3; attempt += 1) {
+              try {
+                const res = await fetch(url, { cache: "no-store" });
+                const contentType = res.headers.get("content-type") ?? "";
+                if (res.status !== 200) {
+                  throw new Error(`HTTP ${res.status}`);
+                }
+                if (!contentType.toLowerCase().includes("application/json")) {
+                  throw new Error(`Unexpected content-type: ${contentType || "none"}`);
+                }
+                const data = await res.json();
+                if (data?.profile !== "public-open") {
+                  throw new Error(`Expected profile "public-open", got ${JSON.stringify(data?.profile)}`);
+                }
+                console.log(`Verified ${url} (profile=public-open) on attempt ${attempt}.`);
+                process.exit(0);
+              } catch (error) {
+                lastError = error;
+                if (attempt < 3) {
+                  await new Promise((r) => setTimeout(r, 3000));
+                }
+              }
+            }
+            console.error(`Post-deploy verification failed for ${url}: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+            process.exit(1);
+          '

@@ -257,6 +257,7 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
         queryClient,
         level,
         hasExamsByLevel?.[level],
+        pack?.manifest.profile,
       ).catch(() => {});
     } catch {
       // Ignore hover/focus prefetch errors

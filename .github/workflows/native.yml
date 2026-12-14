@@ -226,7 +226,7 @@ jobs:
           VITE_EXTENSIONS_BASE_URL: ${{ inputs.publish && vars.NATIVE_EXTENSIONS_BASE_URL || '' }}
         run: |
           node infra/scripts/src/validate-native-env.mjs --platform mobile --write-release-config "$RUNNER_TEMP/luyen-jlpt-mobile-release.json"
-          pnpm tauri:mobile android build --ci --apk --target aarch64 armv7 x86_64 --config "$RUNNER_TEMP/luyen-jlpt-mobile-release.json" -- --locked
+          pnpm tauri:mobile android build --ci --apk --target aarch64 armv7 --config "$RUNNER_TEMP/luyen-jlpt-mobile-release.json" -- --locked
       - name: Sign the Android release APK and generate metadata
         if: ${{ inputs.publish }}
         env:
@@ -249,12 +249,12 @@ jobs:
             test -s "$output/android-latest.json"
             node -e '
               const fs = require("node:fs");
-              // Matches MAX_ANDROID_APK_BYTES (SEC-E7-06 / SEC-T08) for the 3-ABI universal APK with offline 3D assets (v0.6.0 baseline ~68 MiB).
-              const MAX_RELEASE_APK_BYTES = 100_663_296;
+              // 60 MiB backward-compat ceiling so existing v0.4.0-v0.5.2 Android clients can detect and install this release APK.
+              const MAX_COMPAT_RELEASE_APK_BYTES = 62_914_560;
               const m = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
               const apkSize = fs.statSync(process.argv[2]).size;
               if (!/^[a-f0-9]{64}$/.test(m.sha256 ?? "")) throw new Error("Missing valid 64-hex sha256 in android-latest.json");
-              if (!Number.isSafeInteger(m.sizeBytes) || m.sizeBytes < 1 || m.sizeBytes > MAX_RELEASE_APK_BYTES) throw new Error(`Release APK sizeBytes (${m.sizeBytes}) exceeds 96 MiB ceiling (${MAX_RELEASE_APK_BYTES})`);
+              if (!Number.isSafeInteger(m.sizeBytes) || m.sizeBytes < 1 || m.sizeBytes > MAX_COMPAT_RELEASE_APK_BYTES) throw new Error(`Release APK sizeBytes (${m.sizeBytes}) exceeds 60 MiB backward-compat ceiling (${MAX_COMPAT_RELEASE_APK_BYTES})`);
               if (apkSize !== m.sizeBytes) throw new Error(`Signed APK size (${apkSize}) does not match android-latest.json sizeBytes (${m.sizeBytes})`);
             ' "$output/android-latest.json" "$output/Luyen-JLPT-android.apk"
           else
@@ -264,6 +264,41 @@ jobs:
             mkdir -p "$output"
             cp "${apks[0]}" "$output/Luyen-JLPT-android-debug.apk"
           fi
+      - name: Build unsigned x86_64 Android release APK
+        if: ${{ inputs.publish }}
+        env:
+          VITE_ASSET_TIER: mobile
+          VITE_SUPABASE_URL: ${{ vars.NATIVE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NATIVE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_EXTENSIONS_BASE_URL: ${{ inputs.publish && vars.NATIVE_EXTENSIONS_BASE_URL || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf mobile/src-tauri/gen/android/app/build/outputs/apk
+          pnpm tauri:mobile android build --ci --apk --target x86_64 --config "$RUNNER_TEMP/luyen-jlpt-mobile-release.json" -- --locked
+      - name: Sign x86_64 Android release APK
+        if: ${{ inputs.publish }}
+        env:
+          ANDROID_RELEASE_SIGNING_ENABLED: 'true'
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_SIGNING_CERT_SHA256: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t x86_apks < <(find mobile/src-tauri/gen/android/app/build/outputs/apk -name '*-release-unsigned.apk')
+          test "${#x86_apks[@]}" -eq 1
+          umask 077
+          export ANDROID_KEYSTORE_PATH="$(mktemp "$RUNNER_TEMP/luyen-keystore-x86.XXXXXX")"
+          trap 'rm -f -- "$ANDROID_KEYSTORE_PATH"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          unset ANDROID_KEYSTORE_BASE64
+          output="$RUNNER_TEMP/android-native"
+          mkdir -p "$output"
+          node mobile/scripts/sign-android.mjs "${x86_apks[0]}" "$output/Luyen-JLPT-android-x86_64.apk"
+          test -s "$output/Luyen-JLPT-android-x86_64.apk"
       - run: git diff --exit-code -- mobile/src-tauri/Cargo.lock
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -363,15 +398,15 @@ jobs:
             test "$tag" != "$previous"
             test "$(printf '%s\n' "$previous" "$tag" | sort -V | tail -1)" = "$tag"
           fi
-          assets=(Luyen-JLPT-windows-x64-setup.exe Luyen-JLPT-windows-x64-setup.exe.sig latest.json Luyen-JLPT-android.apk android-latest.json)
+          assets=(Luyen-JLPT-windows-x64-setup.exe Luyen-JLPT-windows-x64-setup.exe.sig latest.json Luyen-JLPT-android.apk Luyen-JLPT-android-x86_64.apk android-latest.json)
           sha256sum -- "${assets[@]}" > SHA256SUMS.txt
           release_notes=$(cat <<'EOF'
-          Bộ cài Windows và Android cho phiên bản v0.6.0 (so với v0.5.2):
+          Bản vá v0.6.1 cho Windows và Android (so với v0.6.0):
 
-          - Giao diện 3D Hành lang 10 cổng Torii hoàn chỉnh với thảm cỏ hoa xuân, tầm hiển thị xa mượt không giật hiện và ngôi đền Thần đạo Haiden ở cuối hành lang (Cổng 10).
-          - Bộ ảnh nền 2D hành lang Torii riêng cho màn hình ngang (Desktop/Web) và màn hình dọc (Mobile) ở cả hai chế độ Tiết kiệm pin và Tĩnh 2D, giúp tắt WebGL để tiết kiệm pin tối đa khi cần.
-          - Mặc định mở giao diện 3D khi vào ứng dụng kèm bảng thông báo chọn nhanh chế độ giao diện (hỗ trợ đóng tạm thời để nhắc lại lần sau, hoặc tắt vĩnh viễn cho đến đợt thông báo cập nhật tiếp theo).
-          - Tối ưu độ mượt tổng thể trên Web và ứng dụng: mở Luyện đề dưới 50 ms từ bộ nhớ đệm, tách đồng hồ đếm ngược để tránh render lại câu hỏi, cắt gọn gói khởi động và chuyển đồng bộ Supabase sang theo sự kiện.
+          - Khôi phục đồng bộ bài học đầy đủ (N4, N3, 9 đề thi) trên Web và App Desktop/Android; tách nhánh triển khai công khai khỏi worker học tập để không bị ghi đè dữ liệu mẫu; bảo vệ bộ nhớ đệm bài học đầy đủ trên App không bị xóa nhầm.
+          - Khắc phục triệt để phát hiện và tự cập nhật trong App Android từ v0.4.0–v0.5.2 và v0.6.0: tự cập nhật trong ứng dụng cài bản ARM (`aarch64` + `armv7`, gọn dưới 60 MiB) qua `Luyen-JLPT-android.apk`, thiết bị/trình giả lập `x86_64` có thể tải và cài thủ công tệp `Luyen-JLPT-android-x86_64.apk`; sửa lỗi timeout báo nhầm "đã mới nhất" và kiểm tra quyền cài đặt trước khi tải APK.
+          - Tối ưu bộ cài và tự cập nhật Windows: chuyển sang WebView2 bootstrapper giảm dung lượng bộ cài từ ~295 MiB xuống còn ~20 MiB, mở rộng timeout tải, giảm tần suất cập nhật tiến trình toast và bổ sung khóa `windows-x86_64` dự phòng trong `latest.json`.
+          - Cố định vòng đời bộ kiểm tra cập nhật ngoài ranh giới remount tài khoản, bổ sung tự kiểm tra khi quay lại ứng dụng và thêm nút cài cập nhật / mở trang Releases trực tiếp trong mục Tài khoản.
           - Đối chiếu `SHA256SUMS.txt` trước khi cài đặt.
           EOF
           )

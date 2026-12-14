@@ -41,15 +41,17 @@ Protected release job đặt `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY
 set -euo pipefail
 RELEASE_CONFIG="$(mktemp)"
 node infra/scripts/src/validate-native-env.mjs --platform mobile --write-release-config "$RELEASE_CONFIG"
-pnpm tauri:mobile android build --ci --apk --target aarch64 armv7 x86_64 --config "$RELEASE_CONFIG" -- --locked
+pnpm tauri:mobile android build --ci --apk --target aarch64 armv7 --config "$RELEASE_CONFIG" -- --locked
 rm -f "$RELEASE_CONFIG"
 node mobile/scripts/android-release.mjs check "$UNSIGNED_APK"
 node mobile/scripts/sign-android.mjs "$UNSIGNED_APK" "$RELEASE_DIR/Luyen-JLPT-android.apk"
 node mobile/scripts/android-release.mjs metadata "$RELEASE_DIR/Luyen-JLPT-android.apk" > "$RELEASE_DIR/android-latest.json"
 ```
 
+Bản phát hành chính thức (`Luyen-JLPT-android.apk`, dưới 60 MiB) đóng gói 2 ABI ARM (`aarch64` + `armv7`) cho điện thoại thật và kênh tự cập nhật trong ứng dụng; CI đồng thời dựng và ký riêng `Luyen-JLPT-android-x86_64.apk` (`--target x86_64`) cho máy/trình giả lập `x86_64` và bài kiểm tra smoke.
+
 Chỉ ký khi `ANDROID_RELEASE_SIGNING_ENABLED=true`. Release job phải cấp `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` và `ANDROID_SIGNING_CERT_SHA256`. Lấy fingerprint SHA-256 từ chứng chỉ của keystore phát hành đã duyệt, bằng `keytool -list -v` hoặc từ một APK đã phát hành bằng `apksigner verify --print-certs`. Đặt keystore được giải mã ở thư mục tạm của runner, ngoài checkout. Script đọc mật khẩu qua env và không xuất APK hoặc metadata khi fingerprint không khớp.
 
 Mỗi release tăng `version` trong `src-tauri/tauri.conf.json`, dùng `X.Y.Z` với `Y` và `Z` dưới 1000. Để `versionCode` và `autoIncrementVersionCode` unset. CLI Android tính `X × 1_000_000 + Y × 1_000 + Z`; `0.1.0` tương ứng `1000`. Frontend lấy phiên bản cài đặt bằng `getVersion()`. `node mobile/scripts/android-release.mjs version` in contract dự kiến; `check` đối chiếu versionCode, versionName, application ID và min SDK trong APK. `metadata` chỉ in JSON sau khi manifest và chữ ký của APK đều qua kiểm tra.
 
-Đăng hai file vào GitHub Release tag `vX.Y.Z` của `VanHuynh205/Luyen-JLPT`. `android-latest.json` chứa `version`, `versionCode`, `url`; `url` trỏ tới `https://github.com/VanHuynh205/Luyen-JLPT/releases/download/vX.Y.Z/Luyen-JLPT-android.apk`. App Android đọc metadata từ `https://github.com/VanHuynh205/Luyen-JLPT/releases/latest/download/android-latest.json`. Native ACL giới hạn URL metadata và redirect HTTPS của GitHub Release Assets. Plugin opener giới hạn APK theo tên và repo, OAuth theo endpoint Supabase authorize, cùng các liên kết Giới thiệu. Giữ nguyên keystore để Android cho cài đè.
+Đăng ba file vào GitHub Release tag `vX.Y.Z` của `VanHuynh205/Luyen-JLPT` (`Luyen-JLPT-android.apk`, `Luyen-JLPT-android-x86_64.apk`, và `android-latest.json`). `android-latest.json` chứa `version`, `versionCode`, `url`, `sha256`, `sizeBytes`; `url` trỏ tới `https://github.com/VanHuynh205/Luyen-JLPT/releases/download/vX.Y.Z/Luyen-JLPT-android.apk`. App Android đọc metadata từ `https://github.com/VanHuynh205/Luyen-JLPT/releases/latest/download/android-latest.json`. Native ACL giới hạn URL metadata và redirect HTTPS của GitHub Release Assets. Plugin opener giới hạn APK theo tên và repo, OAuth theo endpoint Supabase authorize, cùng các liên kết Giới thiệu. Giữ nguyên keystore để Android cho cài đè.

@@ -243,6 +243,9 @@ it("hides guest SignInPrompt while authReady is false", () => {
 
 it("prefetches exam index on /luyen-de nav link hover and focus", () => {
   const queryClient = new QueryClient();
+  const pack: ContentPack = structuredClone(miniPack);
+  pack.manifest.profile = "personal-study";
+  state.pack = pack;
   renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
       <Layout />
@@ -253,7 +256,12 @@ it("prefetches exam index on /luyen-de nav link hover and focus", () => {
   examLink?.onMouseEnter?.();
   examLink?.onFocus?.();
   expect(state.prefetchExamIndex).toHaveBeenCalledTimes(2);
-  expect(state.prefetchExamIndex).toHaveBeenCalledWith(queryClient, "n4", true);
+  expect(state.prefetchExamIndex).toHaveBeenCalledWith(
+    queryClient,
+    "n4",
+    true,
+    "personal-study",
+  );
 });
 
 it("uses desktop-blur-safe instead of raw backdrop-blur-sm on header and mobile bottom bar", () => {

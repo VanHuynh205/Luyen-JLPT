@@ -5,14 +5,10 @@ import { listenForAppDeepLinks } from "@/adapters/native/deepLinkDispatcher";
 import { syncLocalStudyReminder } from "@/adapters/native/localNotifications";
 import { isQuickLookupOverlayWindow } from "@/adapters/native/windowContext";
 import { Layout } from "@/components/Layout";
-import { NativeUpdates } from "@/components/NativeUpdates";
-import { PwaUpdatePrompt } from "@/components/PwaUpdatePrompt";
 import { Button } from "@/components/ui/button";
-import { Toaster } from "@/components/ui/sonner";
 import { normalizeReminderConfig } from "@/core/notifications/reminder";
 import { useContent } from "@/hooks/useContent";
 import { useDueSrsCount } from "@/hooks/useSrs";
-import { useThemePreference } from "@/hooks/useThemePreference";
 import NotebooksPageModule from "@/pages/NotebooksPage";
 import { isQuickLookupPath } from "@/scene/corridorMap";
 import {
@@ -229,27 +225,18 @@ function StudyReminderSync() {
 
 function RootShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { resolved } = useThemePreference();
 
   useEffect(() => {
     setCorridorPathname(pathname);
   }, [pathname]);
 
   if (isQuickLookupPath(pathname)) {
-    return (
-      <>
-        <Outlet />
-        <Toaster theme={resolved} position="top-center" closeButton />
-      </>
-    );
+    return <Outlet />;
   }
   return (
     <>
       <Layout routeKey={pathname} />
-      <Toaster theme={resolved} position="top-center" closeButton />
-      <NativeUpdates />
       <StudyReminderSync />
-      <PwaUpdatePrompt />
     </>
   );
 }

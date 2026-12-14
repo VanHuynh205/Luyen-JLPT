@@ -246,6 +246,17 @@ test("patch-android-manifest.mjs idempotently hardens manifest, writes XML confi
       /METADATA_URL\s*=\s*"https:\/\/github\.com\/VanHuynh205\/Luyen-JLPT\/releases\/latest\/download\/android-latest\.json"/,
     );
     assert.match(pluginKt, /MAX_METADATA_BYTES\s*=\s*65_536L/);
+    const permIdx = pluginKt.indexOf("canRequestPackageInstalls()");
+    const downloadIdx = pluginKt.indexOf("downloadHttpsApk(");
+    assert.ok(permIdx !== -1 && downloadIdx !== -1, "ApkInstallerPlugin must check install permission and download APK");
+    assert.ok(
+      permIdx < downloadIdx,
+      "canRequestPackageInstalls() must run before downloadHttpsApk( so users do not download twice",
+    );
+    assert.match(
+      pluginKt,
+      /signingInfo\.signingCertificateHistory\?\.takeIf\s*\{\s*it\.isNotEmpty\(\)\s*\}\s*\?:\s*signingInfo\.apkContentsSigners/,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

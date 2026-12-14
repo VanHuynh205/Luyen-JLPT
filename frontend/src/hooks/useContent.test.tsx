@@ -145,6 +145,8 @@ const mocks = vi.hoisted(() => ({
   >(async () => null),
   saveLevelPreference: vi.fn(async () => undefined),
   syncLevelPreference: vi.fn(async () => true),
+  clearExamIndexNegativeCache: vi.fn(),
+  clearReadIndexCache: vi.fn(),
   preferenceSubscriber: null as
     | ((value: { level: Level; pending: boolean } | null) => void)
     | null,
@@ -158,9 +160,15 @@ vi.mock("@/adapters/auth/client", () => ({
 vi.mock("@/adapters/auth/session", () => ({
   useAuth: () => mocks.authState,
 }));
+vi.mock("@/adapters/content-pack/examSource", () => ({
+  clearExamIndexNegativeCache: mocks.clearExamIndexNegativeCache,
+}));
 vi.mock("@/adapters/content-pack/packSource", () => ({
   listAvailableLevelMeta: mocks.listAvailableLevelMeta,
   loadPack: mocks.loadPack,
+}));
+vi.mock("@/adapters/content-pack/packTransport", () => ({
+  clearReadIndexCache: mocks.clearReadIndexCache,
 }));
 vi.mock("dexie", () => ({
   liveQuery: (fn: () => Promise<unknown>) => ({
@@ -280,6 +288,8 @@ beforeEach(() => {
   mocks.readLevelPreference.mockReset().mockResolvedValue(null);
   mocks.saveLevelPreference.mockReset().mockResolvedValue(undefined);
   mocks.syncLevelPreference.mockReset().mockResolvedValue(true);
+  mocks.clearExamIndexNegativeCache.mockReset();
+  mocks.clearReadIndexCache.mockReset();
 });
 
 afterEach(() => {
@@ -635,5 +645,122 @@ describe("ContentProvider online background refresh & atomic switching", () => {
     resolveFirstSync(true);
     await flushMicrotasks();
     expect(mocks.syncLevelPreference).toHaveBeenCalledTimes(2);
+  });
+
+  it("clears negative exam cache and refreshes hasExamsByLevel on background pack upgrade", async () => {
+    const publicN4 = makePack("1.0.0", "public-open", "n4");
+    const personalN4 = makePack("1.1.1", "personal-study", "n4");
+    let triggerBgUpdate: ((pack: ContentPack) => void) | undefined;
+
+    mocks.listAvailableLevelMeta
+      .mockResolvedValueOnce({
+        levels: ["n4"],
+        hasExamsByLevel: { n4: false },
+        profile: "public-open",
+        sourceKey: "/packs",
+      })
+      .mockResolvedValue({
+        levels: ["n4", "n3"],
+        hasExamsByLevel: { n4: true, n3: false },
+        profile: "personal-study",
+        sourceKey: "/packs",
+      });
+    mocks.loadPack.mockImplementation(async (_level, _baseUrl, options) => {
+      triggerBgUpdate = options?.onBackgroundUpdate;
+      return { ok: true, value: publicN4 };
+    });
+
+    const { snapshots } = mountContentProvider();
+    await flushMicrotasks();
+
+    const initial = snapshots[snapshots.length - 1];
+    expect(initial.pack).toEqual(publicN4);
+    expect(initial.hasExamsByLevel).toEqual({ n4: false });
+
+    mocks.clearExamIndexNegativeCache.mockClear();
+    triggerBgUpdate?.(personalN4);
+    await flushMicrotasks();
+
+    expect(mocks.clearExamIndexNegativeCache).toHaveBeenCalled();
+    expect(mocks.listAvailableLevelMeta).toHaveBeenCalledTimes(2);
+    const updated = snapshots[snapshots.length - 1];
+    expect(updated.pack).toEqual(personalN4);
+    expect(updated.hasExamsByLevel).toEqual({ n4: true, n3: false });
+    expect(updated.available).toEqual(["n4", "n3"]);
+
+    mocks.clearExamIndexNegativeCache.mockClear();
+    updated.retry();
+    expect(mocks.clearExamIndexNegativeCache).toHaveBeenCalledTimes(1);
+  });
+
+  it("triggers throttled refresh on visibilitychange when visible and online", async () => {
+    vi.useFakeTimers();
+    const docListeners = new Map<string, Set<EventListener>>();
+    const fakeDocument = {
+      hidden: false,
+      addEventListener(type: string, listener: EventListener) {
+        let set = docListeners.get(type);
+        if (!set) {
+          set = new Set();
+          docListeners.set(type, set);
+        }
+        set.add(listener);
+      },
+      removeEventListener(type: string, listener: EventListener) {
+        docListeners.get(type)?.delete(listener);
+      },
+      dispatchEvent(event: Event) {
+        for (const listener of docListeners.get(event.type) ?? []) {
+          listener(event);
+        }
+        return true;
+      },
+    };
+    const fakeNavigator = { onLine: true };
+    vi.stubGlobal("document", fakeDocument);
+    vi.stubGlobal("navigator", fakeNavigator);
+
+    mocks.listAvailableLevelMeta.mockResolvedValue({
+      levels: ["n4"],
+      hasExamsByLevel: { n4: true },
+      sourceKey: "/packs",
+    });
+    mocks.loadPack.mockResolvedValue({
+      ok: true,
+      value: makePack("1.0.0", "personal-study", "n4"),
+    });
+
+    mountContentProvider();
+    await flushMicrotasks();
+    expect(mocks.loadPack).toHaveBeenCalledTimes(1);
+    expect(mocks.clearReadIndexCache).toHaveBeenCalledTimes(0);
+
+    // Within 60s throttle window -> ignored
+    vi.advanceTimersByTime(30_000);
+    fakeDocument.dispatchEvent(new Event("visibilitychange"));
+    await flushMicrotasks();
+    expect(mocks.clearReadIndexCache).toHaveBeenCalledTimes(0);
+    expect(mocks.loadPack).toHaveBeenCalledTimes(1);
+
+    // After 60s -> clears index cache and triggers refresh
+    vi.advanceTimersByTime(30_000);
+    fakeDocument.dispatchEvent(new Event("visibilitychange"));
+    await flushMicrotasks();
+    expect(mocks.clearReadIndexCache).toHaveBeenCalledTimes(1);
+    expect(mocks.loadPack).toHaveBeenCalledTimes(2);
+
+    // Immediate repeat -> throttled
+    fakeDocument.dispatchEvent(new Event("visibilitychange"));
+    await flushMicrotasks();
+    expect(mocks.clearReadIndexCache).toHaveBeenCalledTimes(1);
+
+    // Offline after 60s -> skipped
+    vi.advanceTimersByTime(60_000);
+    fakeNavigator.onLine = false;
+    fakeDocument.dispatchEvent(new Event("visibilitychange"));
+    await flushMicrotasks();
+    expect(mocks.clearReadIndexCache).toHaveBeenCalledTimes(1);
+
+    vi.useRealTimers();
   });
 });

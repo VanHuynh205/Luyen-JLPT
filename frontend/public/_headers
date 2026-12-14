@@ -24,6 +24,14 @@
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=3600
 
+/packs/n4/exams/index.json
+  ! Cache-Control
+  Cache-Control: no-cache
+
+/packs/n3/exams/index.json
+  ! Cache-Control
+  Cache-Control: no-cache
+
 /packs/extensions-index.json
   Access-Control-Allow-Origin: *
   Cache-Control: no-cache

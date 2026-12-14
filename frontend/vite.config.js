@@ -255,7 +255,6 @@ export default defineConfig({
         globPatterns: [
           "**/*.{js,css,html,woff2,ico,png,svg}",
           "assets/backgrounds/*.webp",
-          "packs/index.json",
           activeN4PackGlob,
         ],
         globIgnores: [
@@ -287,6 +286,19 @@ export default defineConfig({
               expiration: {
                 maxEntries: 40,
                 maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin && url.pathname === "/packs/index.json",
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "pack-index",
+              networkTimeoutSeconds: 3,
+              expiration: {
+                maxEntries: 4,
+                maxAgeSeconds: 7 * 24 * 60 * 60,
               },
             },
           },

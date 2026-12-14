@@ -106,9 +106,10 @@ async function getBytes(
   url: string,
   signal: AbortSignal,
   limit: number,
+  cache?: RequestCache,
 ): Promise<Uint8Array<ArrayBuffer>> {
   throwIfAborted(signal);
-  const response = await fetch(url, { signal });
+  const response = await fetch(url, cache ? { signal, cache } : { signal });
   throwIfAborted(signal);
   if (!response.ok)
     throw new Error(`Failed to fetch ${url}: ${response.status}`);
@@ -169,7 +170,7 @@ export async function readIndex(
   request = (async (): Promise<PackIndexEntry[]> => {
     const index = parseJson(
       await withDeadline(
-        (signal) => getBytes(url, signal, METADATA_LIMIT),
+        (signal) => getBytes(url, signal, METADATA_LIMIT, "no-cache"),
         timeoutMs,
       ),
     );

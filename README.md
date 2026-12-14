@@ -28,8 +28,8 @@
 
 | Nền tảng | Liên kết tải trực tiếp (luôn trỏ bản mới nhất) | Ghi chú cài đặt |
 | --- | --- | --- |
-| **Windows (x64)** | [Luyen-JLPT-windows-x64-setup.exe](https://github.com/VanHuynh205/Luyen-JLPT/releases/latest/download/Luyen-JLPT-windows-x64-setup.exe) | Windows 10 trở lên. Tích hợp sẵn WebView2 offline và tự cập nhật đã ký Ed25519. |
-| **Android (ARM64 / x86_64)** | [Luyen-JLPT-android.apk](https://github.com/VanHuynh205/Luyen-JLPT/releases/latest/download/Luyen-JLPT-android.apk) | Android 8.0 (API 26) trở lên. Báo bản mới và mở trang tải trong ứng dụng. |
+| **Windows (x64)** | [Luyen-JLPT-windows-x64-setup.exe](https://github.com/VanHuynh205/Luyen-JLPT/releases/latest/download/Luyen-JLPT-windows-x64-setup.exe) | Windows 10 trở lên. Dùng WebView2 bootstrapper gọn nhẹ (`embedBootstrapper`) và tự cập nhật đã ký Ed25519. |
+| **Android (ARM64 / ARMv7)** | [Luyen-JLPT-android.apk](https://github.com/VanHuynh205/Luyen-JLPT/releases/latest/download/Luyen-JLPT-android.apk) | Android 8.0 (API 26) trở lên. Tự cập nhật trong ứng dụng cài bản ARM (<= 60 MiB); máy/giả lập `x86_64` tải riêng `Luyen-JLPT-android-x86_64.apk`. |
 
 ### Hướng dẫn cài đặt nhanh
 

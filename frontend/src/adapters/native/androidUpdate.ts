@@ -13,6 +13,12 @@ export type AndroidUpdate = {
 
 export type AndroidUpdateStage = "downloading" | "verifying";
 
+export type AndroidUpdateCheckResult =
+  | { kind: "available"; update: AndroidUpdate }
+  | { kind: "up-to-date" }
+  | { kind: "incompatible"; version: string; sizeBytes?: number }
+  | { kind: "invalid" };
+
 type AndroidProgressPayload = {
   percent?: unknown;
   stage?: unknown;
@@ -52,12 +58,12 @@ function canonicalAndroidApkUrl(version: string) {
   return `${nativeReleases}/download/v${version}/Luyen-JLPT-android.apk`;
 }
 
-export function availableAndroidUpdate(
+export function inspectAndroidUpdateMetadata(
   current: string,
   metadata: unknown,
-): AndroidUpdate | undefined {
+): AndroidUpdateCheckResult {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
-    return;
+    return { kind: "invalid" };
   }
   const {
     version,
@@ -69,29 +75,50 @@ export function availableAndroidUpdate(
   const installedCode = versionCode(current);
   const nextCode = versionCode(version);
   const normalizedSha = normalizeSha256(sha256);
-  const validSize = parseSizeBytes(sizeBytes);
   if (
     typeof version !== "string" ||
     typeof url !== "string" ||
     !installedCode ||
-    nextCode <= installedCode ||
+    !nextCode ||
     publishedCode !== nextCode ||
     !normalizedSha ||
-    validSize === undefined ||
-    url !== canonicalAndroidApkUrl(version)
+    url !== canonicalAndroidApkUrl(version) ||
+    typeof sizeBytes !== "number" ||
+    !Number.isSafeInteger(sizeBytes) ||
+    sizeBytes < 1
   ) {
-    return;
+    return { kind: "invalid" };
+  }
+  if (nextCode <= installedCode) {
+    return { kind: "up-to-date" };
+  }
+  if (sizeBytes > MAX_ANDROID_APK_BYTES) {
+    return { kind: "incompatible", version, sizeBytes };
   }
   return {
-    version,
-    versionCode: nextCode,
-    url,
-    sha256: normalizedSha,
-    sizeBytes: validSize,
+    kind: "available",
+    update: {
+      version,
+      versionCode: nextCode,
+      url,
+      sha256: normalizedSha,
+      sizeBytes,
+    },
   };
 }
 
-export async function checkAndroidUpdate(current: string, signal: AbortSignal) {
+export function availableAndroidUpdate(
+  current: string,
+  metadata: unknown,
+): AndroidUpdate | undefined {
+  const result = inspectAndroidUpdateMetadata(current, metadata);
+  return result.kind === "available" ? result.update : undefined;
+}
+
+export async function checkAndroidUpdate(
+  current: string,
+  signal: AbortSignal,
+): Promise<AndroidUpdateCheckResult | undefined> {
   if (signal.aborted) return;
   const { invoke } = await import("@tauri-apps/api/core");
   let onAbort: (() => void) | undefined;
@@ -103,8 +130,16 @@ export async function checkAndroidUpdate(current: string, signal: AbortSignal) {
     if (onAbort) signal.removeEventListener("abort", onAbort);
   });
   if (signal.aborted || typeof raw !== "string") return;
-  if (new TextEncoder().encode(raw).byteLength > metadataLimit) return;
-  return availableAndroidUpdate(current, JSON.parse(raw));
+  if (new TextEncoder().encode(raw).byteLength > metadataLimit) {
+    return { kind: "invalid" };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { kind: "invalid" };
+  }
+  return inspectAndroidUpdateMetadata(current, parsed);
 }
 
 export async function downloadAndInstallAndroidUpdate(

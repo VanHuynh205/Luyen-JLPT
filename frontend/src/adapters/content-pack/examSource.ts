@@ -44,6 +44,7 @@ export interface LoadExamIndexOptions {
   preferCache?: boolean;
   forceRefresh?: boolean;
   hasExamsHint?: boolean;
+  profile?: string;
   onBackgroundUpdate?: (result: ExamIndexResult) => void;
   signal?: AbortSignal;
   timeoutMs?: number;
@@ -97,8 +98,12 @@ type NegativeCacheEntry =
 
 const negativeIndexCache = new Map<string, NegativeCacheEntry>();
 
-function negativeCacheKey(baseUrl: string, level: Level): string {
-  return `${basePath(baseUrl)}::${level}`;
+function negativeCacheKey(
+  baseUrl: string,
+  level: Level,
+  profile?: string,
+): string {
+  return `${basePath(baseUrl)}::${profile ?? "default"}::${level}`;
 }
 
 export function clearExamIndexNegativeCache(): void {
@@ -354,7 +359,10 @@ async function fetchExamIndexFromSources(
     const url = `${basePath(source)}/${level}/exams/index.json`;
     const req = createRequestSignal(remainingMs, signal);
     try {
-      const response = await fetch(url, { signal: req.signal });
+      const response = await fetch(url, {
+        signal: req.signal,
+        cache: "no-cache",
+      });
       if (!response.ok) {
         lastError = mergeSourceError(lastError, {
           code: response.status === 404 ? "not-found" : "network",
@@ -421,7 +429,8 @@ export async function loadExamIndex(
   baseUrl = configuredSource(),
   signalOrOptions?: AbortSignal | LoadExamIndexOptions,
 ): Promise<ExamIndexResult> {
-  if ((await resolveActivePackProfile(baseUrl)) === "public-open") {
+  const activeProfile = await resolveActivePackProfile(baseUrl);
+  if (activeProfile === "public-open") {
     return {
       ok: true,
       value: emptyExamIndex(level),
@@ -435,7 +444,11 @@ export async function loadExamIndex(
   const preferCache = options.preferCache !== false;
   const forceRefresh = options.forceRefresh === true;
   const timeoutMs = options.timeoutMs ?? METADATA_TIMEOUT_MS;
-  const negKey = negativeCacheKey(baseUrl, level);
+  const negKey = negativeCacheKey(
+    baseUrl,
+    level,
+    options.profile ?? activeProfile ?? "default",
+  );
 
   if (forceRefresh) {
     negativeIndexCache.delete(negKey);

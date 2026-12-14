@@ -3,7 +3,14 @@ set -euo pipefail
 
 output="$RUNNER_TEMP/android-native"
 if [[ "${PUBLISH:-false}" == true ]]; then
-  apk="$output/Luyen-JLPT-android.apk"
+  test -s "$output/Luyen-JLPT-android.apk"
+  test -s "$output/android-latest.json"
+  x86_apk="$output/Luyen-JLPT-android-x86_64.apk"
+  if [[ -s "$x86_apk" ]]; then
+    apk="$x86_apk"
+  else
+    apk="$output/Luyen-JLPT-android.apk"
+  fi
 else
   apk="$output/Luyen-JLPT-android-debug.apk"
 fi

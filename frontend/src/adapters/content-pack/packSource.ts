@@ -202,23 +202,37 @@ async function clearCachedExams(): Promise<void> {
   await db.settings.bulkDelete(LEVELS.map((level) => `examIndex:${level}`));
 }
 
-async function applyCachedProfile(profile: PackProfile): Promise<void> {
+async function applyCachedProfile(
+  profile: PackProfile,
+  options?: { allowDowngrade?: boolean },
+): Promise<boolean> {
   const previous = parseProfile(
     (await db.settings.get(PACK_PROFILE_KEY))?.value,
   );
+  if (
+    options?.allowDowngrade === false &&
+    previous === "personal-study" &&
+    profile === "public-open"
+  ) {
+    return false;
+  }
   await purgeMismatchedPacks(profile);
   if (profile === "public-open" || previous !== profile) {
     await clearCachedExams();
   }
   await db.settings.put({ key: PACK_PROFILE_KEY, value: profile });
+  return true;
 }
 
-async function syncCachedProfile(profile: PackProfile): Promise<void> {
-  await db
-    .transaction("rw", [db.packs, db.examPacks, db.settings], async () => {
-      await applyCachedProfile(profile);
-    })
-    .catch(() => undefined);
+async function syncCachedProfile(
+  profile: PackProfile,
+  options?: { allowDowngrade?: boolean },
+): Promise<boolean> {
+  return db
+    .transaction("rw", [db.packs, db.examPacks, db.settings], async () =>
+      applyCachedProfile(profile, options),
+    )
+    .catch(() => false);
 }
 
 async function verifyCachedRow(
@@ -317,6 +331,7 @@ async function resolveMetaFromEntries(
   entries: readonly PackIndexEntry[],
   expectedProfile: PackProfile | undefined,
   sourceKey: string,
+  isBundled: boolean,
 ): Promise<AvailableLevelMeta | null> {
   try {
     const remoteProfile = resolveIndexProfile(entries);
@@ -325,7 +340,23 @@ async function resolveMetaFromEntries(
         return null;
       }
     } else if (remoteProfile) {
-      await syncCachedProfile(remoteProfile);
+      const isNativeRemote = isTauri() && !isBundled;
+      if (
+        isNativeRemote &&
+        remoteProfile === "public-open" &&
+        ((await readStoredPackProfile()) === "personal-study" ||
+          (await validCachedPacks("personal-study")).length > 0)
+      ) {
+        return null;
+      }
+      if (remoteProfile === "public-open") {
+        const applied = await syncCachedProfile(remoteProfile, {
+          allowDowngrade: false,
+        });
+        if (!applied) {
+          return null;
+        }
+      }
     }
     return {
       levels: [...new Set(entries.map((entry) => entry.level))],
@@ -364,12 +395,14 @@ export async function listAvailableLevelMeta(
       entries,
       expectedProfile,
       sourceKey,
+      isBundled,
     );
     if (resolved) return resolved;
+    const fallbackProfile = expectedProfile ?? (await readStoredPackProfile());
     return {
-      levels: await cachedLevelsForProfile(expectedProfile),
+      levels: await cachedLevelsForProfile(fallbackProfile),
       hasExamsByLevel: {},
-      profile: expectedProfile,
+      profile: fallbackProfile,
       sourceKey,
     };
   }
@@ -457,6 +490,7 @@ async function fetchFromSources(params: {
     try {
       const allEntries = await readIndex(source);
       const indexProfile = resolveIndexProfile(allEntries);
+      const isNativeRemote = isTauri() && !isBundledPackSource(source);
       const preserveStoredProfile =
         isFallbackBundled &&
         storedProfile !== undefined &&
@@ -469,8 +503,30 @@ async function fetchFromSources(params: {
           );
         }
       } else if (
+        isNativeRemote &&
+        indexProfile === "public-open" &&
+        (storedProfile === "personal-study" ||
+          cached?.manifest.profile === "personal-study")
+      ) {
+        detail =
+          "Preserving cached personal-study pack against remote public-open index";
+        const existingPersonal =
+          cached?.manifest.profile === "personal-study"
+            ? cached
+            : await latestCached(level, "personal-study");
+        if (existingPersonal) {
+          return {
+            pack: existingPersonal,
+            updated: false,
+            cached: existingPersonal,
+            detail,
+          };
+        }
+        continue;
+      } else if (
         !isFallbackBundled &&
-        indexProfile &&
+        !isNativeRemote &&
+        indexProfile === "public-open" &&
         cached?.manifest.profile !== indexProfile
       ) {
         cached = undefined;
@@ -503,8 +559,20 @@ async function fetchFromSources(params: {
         throw new Error("Pack profile mismatch");
       }
       if (preserveStoredProfile) {
+        if (storedProfile === "personal-study") {
+          const existingPersonal = await latestCached(level, "personal-study");
+          if (existingPersonal) {
+            return {
+              pack: existingPersonal,
+              updated: false,
+              cached: existingPersonal,
+              detail,
+            };
+          }
+        }
         return { pack, updated: true, cached, detail };
       }
+      let rejectedDowngrade = false;
       let savedDigest: string | undefined;
       await checksum(pack)
         .then((digest) =>
@@ -516,6 +584,14 @@ async function fetchFromSources(params: {
               const currentStored = parseProfile(
                 (await db.settings.get(PACK_PROFILE_KEY))?.value,
               );
+              if (
+                !expectedProfile &&
+                currentStored === "personal-study" &&
+                packProfile === "public-open"
+              ) {
+                rejectedDowngrade = true;
+                return;
+              }
               if (
                 isFallbackBundled &&
                 currentStored !== undefined &&
@@ -538,6 +614,25 @@ async function fetchFromSources(params: {
           ),
         )
         .catch(() => undefined);
+      if (rejectedDowngrade) {
+        const existingPersonal =
+          (await latestCached(level, "personal-study")) ?? cached;
+        detail =
+          "Preserving cached personal-study pack against stale public-open write";
+        if (existingPersonal?.manifest.profile === "personal-study") {
+          return {
+            pack: existingPersonal,
+            updated: false,
+            cached: existingPersonal,
+            detail,
+          };
+        }
+        if (isFallbackBundled) {
+          return { pack, updated: true, cached, detail };
+        }
+        cached = existingPersonal;
+        continue;
+      }
       if (savedDigest) {
         verifiedPackCache.set(
           verifiedCacheKey(level, latest.version, savedDigest),

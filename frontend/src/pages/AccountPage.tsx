@@ -12,7 +12,12 @@ import { useAuth } from "@/adapters/auth/session";
 import { db } from "@/adapters/local-store/db";
 import { progressStore } from "@/adapters/local-store/progress";
 import { syncLocalStudyReminder } from "@/adapters/native/localNotifications";
-import { checkForNativeUpdate } from "@/components/NativeUpdates";
+import {
+  checkForNativeUpdate,
+  openNativeReleasesPage,
+  triggerNativeUpdateInstall,
+  useNativeUpdateState,
+} from "@/components/NativeUpdates";
 import { ExtensionPackManagerCard } from "@/components/account/ExtensionPackManagerCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,7 +48,14 @@ import {
 import { getCorridorGateById } from "@/scene/corridorMap";
 import { getVersion } from "@tauri-apps/api/app";
 import { isTauri } from "@tauri-apps/api/core";
-import { Monitor, Moon, RefreshCw, Sun } from "lucide-react";
+import {
+  Download,
+  ExternalLink,
+  Monitor,
+  Moon,
+  RefreshCw,
+  Sun,
+} from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 
 const ACCOUNT_GATE = getCorridorGateById("account");
@@ -806,6 +818,7 @@ function AppVersionCard() {
   const [version, setVersion] = useState<string>("");
   const [checking, setChecking] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
+  const updateState = useNativeUpdateState();
 
   useEffect(() => {
     let active = true;
@@ -828,8 +841,10 @@ function AppVersionCard() {
     try {
       const status = await checkForNativeUpdate();
       if (status === "available") {
+        setStatusMessage("Đã tìm thấy bản cập nhật mới.");
+      } else if (status === "incompatible") {
         setStatusMessage(
-          "Đã tìm thấy bản cập nhật mới. Chọn nút trong thông báo phía trên để cài đặt.",
+          "Đã có bản cập nhật mới nhưng cần tải trực tiếp từ trang phát hành.",
         );
       } else if (status === "up-to-date") {
         setStatusMessage("Ứng dụng đang ở phiên bản mới nhất.");
@@ -841,13 +856,24 @@ function AppVersionCard() {
         );
       } else {
         setStatusMessage(
-          "Không kiểm tra được cập nhật lúc này. Hãy thử lại sau.",
+          "Không kiểm tra được cập nhật lúc này. Hãy thử lại sau hoặc mở trang tải.",
         );
       }
     } finally {
       setChecking(false);
     }
   }
+
+  const installLabel = updateState.installing
+    ? "Đang tải & cài đặt..."
+    : updateState.platform === "android"
+      ? `Tải & cài đặt v${updateState.availableVersion}`
+      : `Cài cập nhật v${updateState.availableVersion}`;
+
+  const displayedStatusMessage =
+    updateState.status === "available" && updateState.availableVersion
+      ? "Đã tìm thấy bản cập nhật mới."
+      : statusMessage;
 
   return (
     <section
@@ -868,24 +894,52 @@ function AppVersionCard() {
             {version ? `v${version}` : "..."}
           </strong>
         </p>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={checking}
-          data-ocid="account.version.check_button"
-          className="min-h-11"
-          onClick={() => void handleCheckUpdate()}
-        >
-          <RefreshCw
-            className={`size-4 ${checking ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          {checking ? "Đang kiểm tra..." : "Kiểm tra cập nhật"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {updateState.status === "available" &&
+            updateState.availableVersion && (
+              <Button
+                type="button"
+                disabled={updateState.installing}
+                data-ocid="account.version.install_button"
+                className="min-h-11"
+                onClick={() => void triggerNativeUpdateInstall()}
+              >
+                <Download className="size-4" aria-hidden="true" />
+                {installLabel}
+              </Button>
+            )}
+          {(updateState.status === "error" ||
+            updateState.status === "incompatible") && (
+            <Button
+              type="button"
+              variant="outline"
+              data-ocid="account.version.releases_button"
+              className="min-h-11"
+              onClick={() => void openNativeReleasesPage()}
+            >
+              <ExternalLink className="size-4" aria-hidden="true" />
+              Mở trang tải
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={checking}
+            data-ocid="account.version.check_button"
+            className="min-h-11"
+            onClick={() => void handleCheckUpdate()}
+          >
+            <RefreshCw
+              className={`size-4 ${checking ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            {checking ? "Đang kiểm tra..." : "Kiểm tra cập nhật"}
+          </Button>
+        </div>
       </div>
-      {statusMessage && (
+      {displayedStatusMessage && (
         <output className="mt-3 block text-xs text-muted-foreground">
-          {statusMessage}
+          {displayedStatusMessage}
         </output>
       )}
     </section>

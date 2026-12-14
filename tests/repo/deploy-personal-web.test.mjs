@@ -24,6 +24,7 @@ import {
   tightenDistHeadersAndVerifyHost,
   validateAndStageExtensions,
   validateExtensionArtifactFile,
+  verifyDeployedPersonalWeb,
 } from "../../infra/scripts/src/deploy-personal-web.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -498,6 +499,7 @@ test("C-05: runDeployPersonalWeb always invokes lockfile-backed staging (both wi
 
     const calls = [];
     const stageCalls = [];
+    const verifyCalls = [];
     const result = await runDeployPersonalWeb(
       ["--worker-name", "luyen-jlpt-personal"],
       {
@@ -516,8 +518,22 @@ test("C-05: runDeployPersonalWeb always invokes lockfile-backed staging (both wi
             stagedFiles: ["dict-javi-core-1.0.0.json.gz"],
           };
         },
+        verifyDeployed: async (opts) => {
+          verifyCalls.push(opts);
+          return {
+            origin: "https://luyen-jlpt-personal.vanhuynh20050808.workers.dev",
+            n4Version: "1.1.1",
+            n3Version: "1.0.1",
+            n4VocabCount: 1182,
+            n3VocabCount: 900,
+            n4ExamCount: 9,
+          };
+        },
       },
     );
+
+    assert.equal(verifyCalls.length, 1);
+    assert.equal(verifyCalls[0].workerName, "luyen-jlpt-personal");
 
     assert.equal(result.dryRun, false);
     assert.equal(result.keepPersonal, false);
@@ -751,5 +767,277 @@ test("package.json exposes web:deploy:personal script", () => {
   assert.equal(
     pkg.scripts["web:deploy:personal"],
     "node infra/scripts/src/deploy-personal-web.mjs",
+  );
+});
+
+test("verifyDeployedPersonalWeb accepts valid personal-study worker and rejects HTML fallback, profile/exam/dist mismatch, or duplicate CORS header", async () => {
+  const origin = "https://luyen-jlpt.vanhuynh20050808.workers.dev";
+  const jsonResponse = (data, extraHeaders = {}) =>
+    new Response(JSON.stringify(data), {
+      status: 200,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "access-control-allow-origin": "*",
+        ...extraHeaders,
+      },
+    });
+
+  const indexData = {
+    profile: "personal-study",
+    levels: [
+      { level: "n4", version: "1.1.1", path: "n4/1.1.1", hasExams: true },
+      { level: "n3", version: "1.0.1", path: "n3/1.0.1", hasExams: false },
+    ],
+  };
+  const n4ManifestData = {
+    level: "n4",
+    version: "1.1.1",
+    profile: "personal-study",
+    counts: { vocabulary: 1182 },
+  };
+  const n3ManifestData = {
+    level: "n3",
+    version: "1.0.1",
+    profile: "personal-study",
+    counts: { vocabulary: 950 },
+  };
+  const examsData = {
+    exams: Array.from({ length: 9 }, (_, i) => ({ id: `exam-${i + 1}` })),
+  };
+
+  const validMap = new Map([
+    [`${origin}/packs/index.json`, () => jsonResponse(indexData)],
+    [
+      `${origin}/packs/n4/1.1.1/manifest.json`,
+      () => jsonResponse(n4ManifestData),
+    ],
+    [
+      `${origin}/packs/n3/1.0.1/manifest.json`,
+      () => jsonResponse(n3ManifestData),
+    ],
+    [`${origin}/packs/n4/exams/index.json`, () => jsonResponse(examsData)],
+  ]);
+
+  const fetchFrom = (map) => async (url) => {
+    const handler = map.get(String(url));
+    if (!handler) return new Response("Not Found", { status: 404 });
+    return handler();
+  };
+
+  const verified = await verifyDeployedPersonalWeb({
+    workerName: "luyen-jlpt",
+    retryDelayMs: 0,
+    fetchImpl: fetchFrom(validMap),
+  });
+  assert.deepEqual(verified, {
+    origin,
+    n4Version: "1.1.1",
+    n3Version: "1.0.1",
+    n4VocabCount: 1182,
+    n3VocabCount: 950,
+    n4ExamCount: 9,
+  });
+
+  // Reject text/html SPA fallback on exams/index.json
+  const htmlFallbackMap = new Map(validMap);
+  htmlFallbackMap.set(
+    `${origin}/packs/n4/exams/index.json`,
+    () =>
+      new Response("<!doctype html><html><body>SPA</body></html>", {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      }),
+  );
+  await assert.rejects(
+    () =>
+      verifyDeployedPersonalWeb({
+        workerName: "luyen-jlpt",
+        retryDelayMs: 0,
+        fetchImpl: fetchFrom(htmlFallbackMap),
+      }),
+    /Expected application\/json/,
+  );
+
+  // Reject public-open profile mismatch on index.json
+  const publicOpenMap = new Map(validMap);
+  publicOpenMap.set(`${origin}/packs/index.json`, () =>
+    jsonResponse({
+      profile: "public-open",
+      levels: [
+        { level: "n4", version: "1.0.0", path: "n4/1.0.0", hasExams: false },
+      ],
+    }),
+  );
+  await assert.rejects(
+    () =>
+      verifyDeployedPersonalWeb({
+        workerName: "luyen-jlpt",
+        retryDelayMs: 0,
+        fetchImpl: fetchFrom(publicOpenMap),
+      }),
+    /Expected profile "personal-study"/,
+  );
+
+  // (a) Reject wrong manifest.profile on n4 or n3
+  const badN4ManifestMap = new Map(validMap);
+  badN4ManifestMap.set(`${origin}/packs/n4/1.1.1/manifest.json`, () =>
+    jsonResponse({
+      level: "n4",
+      version: "1.1.1",
+      profile: "public-open",
+      counts: { vocabulary: 1182 },
+    }),
+  );
+  await assert.rejects(
+    () =>
+      verifyDeployedPersonalWeb({
+        workerName: "luyen-jlpt",
+        retryDelayMs: 0,
+        fetchImpl: fetchFrom(badN4ManifestMap),
+      }),
+    /Expected manifest\.profile "personal-study"/,
+  );
+
+  const badN3ManifestMap = new Map(validMap);
+  badN3ManifestMap.set(`${origin}/packs/n3/1.0.1/manifest.json`, () =>
+    jsonResponse({ level: "n3", version: "1.0.1", counts: { vocabulary: 950 } }),
+  );
+  await assert.rejects(
+    () =>
+      verifyDeployedPersonalWeb({
+        workerName: "luyen-jlpt",
+        retryDelayMs: 0,
+        fetchImpl: fetchFrom(badN3ManifestMap),
+      }),
+    /Expected manifest\.profile "personal-study"/,
+  );
+
+  // Reject manifest version mismatch (index 1.1.1 vs manifest 1.0.0)
+  const mismatchedManifestVersionMap = new Map(validMap);
+  mismatchedManifestVersionMap.set(
+    `${origin}/packs/n4/1.1.1/manifest.json`,
+    () =>
+      jsonResponse({
+        level: "n4",
+        version: "1.0.0",
+        profile: "personal-study",
+        counts: { vocabulary: 1182 },
+      }),
+  );
+  await assert.rejects(
+    () =>
+      verifyDeployedPersonalWeb({
+        workerName: "luyen-jlpt",
+        retryDelayMs: 0,
+        fetchImpl: fetchFrom(mismatchedManifestVersionMap),
+      }),
+    /Expected n4 manifest identity n4\/1\.1\.1/,
+  );
+
+  // (b) Reject invalid exam item without non-empty string id
+  const badExamEntryMap = new Map(validMap);
+  badExamEntryMap.set(`${origin}/packs/n4/exams/index.json`, () =>
+    jsonResponse({
+      exams: [
+        ...Array.from({ length: 8 }, (_, i) => ({ id: `exam-${i + 1}` })),
+        { id: "   " },
+      ],
+    }),
+  );
+  await assert.rejects(
+    () =>
+      verifyDeployedPersonalWeb({
+        workerName: "luyen-jlpt",
+        retryDelayMs: 0,
+        fetchImpl: fetchFrom(badExamEntryMap),
+      }),
+    /Invalid exam entry/,
+  );
+
+  // (c) Verify exact distDir match and reject mismatch
+  const distRoot = makeTempDir("verify-deployed-dist-");
+  try {
+    mkdirSync(join(distRoot, "packs", "n4", "1.1.1"), { recursive: true });
+    mkdirSync(join(distRoot, "packs", "n3", "1.0.1"), { recursive: true });
+    mkdirSync(join(distRoot, "packs", "n4", "exams"), { recursive: true });
+    writeFileSync(
+      join(distRoot, "packs", "index.json"),
+      JSON.stringify(indexData),
+    );
+    writeFileSync(
+      join(distRoot, "packs", "n4", "1.1.1", "manifest.json"),
+      JSON.stringify(n4ManifestData),
+    );
+    writeFileSync(
+      join(distRoot, "packs", "n3", "1.0.1", "manifest.json"),
+      JSON.stringify(n3ManifestData),
+    );
+    writeFileSync(
+      join(distRoot, "packs", "n4", "exams", "index.json"),
+      JSON.stringify(examsData),
+    );
+
+    await verifyDeployedPersonalWeb({
+      workerName: "luyen-jlpt",
+      retryDelayMs: 0,
+      distDir: distRoot,
+      fetchImpl: fetchFrom(validMap),
+    });
+
+    // Mismatching exam IDs against built distDir
+    const staleExamsMap = new Map(validMap);
+    staleExamsMap.set(`${origin}/packs/n4/exams/index.json`, () =>
+      jsonResponse({
+        exams: Array.from({ length: 9 }, (_, i) => ({
+          id: `stale-exam-${i + 1}`,
+        })),
+      }),
+    );
+    await assert.rejects(
+      () =>
+        verifyDeployedPersonalWeb({
+          workerName: "luyen-jlpt",
+          retryDelayMs: 0,
+          distDir: distRoot,
+          fetchImpl: fetchFrom(staleExamsMap),
+        }),
+      /Deployed N4 exam IDs mismatch/,
+    );
+  } finally {
+    rmSync(distRoot, { recursive: true, force: true });
+  }
+
+  // (d) Reject duplicate Access-Control-Allow-Origin: *, * and missing CORS header
+  const dupCorsMap = new Map(validMap);
+  dupCorsMap.set(`${origin}/packs/n4/exams/index.json`, () =>
+    jsonResponse(examsData, { "access-control-allow-origin": "*, *" }),
+  );
+  await assert.rejects(
+    () =>
+      verifyDeployedPersonalWeb({
+        workerName: "luyen-jlpt",
+        retryDelayMs: 0,
+        fetchImpl: fetchFrom(dupCorsMap),
+      }),
+    /Expected Access-Control-Allow-Origin "\*"/,
+  );
+
+  const missingCorsMap = new Map(validMap);
+  missingCorsMap.set(
+    `${origin}/packs/n4/exams/index.json`,
+    () =>
+      new Response(JSON.stringify(examsData), {
+        status: 200,
+        headers: { "content-type": "application/json; charset=utf-8" },
+      }),
+  );
+  await assert.rejects(
+    () =>
+      verifyDeployedPersonalWeb({
+        workerName: "luyen-jlpt",
+        retryDelayMs: 0,
+        fetchImpl: fetchFrom(missingCorsMap),
+      }),
+    /Expected Access-Control-Allow-Origin "\*"/,
   );
 });
