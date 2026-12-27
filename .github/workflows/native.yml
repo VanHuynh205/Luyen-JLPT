@@ -401,12 +401,13 @@ jobs:
           assets=(Luyen-JLPT-windows-x64-setup.exe Luyen-JLPT-windows-x64-setup.exe.sig latest.json Luyen-JLPT-android.apk Luyen-JLPT-android-x86_64.apk android-latest.json)
           sha256sum -- "${assets[@]}" > SHA256SUMS.txt
           release_notes=$(cat <<'EOF'
-          Bản v0.7.1 cho Windows và Android (so với v0.6.1):
+          Bản v0.7.2 cho Windows và Android (so với v0.7.1):
 
-          - Khu vườn 3D vẽ lại theo phong cách cách điệu: hoa anh đào, lá, tuyết tùng, bụi cây, đá, cỏ và đồi đồng bộ màu với bầu trời, cả ban ngày lẫn ban đêm.
-          - Trang chủ có camera trôi nhẹ theo cuộn trang và chuột, thêm cành hoa anh đào ở tiền cảnh trên màn hình lớn. Các trang danh sách trôi nhẹ hơn; trang học và luyện đề vẫn đứng yên. Tắt hiệu ứng chuyển động của hệ thống thì camera không trôi.
-          - Đỡ tốn pin: ở trang học, cảnh 3D ngừng vẽ 2 giây sau khi camera dừng.
-          - Máy chậm không còn báo nhầm "Không tải được nội dung" khi mở ứng dụng lần đầu.
+          - Mở ứng dụng lần đầu không còn đứng hình lâu: cảnh 3D được chuẩn bị dần sau ảnh tĩnh rồi mới hiện ra.
+          - Qua các cổng không còn khựng giữa đường, và phần chân trang không còn nhảy lên khi chuyển trang.
+          - Bấm nghe liên tục chỉ phát lần bấm cuối. Ô tra cứu phản hồi mượt hơn khi gõ nhanh.
+          - Sổ tay nhiều mục hiện từng 100 mục, bấm "Xem thêm" để mở tiếp.
+          - Sau khi gửi email đăng ký hoặc đặt lại mật khẩu, cần chờ 60 giây mới gửi lại được cho cùng địa chỉ.
           - Đối chiếu `SHA256SUMS.txt` trước khi cài đặt.
           EOF
           )
