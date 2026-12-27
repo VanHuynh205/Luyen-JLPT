@@ -8,6 +8,7 @@ import {
   type PackProfile,
 } from "../../core/content/types";
 import { isVersion, validatePack } from "../../core/content/validate";
+import { isBundledPackSource } from "./nativeOrigin";
 
 export interface PackIndexEntry {
   level: Level;
@@ -88,10 +89,18 @@ async function withDeadline<T>(
     return await Promise.race([
       operation(controller.signal),
       new Promise<never>((_, reject) => {
-        timeout = setTimeout(() => {
+        // Counted in tenths, so one long block of the main thread uses up a tenth, not the whole deadline.
+        let left = 10;
+        const tick = () => {
+          left -= 1;
+          if (left > 0) {
+            timeout = setTimeout(tick, timeoutMs / 10);
+            return;
+          }
           controller.abort();
           reject(new Error("Pack request timed out"));
-        }, timeoutMs);
+        };
+        timeout = setTimeout(tick, timeoutMs / 10);
       }),
     ]);
   } catch (error) {
@@ -152,7 +161,10 @@ function parseJson(bytes: Uint8Array): unknown {
 
 export async function readIndex(
   baseUrl: string,
-  timeoutMs = INDEX_TIMEOUT_MS,
+  // Bundled packs have no other source to fall back to, and the 3D scene can block a slow phone for over 5 s at startup.
+  timeoutMs = isBundledPackSource(baseUrl)
+    ? REQUEST_TIMEOUT_MS
+    : INDEX_TIMEOUT_MS,
 ): Promise<PackIndexEntry[]> {
   const trimmed = baseUrl.trim();
   const url = /\/index\.json(?:[?#].*)?$/.test(trimmed)

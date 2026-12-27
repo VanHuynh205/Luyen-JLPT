@@ -170,7 +170,35 @@ describe("pack transport", () => {
     expect(await third).toEqual([entry]);
   });
 
-  it("times out readIndex after 5s by default and respects custom timeoutMs", async () => {
+  it("waits past 5s for the bundled index on a slow device", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 12_000));
+        return new Response(JSON.stringify({ levels: [entry] }));
+      }),
+    );
+    const pending = expect(readIndex("/packs")).resolves.toEqual([entry]);
+    await vi.advanceTimersByTimeAsync(12_100);
+    await pending;
+  });
+
+  it("does not count a blocked main thread as a slow response", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        return new Response(JSON.stringify({ levels: [entry] }));
+      }),
+    );
+    const pending = readIndex("/packs", 200);
+    const start = performance.now();
+    while (performance.now() - start < 400);
+    expect(await pending).toEqual([entry]);
+  });
+
+  it("times out a remote readIndex after 5s by default and respects custom timeoutMs", async () => {
     vi.useFakeTimers();
     const signals: Array<AbortSignal | undefined> = [];
     vi.stubGlobal(
@@ -181,7 +209,7 @@ describe("pack transport", () => {
       }),
     );
 
-    const pendingDefault = readIndex("/packs");
+    const pendingDefault = readIndex("https://packs.example/packs");
     const defaultRejection = expect(pendingDefault).rejects.toThrow(
       "Pack request timed out",
     );
