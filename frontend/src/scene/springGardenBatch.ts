@@ -7,6 +7,7 @@ import {
   walkwayEnd,
 } from "./springGarden";
 import { springDefaults } from "./springWind";
+import { createViewStep } from "./viewStep";
 
 // An indexed WebGL2 draw supplies gl_VertexID directly. The low ten bits
 // address the shared prototype table. Higher bits select the transform.
@@ -16,7 +17,13 @@ const springFade = 14;
 const crestFade = 23;
 const staggerSteps = 23;
 const staggerStep = 0.17;
+// Blade roots and the ground beneath them share one green.
+export const gardenPaletteGLSL = /* glsl */ `
+  const vec3 gardenGround = vec3(.054,.124,.017);
+  const vec3 gardenTips = vec3(.168,.292,.034);
+`;
 export const gardenVertexGLSL = /* glsl */ `
+  ${gardenPaletteGLSL}
   uniform highp sampler2D gardenPlants;
   uniform highp sampler2D gardenVertices;
 `;
@@ -37,14 +44,26 @@ export const gardenLookupGLSL = /* glsl */ `
     vec2 bladeUv = vec2(pos.w,n.w);
     vec3 objectNormal = normalize(basis * (n.xyz /
       vec3(dot(a.xyz,a.xyz),dot(b.xyz,b.xyz),dot(c.xyz,c.xyz))));
-    vColor = min(vec3(1.),colorLod.rgb*tint.rgb);
+    vColor = colorLod.rgb*tint.rgb;
+    if (gardenRoot.w > .5) {
+      // Rooted in the ground colour, then sunlit yellow-green at the tips.
+      vColor = mix(gardenGround*.72,vColor*vec3(1.12,1.10,.80),smoothstep(0.,.5,bladeUv.y));
+    } else if (bladeUv.x < .55 && bladeUv.y > .6) {
+      // Tone mapping bleaches bright petals. Push yellow and lilac, keep white clean.
+      float high = max(vColor.r,max(vColor.g,vColor.b));
+      float chroma = high - min(vColor.r,min(vColor.g,vColor.b));
+      float grey = dot(vColor,vec3(.3333));
+      vColor = high > .7 && chroma < .35 ? vec3(1.,.97,.93)*high
+        : mix(vec3(grey),vColor,1.+.6*smoothstep(.35,.5,chroma));
+    }
+    vColor = clamp(vColor,0.,1.);
     float gardenDistance = distance(cameraPosition, gardenRoot.xyz);
     float fadeWidth = tint.w > 40. ? 12. : 3.;
     float growth = tint.w > 0. ? smoothstep(0., fadeWidth, tint.w - gardenDistance) : 1.;
     // The far grass bed replaces the dark roots before the tips disappear.
     if (gardenRoot.w > 1.5) {
       float meadow = smoothstep(32.,54.,gardenDistance);
-      vColor = mix(vColor, vec3(.144,.277,.053), meadow * (.87 - .31*bladeUv.y));
+      vColor = mix(vColor, gardenTips, meadow * (.87 - .31*bladeUv.y));
     }
     // Secondary blades shrink before their indices leave the draw. The
     // shared tips remain anchored on both sides of the hysteresis band.
@@ -212,7 +231,7 @@ export function buildGardenBatch(
   const transforms = matrices.image.data as Float32Array;
   const types = new Uint8Array(plants.length);
   const ranks = new Float32Array(plants.length);
-  const reachSquared = new Float32Array(plants.length);
+  const reaches = new Float32Array(plants.length);
   const crestDepth = new Float32Array(plants.length);
   const originalReach = new Float32Array(plants.length);
   const farLods = new Uint8Array(plants.length).fill(1);
@@ -262,7 +281,7 @@ export function buildGardenBatch(
           : 48 + 13 * stagger;
     }
     transforms[k + 15] = types[i] === moss || types[i] === petal ? 0 : reach;
-    reachSquared[i] = reach * reach;
+    reaches[i] = reach;
     // A distant flower must not keep every short blade in its cell live.
     const key =
       (Math.floor(position.z / 4) * 64 + Math.floor(position.x / 4)) * 4 +
@@ -292,9 +311,8 @@ export function buildGardenBatch(
   ).setUsage(THREE.DynamicDrawUsage);
   geometry.setIndex(index);
   geometry.setDrawRange(0, 0);
-  const previous = new THREE.Matrix4().multiplyScalar(0);
-  const projection = new THREE.Matrix4();
-  const frustum = new THREE.Frustum();
+  const view = createViewStep(2 / 3);
+  const { frustum } = view;
   const bounds = new THREE.Sphere(new THREE.Vector3(), 0.32);
   const lods = new Uint8Array(plants.length).fill(1);
   const next = new Int32Array(plants.length);
@@ -329,30 +347,24 @@ export function buildGardenBatch(
       }
       geometry.setDrawRange(0, n ? ends[n - 1] : 0);
     },
-    select(camera: THREE.Camera, settings = springDefaults) {
-      camera.updateMatrixWorld();
-      projection.multiplyMatrices(
-        camera.projectionMatrix,
-        camera.matrixWorldInverse,
-      );
+    select(camera: THREE.Camera, settings = springDefaults, moving = false) {
       if (
-        previous.equals(projection) &&
+        !view.update(camera, moving) &&
         lastGrass === settings.grassDensity &&
         lastFlower === settings.flowerDensity &&
         lastMoss === settings.mossCoverage
       )
         return;
-      previous.copy(projection);
       lastGrass = settings.grassDensity;
       lastFlower = settings.flowerDensity;
       lastMoss = settings.mossCoverage;
-      frustum.setFromProjectionMatrix(projection);
       heads.fill(-1);
       let baseIndices = 0;
       const eye = camera.position;
+      const { margin } = view;
       for (const tile of tiles) {
         if (
-          tile.box.distanceToPoint(eye) > tile.reach ||
+          tile.box.distanceToPoint(eye) > tile.reach + margin ||
           !frustum.intersectsBox(tile.box)
         )
           continue;
@@ -384,7 +396,8 @@ export function buildGardenBatch(
           const dy = eye.y - transforms[k + 7];
           const dz = eye.z - transforms[k + 11];
           const d2 = dx * dx + dy * dy + dz * dz;
-          if (d2 > reachSquared[i]) continue;
+          const distance = Math.sqrt(d2);
+          if (distance > reaches[i] + margin) continue;
           if (!inside) {
             bounds.center.set(
               transforms[k + 3],
@@ -394,7 +407,6 @@ export function buildGardenBatch(
             bounds.radius = type === crest ? 0.55 : 0.32;
             if (!frustum.intersectsSphere(bounds)) continue;
           }
-          const distance = Math.sqrt(d2);
           if (type === spring) {
             lods[i] = gardenLod(
               distance,

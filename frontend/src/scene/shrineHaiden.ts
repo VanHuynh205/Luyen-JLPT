@@ -1,5 +1,10 @@
 import * as THREE from "three";
 import { TORII_GATES } from "./corridorMap";
+import {
+  surfaceGLSL,
+  surfaceNormalGLSL,
+  surfaceVertexGLSL,
+} from "./stylizedSurface";
 
 const gateZ = TORII_GATES[9].z;
 export const frontColumnZ = gateZ - 30;
@@ -44,16 +49,16 @@ export function configureHaidenBatch(
 ) {
   material.vertexColors = true;
   material.side = THREE.DoubleSide;
-  material.customProgramCacheKey = () => "haiden-ibushi-v1";
+  material.customProgramCacheKey = () => "haiden-painted-v1";
   material.onBeforeCompile = (shader) => {
     shader.uniforms.hallAlbedo = { value: atlas.map };
     shader.uniforms.hallNormal = { value: atlas.normalMap };
     shader.uniforms.hallSurface = { value: atlas.roughnessMap };
     shader.uniforms.lanternGlow = glow;
     shader.vertexShader =
-      `varying vec4 shrinePoint;\n${shader.vertexShader}`.replace(
+      `varying vec4 shrinePoint;\nvarying vec3 vSurface;\n${shader.vertexShader}`.replace(
         "#include <begin_vertex>",
-        `#include <begin_vertex>
+        `${surfaceVertexGLSL}
        shrinePoint = vec4(position.xz, uv);`,
       );
     shader.fragmentShader = `
@@ -62,6 +67,7 @@ export function configureHaidenBatch(
       uniform float lanternGlow;
       ${courtGLSL}
       ${shader.fragmentShader}`
+      .replace("#include <common>", `#include <common>\n${surfaceGLSL}`)
       .replace(
         "#include <map_fragment>",
         `
@@ -93,7 +99,11 @@ export function configureHaidenBatch(
           #endif
         } else {
           #include <normal_fragment_maps>
-        }`,
+        }
+        ${surfaceNormalGLSL}
+        diffuseColor.rgb = isHall ? paintLacquer(diffuseColor.rgb, .29)
+          : paintStone(surfaceLum(diffuseColor.rgb) / max(surfaceLum(vColor) * .136, .001),
+              surfaceLum(vColor), surfaceNormal, .8);`,
       )
       .replace(
         "#include <emissivemap_fragment>",

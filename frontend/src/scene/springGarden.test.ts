@@ -6,6 +6,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { expect, it } from "vitest";
 import {
   GARDEN_LAYOUT,
+  ambientFrameDelay,
   buildSpringGarden,
   shouldKeepRendering,
   slowIdleFrames,
@@ -24,6 +25,7 @@ import { computeRestingPose, createViewportProfile } from "./cameraRig";
 import { TORII_GATES, resolveCorridorTarget } from "./corridorMap";
 import { gardenLod, gardenVertexStride } from "./springGardenBatch";
 import { advanceWind, springDefaults } from "./springWind";
+import { VIEW_STEP_M } from "./viewStep";
 
 it("rests only after sustained slow software frames and wakes on travel", () => {
   let slow = 0;
@@ -33,6 +35,18 @@ it("rests only after sustained slow software frames and wakes on travel", () => 
   expect(slowIdleFrames(slow, 0.4, 0.54, true)).toBe(0);
   expect(slowIdleFrames(slow, 1, 0.54, false)).toBe(0);
   expect(slowIdleFrames(slow, 0.4, 1 / 60, false)).toBe(0);
+});
+
+it("sleeps on study pages and draws the home scene at about 30 fps", () => {
+  expect(ambientFrameDelay(false, 0)).toBeGreaterThan(0);
+  expect(ambientFrameDelay(false, 1.9)).toBeGreaterThan(0);
+  expect(ambientFrameDelay(false, 2)).toBeNull();
+  // A forced frame long after the scene went to sleep must not wake it.
+  expect(ambientFrameDelay(false, 600)).toBeNull();
+  const home = ambientFrameDelay(true, 600)!;
+  // The timer has to land inside the second 60 Hz refresh interval.
+  expect(home).toBeGreaterThan(1000 / 60);
+  expect(home).toBeLessThan(2000 / 60);
 });
 
 it("freezes a shared wind clock and caps the first step after a long gap", () => {
@@ -62,6 +76,21 @@ it("freezes a shared wind clock and caps the first step after a long gap", () =>
   expect(
     shouldKeepRendering({ ...idle, windActive: true, examLocked: true }),
   ).toBe(false);
+});
+
+it("paints the ground with at most three texture reads per pixel", () => {
+  const source = readFileSync(
+    new URL("./ToriiCorridorScene.tsx", import.meta.url),
+    "utf8",
+  );
+  const terrain = source.slice(
+    source.indexOf("function enhanceTerrainMacroMaterial"),
+    source.indexOf("export function mergeHaidenWithRocks"),
+  );
+  // The chunks that sample normal and roughness maps must stay off as well.
+  expect(terrain.match(/texture2D\(/g)!.length).toBeLessThanOrEqual(3);
+  expect(terrain).toContain("mat.normalMap = null");
+  expect(terrain).toContain("mat.roughnessMap = null");
 });
 
 it("extends the soft bed beneath the edge while leaving the buried rock core clear", () => {
@@ -418,7 +447,7 @@ it("preserves the entrance and covers both banks and the rising end of the GLB",
     expect(width).toBeLessThanOrEqual(gardenVertexStride);
     expect(shader.vertexShader).toContain("gl_VertexID");
     expect(shader.vertexShader).toContain("smoothstep(32.,54.,gardenDistance)");
-    expect(shader.fragmentShader).toContain("ridgeFog(mossUv.x)");
+    expect(shader.fragmentShader).toContain("hillHaze(gl_FragColor.rgb");
     expect(packed.geometry.index!.array).toBeInstanceOf(Uint32Array);
     expect(tris).toBeGreaterThan(0);
     // Estimate the other draws from Neon?s C capture and the C garden at this stop.
@@ -708,3 +737,52 @@ it("preserves the entrance and covers both banks and the rising end of the GLB",
     pass.dispose();
   }
 }, 30000);
+
+it("reselects the garden per step of travel and keeps every plant that enters", async () => {
+  const landscape = await load("shrine-landscape-lod0.glb");
+  const mesh = (name: string) => landscape.getObjectByName(name) as THREE.Mesh;
+  const source = await load("spring-garden.glb");
+  const build = () =>
+    buildSpringGarden(
+      mesh("ShrineTerrain_Hero").geometry,
+      mesh("ShrineRocks_Hero").geometry,
+      source,
+      false,
+      new THREE.Texture(),
+    );
+  const walked = build();
+  const exact = build();
+  const camera = new THREE.PerspectiveCamera(52, 1.6, 0.1, 300);
+  const look = (z: number) => {
+    camera.position.set(0, 1.6, z);
+    camera.lookAt(0, 2.4, z - 24);
+  };
+  const cover = (pass: typeof walked) =>
+    (pass.group.getObjectByName("spring-groundcover") as THREE.Mesh).geometry;
+  const plants = (pass: typeof walked) => {
+    const { index, drawRange } = cover(pass);
+    const ids = new Set<number>();
+    for (let i = 0; i < drawRange.count; i += 3)
+      ids.add(Math.floor(index!.getX(i) / gardenVertexStride));
+    return ids;
+  };
+  // The camera faces the hall in both directions of travel.
+  for (const direction of [1, -1]) {
+    look(-40);
+    walked.select(camera, springDefaults, 0, true);
+    const before = cover(walked).index!.version;
+    for (let k = 1; k <= 60; k++) {
+      look(-40 + (direction * k) / 10);
+      walked.select(camera, springDefaults, 0, true);
+      if (k % 13) continue;
+      exact.select(camera);
+      const shown = plants(walked);
+      expect([...plants(exact)].filter((id) => !shown.has(id))).toEqual([]);
+    }
+    expect(cover(walked).index!.version - before).toBeLessThanOrEqual(
+      Math.ceil(6 / VIEW_STEP_M),
+    );
+  }
+  walked.dispose();
+  exact.dispose();
+}, 30_000);

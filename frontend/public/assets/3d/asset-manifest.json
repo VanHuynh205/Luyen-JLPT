@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "totalBytes": 7017475,
-  "mobileBytes": 4831568,
+  "totalBytes": 5506279,
+  "mobileBytes": 4532512,
   "entries": [
     {
       "path": "env/morning-1k.hdr",
@@ -13,6 +13,12 @@
       "path": "env/night-1k.hdr",
       "bytes": 411080,
       "sha256": "c15c409c27c68a6a09d5f447bf118c9f29f695861eaeab2332a327b27593ecf9",
+      "tier": "shared"
+    },
+    {
+      "path": "models/foliage-sprays.glb",
+      "bytes": 186740,
+      "sha256": "e9f6893bf1eda61c17a61ba0c6780875a92b3143cf42a5ce6c4889c501f96202",
       "tier": "shared"
     },
     {
@@ -82,51 +88,15 @@
       "tier": "shared"
     },
     {
-      "path": "textures/leafy-surface.jpg",
-      "bytes": 110467,
-      "sha256": "314541b351ec6df507c8c3cf2c4aed0745b86b1dcaf3a136559635b66112227c",
-      "tier": "shared"
-    },
-    {
-      "path": "textures/moss-fibers.jpg",
-      "bytes": 115070,
-      "sha256": "13cd498c156214b84200349fff21a3ad74d663c742263bbb07d56d16f0f42706",
-      "tier": "shared"
-    },
-    {
       "path": "textures/stone-1k/stone_diff.jpg",
       "bytes": 192878,
       "sha256": "bb792e11083bed6e0c9c972f29a25325977308c6b9a9cc8c725281bbf12824a3",
       "tier": "shared"
     },
     {
-      "path": "textures/stone-1k/stone_nor.jpg",
-      "bytes": 183691,
-      "sha256": "9a16783ae32a5c41b142020e89d660d535511eac841e91e38fdab260a3499a49",
-      "tier": "shared"
-    },
-    {
-      "path": "textures/stone-1k/stone_rough.jpg",
-      "bytes": 76568,
-      "sha256": "894a17a8a85af00488eb123a68593cd7c84b3266ac36b6f5e58f6319b1b8886e",
-      "tier": "shared"
-    },
-    {
       "path": "textures/stone-2k/stone_diff.jpg",
       "bytes": 973767,
       "sha256": "c16e2d8c74f1adbeb73264cfd80114ded3227c15adec9d7013ba996f7de8651b",
-      "tier": "desktop-only"
-    },
-    {
-      "path": "textures/stone-2k/stone_nor.jpg",
-      "bytes": 823334,
-      "sha256": "74f7b7bc4e7bc2a0ae777f69419fc40d803f4a78ab242e5f0d831f18c1f910ee",
-      "tier": "desktop-only"
-    },
-    {
-      "path": "textures/stone-2k/stone_rough.jpg",
-      "bytes": 388806,
-      "sha256": "b62c74bc39761af33033a3b3e0ab81d34e54848f0ee81fe45bcae99fa6f8f571",
       "tier": "desktop-only"
     }
   ]

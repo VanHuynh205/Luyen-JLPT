@@ -1,5 +1,21 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { N4_FIXTURE, N4_VERSION } from "./packProfile";
+
+// The scene renders every model and the ground texture that the app ships.
+const SCENE_ASSETS = (
+  JSON.parse(
+    readFileSync(
+      new URL(
+        "../../frontend/public/assets/3d/asset-manifest.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  ) as { entries: { path: string }[] }
+).entries
+  .map(({ path }) => `/assets/3d/${path}`)
+  .filter((path) => /\/models\/|\/textures\/leafy-grass/.test(path));
 
 test.use({
   launchOptions: {
@@ -318,7 +334,7 @@ test.describe("Web PWA offline 3D asset fallback", () => {
 
     // Wait until EVERY required desktop morning 3D asset & chunk is cached and fresh in assets-3d-*.
     const auditRequiredMorningCache = async () =>
-      page.evaluate(async () => {
+      page.evaluate(async (sceneAssets) => {
         const maxAgeMs = 30 * 24 * 60 * 60 * 1000;
         const meta = document.querySelector('meta[name="torii-3d-chunks"]');
         const chunks = (meta?.getAttribute("content") ?? "")
@@ -331,13 +347,8 @@ test.describe("Web PWA offline 3D asset fallback", () => {
             ?.getAttribute("data-stone-tier") || "stone-2k";
         const required = [
           ...chunks,
-          "/assets/3d/models/torii-gate-lod0.glb",
-          "/assets/3d/models/stone-lantern-lod0.glb",
-          "/assets/3d/models/sakura-tree-lod0.glb",
-          "/assets/3d/models/shrine-fence-lod0.glb",
+          ...sceneAssets,
           `/assets/3d/textures/${stoneTier}/stone_diff.jpg`,
-          `/assets/3d/textures/${stoneTier}/stone_nor.jpg`,
-          `/assets/3d/textures/${stoneTier}/stone_rough.jpg`,
           "/assets/3d/env/morning-1k.hdr",
         ];
         const cacheNames = (await caches.keys()).filter((n) =>
@@ -363,7 +374,7 @@ test.describe("Web PWA offline 3D asset fallback", () => {
           }
         }
         return { chunks, required, missing, expired };
-      });
+      }, SCENE_ASSETS);
 
     await expect
       .poll(

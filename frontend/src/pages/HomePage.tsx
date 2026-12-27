@@ -85,6 +85,15 @@ export default function HomePage() {
     <HomeSmoothScroll>
       <div data-ocid="home.page">
         <section className="relative overflow-hidden bg-transparent">
+          <img
+            src="/assets/backgrounds/home-sakura-bough.webp"
+            alt=""
+            width={840}
+            height={638}
+            loading="lazy"
+            decoding="async"
+            className="pointer-events-none absolute right-0 top-0 hidden h-full w-auto max-w-none translate-x-1/4 select-none lg:block print:hidden dark:brightness-50"
+          />
           <div className="relative mx-auto grid max-w-6xl gap-5 px-4 py-4 md:px-6 md:py-8 lg:grid-cols-[1.08fr_1fr] lg:items-center lg:gap-10 lg:py-10">
             <div className="flex min-h-[6.5rem] min-w-0 flex-col items-center justify-end gap-2 pb-2 lg:order-2 lg:min-h-[16rem]">
               <p

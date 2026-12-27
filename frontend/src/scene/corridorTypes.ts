@@ -82,7 +82,6 @@ export interface QualityBudget {
   readonly nearGate: boolean;
   readonly stonePath: boolean;
   readonly contactShadows: boolean;
-  readonly farTrees: boolean;
   readonly petals: boolean;
   readonly petalCount: number;
   readonly dynamicShadows: boolean;

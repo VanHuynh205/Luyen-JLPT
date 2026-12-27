@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorBoundary3D } from "./ErrorBoundary3D";
 import {
   ToriiCorridorScene,
-  getStoneTextureTriplet,
+  getStoneTexturePaths,
   recoverToriiLoaderCachesIfNeeded,
   resetToriiLoaderRecoveryForTest,
 } from "./ToriiCorridorScene";
@@ -344,6 +344,8 @@ describe("ToriiCorridorCanvas single-canvas R3F init", () => {
     expect(
       corridorDpr(context("ANGLE SwiftShader"), 1280 * 800, dpr),
     ).toBeCloseTo(0.3);
+    // The scene knows a software renderer by a ratio below 1, in any window.
+    expect(corridorDpr(context("llvmpipe"), 320 * 270, dpr)).toBeLessThan(1);
     expect(corridorDpr(context("NVIDIA RTX"), 1280 * 800, dpr)).toBe(dpr);
     expect(corridorDpr(context(), 1280 * 800, dpr)).toBe(dpr);
   });
@@ -541,10 +543,10 @@ describe("ToriiCorridorCanvas single-canvas R3F init", () => {
       expect(boundaryEl).not.toBeNull();
       (boundaryEl?.props.onError as () => void)();
 
-      // Evicted ONLY the failed stone-2k triplet; full GLB recovery NOT triggered!
+      // Evicted ONLY the failed stone-2k texture; full GLB recovery NOT triggered!
       expect(clearTexSpy).toHaveBeenCalledTimes(1);
       expect(clearTexSpy).toHaveBeenCalledWith(
-        getStoneTextureTriplet("stone-2k"),
+        getStoneTexturePaths("stone-2k"),
       );
       expect(recoverToriiLoaderCachesIfNeeded()).toBe(false);
       expect(onAssetError).toHaveBeenCalledTimes(1);

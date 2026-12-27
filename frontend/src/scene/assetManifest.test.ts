@@ -12,20 +12,20 @@ afterEach(() => {
 });
 
 describe("3D asset manifest", () => {
-  it("declares all 21 local assets under /assets/3d/ with zero external URLs", () => {
+  it("declares all 16 local assets under /assets/3d/ with zero external URLs", () => {
     expect(TORII_ASSET_MANIFEST).toBe(ASSETS_3D);
-    expect(Object.keys(ASSETS_3D.models)).toHaveLength(10);
+    expect(Object.keys(ASSETS_3D.models)).toHaveLength(11);
     expect(ASSETS_3D.models.shrineHaiden).toBe(
       "/assets/3d/models/shrine-haiden.glb",
     );
     expect(ALL_ASSETS_3D_PATHS.some((path) => path.includes("pilot"))).toBe(
       false,
     );
-    expect(ASSETS_3D.textures.ground).toHaveLength(3);
+    expect(ASSETS_3D.textures.ground).toHaveLength(1);
     expect(Object.keys(ASSETS_3D.env)).toHaveLength(2);
-    expect(Object.keys(ASSETS_3D.textures["stone-1k"])).toHaveLength(3);
-    expect(Object.keys(ASSETS_3D.textures["stone-2k"])).toHaveLength(3);
-    expect(new Set(ALL_ASSETS_3D_PATHS).size).toBe(21);
+    expect(Object.keys(ASSETS_3D.textures["stone-1k"])).toHaveLength(1);
+    expect(Object.keys(ASSETS_3D.textures["stone-2k"])).toHaveLength(1);
+    expect(new Set(ALL_ASSETS_3D_PATHS).size).toBe(16);
 
     for (const assetPath of ALL_ASSETS_3D_PATHS) {
       expect(assetPath.startsWith("/assets/3d/")).toBe(true);

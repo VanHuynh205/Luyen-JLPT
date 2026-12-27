@@ -51,7 +51,6 @@ describe("qualityTier", () => {
     expect(step0.allowWebGL).toBe(true);
     expect(step0.dpr).toEqual([1, 2]);
     expect(step0.textureTier).toBe("stone-2k");
-    expect(step0.farTrees).toBe(true);
     expect(step0.petals).toBe(true);
     expect(step0.petalCount).toBeGreaterThan(28);
     expect(step0.dynamicShadows).toBe(true);
@@ -60,7 +59,6 @@ describe("qualityTier", () => {
     const step1 = resolveQualityBudget("auto", DESKTOP_ENV, 1);
     expect(step1.tier).toBe("balanced");
     expect(step1.allowWebGL).toBe(true);
-    expect(step1.farTrees).toBe(false);
     expect(step1.petals).toBe(true);
     expect(step1.petalCount).toBe(28);
     expect(step1.dynamicShadows).toBe(true);
@@ -69,7 +67,6 @@ describe("qualityTier", () => {
     const step2 = resolveQualityBudget("auto", DESKTOP_ENV, 2);
     expect(step2.tier).toBe("balanced");
     expect(step2.allowWebGL).toBe(true);
-    expect(step2.farTrees).toBe(false);
     expect(step2.petals).toBe(false);
     expect(step2.petalCount).toBe(0);
     expect(step2.dynamicShadows).toBe(true);
@@ -77,11 +74,10 @@ describe("qualityTier", () => {
     const step3 = resolveQualityBudget("auto", DESKTOP_ENV, 3);
     expect(step3.tier).toBe("balanced");
     expect(step3.allowWebGL).toBe(true);
-    expect(step3.farTrees).toBe(false);
     expect(step3.petals).toBe(false);
     expect(step3.petalCount).toBe(0);
     expect(step3.dynamicShadows).toBe(false);
-    expect(step3.dpr).toEqual([1, 1.5]);
+    expect(step3.dpr).toEqual([1, 1]);
     expect(step3.textureTier).toBe("stone-2k");
 
     const step4 = resolveQualityBudget("auto", DESKTOP_ENV, 4);
@@ -92,7 +88,6 @@ describe("qualityTier", () => {
     expect(step4.nearGate).toBe(false);
     expect(step4.stonePath).toBe(false);
     expect(step4.contactShadows).toBe(false);
-    expect(step4.farTrees).toBe(false);
     expect(step4.petals).toBe(false);
     expect(step4.petalCount).toBe(0);
     expect(step4.dynamicShadows).toBe(false);
@@ -111,7 +106,6 @@ describe("qualityTier", () => {
     expect(mobile0.tier).toBe("balanced");
     expect(mobile0.dpr).toEqual([1, 1.5]);
     expect(mobile0.textureTier).toBe("stone-1k");
-    expect(mobile0.farTrees).toBe(true);
     expect(mobile0.petals).toBe(true);
     expect(mobile0.petalCount).toBe(28);
     expect(mobile0.dynamicShadows).toBe(true);
@@ -120,13 +114,11 @@ describe("qualityTier", () => {
 
     const mobile1 = resolveQualityBudget("auto", MOBILE_ENV, 1);
     expect(mobile1.tier).toBe("balanced");
-    expect(mobile1.farTrees).toBe(false);
     expect(mobile1.petals).toBe(true);
     expect(mobile1.dynamicShadows).toBe(true);
 
     const mobile2 = resolveQualityBudget("auto", MOBILE_ENV, 2);
     expect(mobile2.tier).toBe("balanced");
-    expect(mobile2.farTrees).toBe(false);
     expect(mobile2.petals).toBe(false);
     expect(mobile2.petalCount).toBe(0);
     expect(mobile2.dynamicShadows).toBe(true);
@@ -134,7 +126,7 @@ describe("qualityTier", () => {
     const mobile3 = resolveQualityBudget("auto", MOBILE_ENV, 3);
     expect(mobile3.tier).toBe("balanced");
     expect(mobile3.dynamicShadows).toBe(false);
-    expect(mobile3.dpr).toEqual([1, 1.5]);
+    expect(mobile3.dpr).toEqual([1, 1]);
     expect(mobile3.nearGate).toBe(true);
     expect(mobile3.stonePath).toBe(true);
     expect(mobile3.contactShadows).toBe(true);
@@ -154,6 +146,20 @@ describe("qualityTier", () => {
     const mobile5 = resolveQualityBudget("auto", MOBILE_ENV, 5);
     expect(mobile5.tier).toBe("static2d");
     expect(mobile5.allowWebGL).toBe(false);
+  });
+
+  it("sheds GPU work on every automatic step that keeps WebGL", () => {
+    const load = (env: QualityEnvironment, step: number) => {
+      const b = resolveQualityBudget("auto", env, step);
+      return [b.dpr[1], b.petalCount, Number(b.dynamicShadows)];
+    };
+    for (const env of [DESKTOP_ENV, MOBILE_ENV])
+      for (let step = 1; step <= 3; step++) {
+        const before = load(env, step - 1);
+        const after = load(env, step);
+        expect(after.every((v, i) => v <= before[i])).toBe(true);
+        expect(after.some((v, i) => v < before[i])).toBe(true);
+      }
   });
 
   it("starts low-memory desktop devices at balanced under auto and does not demote explicit high/eco by autoStep", () => {

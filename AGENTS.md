@@ -35,6 +35,10 @@
 - N4 preserves 1,182 vocabulary, 118 kanji, 388 compound and 148 grammar IDs. `pnpm packs:verify` checks the pack against `infra/dataset_n4_minnanihongo/jsonl/`, including all 403 source compound rows.
 - Grammar patterns have no quiz questions, so the detail page shows only Cách chia, Ý nghĩa, Cách dùng and Ví dụ.
 - Vocabulary page filters by lesson (Bài học) and section (Mục); card counter shows 'n / total'.
+- The 3D scene sleeps on study pages 2 s after the camera stops, so any code that changes the scene at rest must call `invalidate()`. Foliage is reselected once per metre of travel (`viewStep.ts`) and exactly at each stop.
+- The camera drifts from the walker's pose with scroll on home and list pages (`SCROLL_APPROACH_M`), and with the mouse at home only. Study and exam pages must stay still, so do not add their paths. `liveZRef` stays the walker's position, so shadows and lanterns do not follow the drift. The bough in front comes from `infra/assets/3d/render_home_branch.py`; images outside `assets/backgrounds/` are not precached and break the offline test.
+- Petals, leaves, cedar and shrubs come from `infra/assets/3d/build_foliage_sprays.py` (`foliage-sprays.glb`); the tree GLBs only supply wood and shoot placements. Phones expand every spray into one buffer, so check the vertex count of the `*_Lite` levels, not only triangles. After an export, update `asset-manifest.json` and run `node infra/scripts/src/verify-3d-assets.mjs`.
+- Stone, paving and lacquer colours live in `stylizedSurface.ts`; grass and hill share `gardenPaletteGLSL`. The sky skips tone mapping so that it meets the fog colour. Judge every colour change by day, at night (`/luyen-de`) and on a phone.
 
 ## 3D Scene & Motion Mandatory Rules
 

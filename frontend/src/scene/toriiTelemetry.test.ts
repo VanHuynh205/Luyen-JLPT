@@ -4,6 +4,7 @@ import { MAX_AUTO_QUALITY_STEP, resolveQualityBudget } from "./qualityTier";
 import {
   ActivePerfWindowTracker,
   type RecordFrameInput,
+  ScenePerfMonitor,
   TELEMETRY_RING_CAPACITY,
   ToriiTelemetryRecorder,
   clearToriiTelemetry,
@@ -310,6 +311,17 @@ describe("toriiTelemetry", () => {
       return completed;
     };
 
+    it("judges each window against the floor of its own situation", () => {
+      const walking = new ActivePerfWindowTracker();
+      const resting = new ActivePerfWindowTracker();
+      const declines = { walking: 0, resting: 0 };
+      for (let i = 0; i < 20; i++) {
+        if (walking.recordWindow(40, 45)) declines.walking++;
+        if (resting.recordWindow(28, 15)) declines.resting++;
+      }
+      expect(declines).toEqual({ walking: 2, resting: 0 });
+    });
+
     it("keeps steady 30 FPS in 3D and triggers decline on burst 3 across 100 bursts at 20 FPS", () => {
       const steadyTracker = new ActivePerfWindowTracker();
       const slowTracker = new ActivePerfWindowTracker();
@@ -497,5 +509,116 @@ describe("toriiTelemetry", () => {
       expect(computePerfWindowSlots([0, 5000], 0.2)).toBe(2);
       expect(computePerfWindowSlots(undefined, 1)).toBe(1);
     });
+  });
+});
+
+describe("ScenePerfMonitor", () => {
+  /** Feeds the monitor the 250 ms windows that PerformanceMonitor would close. */
+  function session(precision = 0) {
+    const monitor = new ScenePerfMonitor();
+    const round = (ms: number) =>
+      precision ? Math.round(ms / precision) * precision : ms;
+    let now = 1_000;
+    let frames: number[] = [];
+    let steps = 0;
+    const run = (
+      ms: number,
+      fps: number,
+      walking: boolean,
+      effects = false,
+    ) => {
+      for (const end = now + ms; now < end; now += 1000 / fps) {
+        frames.push(round(now));
+        if (frames[frames.length - 1] - frames[0] < 250) continue;
+        if (monitor.record({ fps, frames }, walking, effects)) steps++;
+        frames = [];
+      }
+    };
+    return {
+      /** A short walk between neighbouring gates, a settled page, then a nap. */
+      visit(walkFps: number, restFps: number, effects = false) {
+        run(1_231, walkFps, true, effects);
+        run(2_000, restFps, false);
+        monitor.sleep(round(now));
+        now += 8_000;
+      },
+      run,
+      /** The view drifts with the page between two rests at the capped rate. */
+      scroll(ms: number, fps: number) {
+        run(700, 30, false, true);
+        monitor.setMoving(true, round(now));
+        run(ms, fps, false, true);
+        monitor.setMoving(false, round(now));
+        run(700, 30, false, true);
+      },
+      get steps() {
+        return steps;
+      },
+    };
+  }
+
+  it("steps down after a few short walks at 20 fps, however long the rests", () => {
+    const scene = session();
+    for (let i = 0; i < 4; i++) scene.visit(20, 20);
+    expect(scene.steps).toBeGreaterThan(0);
+  });
+
+  it("never counts capped rests as slow", () => {
+    const scene = session();
+    for (let i = 0; i < 40; i++) scene.visit(60, 20);
+    expect(scene.steps).toBe(0);
+  });
+
+  it.each([
+    [20, true],
+    [45, false],
+    [60, false],
+  ])("judges scrolling at %i fps like a walk", (fps, slow) => {
+    const scene = session();
+    for (let i = 0; i < 6; i++) scene.scroll(1_500, fps);
+    expect(scene.steps > 0).toBe(slow);
+  });
+
+  it("does not blame short drifts for the capped frames around them", () => {
+    const scene = session();
+    for (let i = 0; i < 60; i++) scene.scroll(300, 60);
+    expect(scene.steps).toBe(0);
+  });
+
+  it("drops the window around a nap, and only that one", () => {
+    const monitor = new ScenePerfMonitor();
+    const slow = (at: number) => ({
+      fps: 10,
+      frames: [at, at + 100, at + 200],
+    });
+    const nap = (at: number) => ({ fps: 1, frames: [at, at + 33, at + 9_000] });
+    for (let i = 0; i < 40; i++) {
+      monitor.sleep(i * 10_000 + 40);
+      expect(monitor.record(nap(i * 10_000), true, false)).toBe(false);
+    }
+    // Ten full windows are due from here on, none lost to the last nap.
+    const results = Array.from({ length: 10 }, (_, i) =>
+      monitor.record(slow(500_000 + i * 300), true, false),
+    );
+    expect(results.indexOf(true)).toBe(9);
+  });
+
+  it.each([
+    [45, true],
+    [26, false],
+  ])("keeps a steady %i fps walk with timers rounded to 0.1 ms", (fps, fx) => {
+    for (const precision of [0.1, 1]) {
+      const scene = session(precision);
+      for (let i = 0; i < 40; i++) scene.visit(fps, 30, fx);
+      expect(scene.steps).toBe(0);
+    }
+  });
+
+  it("sheds effects below 45 fps, but keeps 3D down to 26", () => {
+    for (const effects of [true, false]) {
+      const scene = session();
+      scene.run(6_000, 35, true, effects);
+      expect(scene.steps > 0).toBe(effects);
+    }
   });
 });

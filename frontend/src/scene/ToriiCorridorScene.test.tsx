@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { useGLTF } from "@react-three/drei";
+import { useGLTF, useTexture } from "@react-three/drei";
 import { useLoader } from "@react-three/fiber";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js";
+import { WebGLObjects } from "three/src/renderers/webgl/WebGLObjects.js";
+import { WebGLShadowMap } from "three/src/renderers/webgl/WebGLShadowMap.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   SAKURA_PETAL_WAVE_CONFIG,
@@ -13,40 +16,49 @@ import {
 import {
   SPRING_DAYLIGHT_LIGHTING,
   computeLanternGlow,
+  lanternPairZ,
+  loadEnvironment,
+  preloadEnvironment,
   resolveAtmosphereTarget,
+  shadowFocusZ,
 } from "./ToriiAtmosphere";
 import {
   type MergedGltfBuckets,
-  NEAR_SAKURA_COUNT,
   RENDERED_TORII_MODEL_PATHS,
   SAKURA_TREE_ENTRIES,
   applyBotanicalRoughness,
+  bakesShadows,
+  beginUploadFrame,
   buildMergedGltfBuckets,
   cancelActiveCameraTween,
   clearStoneTextureCache,
   clearToriiLoaderCaches,
   computeShojiEmissiveIntensity,
-  countNearSakuraTransforms,
+  configurePbrAnisotropy,
   createFoliageRenderer,
   crownLod,
   estimateBucketDrawCalls,
   estimateMaterialDrawPasses,
   estimateSceneDrawCalls,
-  getStoneTextureTriplet,
+  foliageDetail,
+  getStoneTexturePaths,
   handleWindowOfflineForLoaders,
+  hiddenByGate,
+  hullPoints,
   markToriiLoaderCacheDirty,
   markToriiSceneAssetsReady,
   preloadToriiModels,
+  preloadToriiTextures,
   recoverToriiLoaderCachesIfNeeded,
   resetToriiLoaderRecoveryForTest,
   resolveEffectiveStoneTextureTier,
   resolvePetalMode,
   runCameraTransition,
   shouldKeepRendering,
-  sortSakuraTransformsByGateZ,
 } from "./ToriiCorridorScene";
 import { ASSETS_3D } from "./assetManifest";
 import { createViewportProfile } from "./cameraRig";
+import { resolveDesktopLookY } from "./cameraRig";
 import {
   ACTIVE_GATE_COUNT,
   HORIZON_GATES,
@@ -56,7 +68,8 @@ import {
 } from "./corridorMap";
 import { resolveQualityBudget } from "./qualityTier";
 import { TORII_SCENE_PALETTE } from "./tokens";
-import { HENGAKU_GLYPHS, getHengakuTileUv } from "./toriiTextures";
+import { HENGAKU_GLYPHS, getHengakuTileUv, mulberry32 } from "./toriiTextures";
+import { VIEW_STEP_M } from "./viewStep";
 
 interface GlbJsonChunk {
   meshes?: Array<{
@@ -177,6 +190,198 @@ describe("corridor foliage GLBs", () => {
       }),
     );
   }
+  async function loadSprays() {
+    const bytes = readFileSync(resolve(modelsDir, "foliage-sprays.glb"));
+    return (
+      await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, "")
+    ).scene;
+  }
+  it("skips the metalness read on materials that are not metal", () => {
+    // GLTFLoader hands the packed texture to both slots, even with a zero factor.
+    const packed = new THREE.Texture();
+    for (const [metalness, expected] of [
+      [0, null],
+      [0.4, packed],
+    ] as const) {
+      const material = new THREE.MeshStandardMaterial({
+        map: new THREE.Texture(),
+        roughnessMap: packed,
+        metalnessMap: packed,
+        metalness,
+      });
+      const root = new THREE.Group();
+      root.add(new THREE.Mesh(new THREE.PlaneGeometry(), material));
+      const { opaque } = buildMergedGltfBuckets(root);
+      const merged = opaque!.material as THREE.MeshStandardMaterial;
+      expect(merged.metalnessMap).toBe(expected);
+      expect(merged.roughnessMap).toBe(packed);
+      const single = material.clone();
+      configurePbrAnisotropy(single, 1);
+      expect(single.metalnessMap).toBe(expected);
+    }
+  });
+  it("follows a shadow bake with one clean frame, and never waits for a bake that cannot run", () => {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera();
+    const state = { setBlending() {}, setScissorTest() {} };
+    const shadowMap = new WebGLShadowMap(
+      {
+        getRenderTarget: () => null,
+        getActiveCubeFace: () => 0,
+        getActiveMipmapLevel: () => 0,
+        setRenderTarget() {},
+        state: {
+          ...state,
+          buffers: { color: { setClear() {} }, depth: { setTest() {} } },
+        },
+      } as never,
+      {} as never,
+      { maxTextureSize: 4096 } as never,
+    );
+    shadowMap.enabled = true;
+    shadowMap.autoUpdate = false;
+    shadowMap.needsUpdate = true;
+    expect(bakesShadows(true, shadowMap)).toBe(true);
+    // Without a casting light three leaves the flag up for good.
+    shadowMap.render([], scene, camera);
+    expect(shadowMap.needsUpdate).toBe(true);
+    expect(bakesShadows(false, shadowMap)).toBe(false);
+    shadowMap.enabled = false;
+    expect(bakesShadows(true, shadowMap)).toBe(false);
+    shadowMap.enabled = true;
+    shadowMap.needsUpdate = false;
+    expect(bakesShadows(true, shadowMap)).toBe(false);
+  });
+  it("reselects when only the size of the picture changes", async () => {
+    const roots = await loadTrees();
+    const build = () =>
+      createFoliageRenderer({
+        family: "sakura",
+        roots: roots.slice(0, 3),
+        highTier: false,
+        legacy: false,
+      });
+    const resized = build();
+    const fresh = build();
+    const camera = new THREE.PerspectiveCamera(52, 16 / 9, 0.1, 300);
+    camera.position.set(0, 1.6, 8.4);
+    camera.lookAt(0, 3, -16);
+    const drawn = (r: typeof fresh) =>
+      (r.group.getObjectByName("sakura-trees-indexed") as THREE.Mesh).geometry
+        .drawRange.count;
+    resized.update(camera, 0, false, 1);
+    const full = drawn(resized);
+    resized.update(camera, 0, false, 0.5);
+    fresh.update(camera, 0, false, 0.5);
+    expect(drawn(resized)).toBeLessThan(full);
+    expect(drawn(resized)).toBe(drawn(fresh));
+    resized.dispose();
+    fresh.dispose();
+  });
+  it("bounds a shoot in any orientation by its hull", async () => {
+    const sprays = await loadSprays();
+    const point = new THREE.Vector3();
+    for (const name of ["Cherry_Spray_0", "Leaf_Spray_0", "Cedar_Spray_0"]) {
+      const { geometry } = sprays.getObjectByName(name) as THREE.Mesh;
+      const all = geometry.getAttribute("position");
+      const hull = hullPoints([geometry]);
+      expect(hull.length).toBeLessThan(all.count / 2);
+      for (let i = 0; i < 20; i++) {
+        const turn = new THREE.Matrix4().makeRotationFromEuler(
+          new THREE.Euler(i, i * 1.7, i * 2.3),
+        );
+        const box = new THREE.Box3();
+        const exact = new THREE.Box3();
+        for (const p of hull)
+          box.expandByPoint(point.copy(p).applyMatrix4(turn));
+        for (let v = 0; v < all.count; v++)
+          exact.expandByPoint(
+            point.fromBufferAttribute(all, v).applyMatrix4(turn),
+          );
+        expect(box.expandByScalar(1e-4).containsBox(exact)).toBe(true);
+      }
+    }
+  });
+  it("hides a shoot behind a gate only if no eye on the way can see it", () => {
+    const random = mulberry32(5);
+    const between = (a: number, b: number) => a + (b - a) * random();
+    let hidden = 0;
+    for (let i = 0; i < 60_000; i++) {
+      const sign = random() < 0.5 ? 1 : -1;
+      const a = new THREE.Vector3(0, 1.6, between(-100, 0));
+      const b = a.clone();
+      b.y += between(-0.1, 0.1);
+      b.z += 2 * sign;
+      const centre = new THREE.Vector3(
+        between(-14, 14),
+        between(1, 12),
+        a.z + sign * between(14, 60),
+      );
+      const box = new THREE.Box3().setFromCenterAndSize(
+        centre,
+        new THREE.Vector3().setScalar(between(0.1, 0.6)),
+      );
+      if (!hiddenByGate(a, b, box)) continue;
+      hidden++;
+      for (const t of [0.2, 0.5, 0.8]) {
+        const eye = a.clone().lerp(b, t);
+        expect(hiddenByGate(eye, eye, box)).toBe(true);
+      }
+    }
+    expect(hidden).toBeGreaterThan(200);
+  });
+  it("keeps every painted spray inside the shoot it replaces", async () => {
+    const group = new THREE.Group();
+    group.add(...(await loadTrees()));
+    const sprays = await loadSprays();
+    for (const [kind, names] of [
+      [
+        "Cherry",
+        [
+          "Sakura_VariantA",
+          "Sakura_VariantA_Canopy",
+          "Sakura_Mid_A",
+          "Sakura_Far_A",
+        ],
+      ],
+      [
+        "Leaf",
+        [
+          "WoodlandTree_WideCanopy",
+          "WoodlandTree_WideCanopy_Canopy",
+          "WoodlandTree_WideCanopy_Far",
+        ],
+      ],
+      ["Cedar", ["WoodlandTree_TallCedar", "WoodlandTree_TallCedar_Far"]],
+      ["Azalea", ["Shrub_Azalea_Proto", "far"]],
+      ["Fern", ["Shrub_Fern_Proto", "far"]],
+    ] as const) {
+      const box = (name: string, from: THREE.Object3D) =>
+        new THREE.Box3().setFromBufferAttribute(
+          (from.getObjectByName(name) as THREE.Mesh).geometry.getAttribute(
+            "position",
+          ) as THREE.BufferAttribute,
+        );
+      const envelope = box(names[0], group).expandByScalar(0.011);
+      for (const suffix of ["", "_Lite"]) {
+        let previous = Number.POSITIVE_INFINITY;
+        names.forEach((_, level) => {
+          const lite = `${kind}_Spray_${level}${suffix}`;
+          const name = sprays.getObjectByName(lite)
+            ? lite
+            : `${kind}_Spray_${level}`;
+          const { geometry } = sprays.getObjectByName(name) as THREE.Mesh;
+          // Aisle, gate and lantern clearances are checked on the old shoots.
+          expect(envelope.containsBox(box(name, sprays))).toBe(true);
+          const uv = geometry.getAttribute("uv");
+          for (let i = 0; i < uv.count; i++) expect(uv.getX(i)).toBe(1);
+          expect(geometry.getAttribute("color").count).toBe(uv.count);
+          expect(geometry.index!.count).toBeLessThan(previous);
+          previous = geometry.index!.count;
+        });
+      }
+    }
+  });
   it("retains all six distinct crowns, root skirts, shoot transforms, bark seams and mobile headroom", async () => {
     const manifest = JSON.parse(
       readFileSync(resolve(modelsDir, "../asset-manifest.json"), "utf8"),
@@ -302,6 +507,7 @@ describe("corridor foliage GLBs", () => {
     const sakura = createFoliageRenderer({
       family: "sakura",
       roots: roots.slice(0, 3),
+      sprays: await loadSprays(),
       highTier: true,
       legacy: false,
       castShadow: true,
@@ -315,7 +521,9 @@ describe("corridor foliage GLBs", () => {
         (o): o is THREE.InstancedMesh =>
           o instanceof THREE.InstancedMesh && o.visible,
       );
-      const close = passes.find((o) => o.geometry.drawRange.count === 542 * 3);
+      const close = passes.find(
+        (o) => o.name === "sakura-trees-sakura-trees-0",
+      );
       expect(close?.count).toBeGreaterThan(0);
       expect(close?.material).toMatchObject({ alphaTest: 0, depthWrite: true });
       const versions = () =>
@@ -335,6 +543,207 @@ describe("corridor foliage GLBs", () => {
       sakura.dispose();
     }
   });
+  it.each([true, false])(
+    "reselects per step of travel without dropping foliage in between (high tier %s)",
+    async (highTier) => {
+      const roots = await loadTrees();
+      const build = () =>
+        createFoliageRenderer({
+          family: "sakura",
+          roots: roots.slice(0, 3),
+          highTier,
+          legacy: false,
+        });
+      const walked = build();
+      const exact = build();
+      const camera = new THREE.PerspectiveCamera(52, 1.6, 0.1, 250);
+      const look = (z: number) => {
+        camera.position.set(0, 1.6, z);
+        camera.lookAt(0, 2.4, z - 24);
+      };
+      const meshes = (r: typeof walked) =>
+        r.group.children.filter(
+          (o): o is THREE.Mesh => o instanceof THREE.Mesh,
+        );
+      const uploads = () =>
+        meshes(walked).reduce(
+          (n, o) =>
+            n +
+            o.geometry.index!.version +
+            (o instanceof THREE.InstancedMesh ? o.instanceMatrix.version : 0),
+          0,
+        );
+      // Occupied 2 m cells of everything a selection submits.
+      const cells = (r: typeof walked) => {
+        const found = new Set<string>();
+        const p = new THREE.Vector3();
+        const m = new THREE.Matrix4();
+        for (const o of meshes(r)) {
+          if (!o.visible) continue;
+          const position = o.geometry.getAttribute("position");
+          const add = () =>
+            found.add(p.divideScalar(2).floor().toArray().join());
+          if (o instanceof THREE.InstancedMesh)
+            for (let i = 0; i < o.count; i++) {
+              o.getMatrixAt(i, m);
+              p.fromBufferAttribute(position, 0).applyMatrix4(m);
+              add();
+            }
+          else
+            for (let i = 0; i < o.geometry.drawRange.count; i += 30) {
+              p.fromBufferAttribute(position, o.geometry.index!.getX(i));
+              add();
+            }
+        }
+        return found;
+      };
+      try {
+        // The camera always faces the hall, so walking back reveals new trees.
+        look(-30);
+        walked.update(camera, 0, true);
+        const before = uploads();
+        const distance = 12;
+        for (let k = 1; k <= distance * 10; k++) {
+          look(-30 + k / 10);
+          walked.update(camera, 0, true);
+          if (k % 17) continue;
+          look(200);
+          exact.update(camera, 0);
+          look(-30 + k / 10);
+          exact.update(camera, 0);
+          const shown = cells(walked);
+          const missing = [...cells(exact)].filter((c) => {
+            const [x, y, z] = c.split(",").map(Number);
+            for (let i = -1; i <= 1; i++)
+              for (let j = -1; j <= 1; j++)
+                for (let l = -1; l <= 1; l++)
+                  if (shown.has([x + i, y + j, z + l].join())) return false;
+            return true;
+          });
+          expect(missing).toEqual([]);
+        }
+        const steps = Math.ceil(distance / VIEW_STEP_M);
+        expect(uploads() - before).toBeLessThanOrEqual(
+          steps * meshes(walked).length,
+        );
+      } finally {
+        walked.dispose();
+        exact.dispose();
+      }
+    },
+    20_000,
+  );
+  it("leaves the GPU with the exact stop selection after a walk", async () => {
+    const roots = await loadTrees();
+    const build = () =>
+      createFoliageRenderer({
+        family: "sakura",
+        roots: roots.slice(0, 3),
+        highTier: true,
+        legacy: false,
+        castShadow: true,
+      });
+    const walked = build();
+    const fresh = build();
+    const camera = new THREE.PerspectiveCamera(52, 1280 / 720, 0.1, 300);
+    const look = (z: number) => {
+      camera.position.set(0, 1.6, z);
+      camera.lookAt(0, 2.4, z - 24);
+    };
+    const passes = (r: typeof walked) =>
+      r.group.children.filter(
+        (o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh,
+      );
+    // Three's own bookkeeping decides which buffers reach the GPU.
+    const gpu = new Map<THREE.BufferAttribute, Float32Array>();
+    const info = { render: { frame: 0 } };
+    const upload = (attr: THREE.BufferAttribute) => {
+      const source = attr.array as Float32Array;
+      const uploaded = gpu.get(attr);
+      if (!uploaded) gpu.set(attr, source.slice());
+      else
+        for (const { start, count } of attr.updateRanges)
+          uploaded.set(source.subarray(start, start + count), start);
+      attr.clearUpdateRanges();
+    };
+    const objects = new WebGLObjects(
+      { ARRAY_BUFFER: 34962 } as WebGLRenderingContext,
+      {
+        get: (_: unknown, geometry: THREE.BufferGeometry) => geometry,
+        update: () => {},
+      } as never,
+      { update: upload, remove: () => {} } as never,
+      info as never,
+    );
+    // The order of WebGLRenderer.render: scene hook, main list, counter, shadows.
+    // Shadows are baked now and then, so a bake is often followed by none.
+    const draw = (r: typeof walked, bake = false) => {
+      const visible = passes(r).filter((o) => o.visible);
+      beginUploadFrame({ info } as never);
+      for (const o of visible) objects.update(o);
+      info.render.frame++;
+      if (bake) for (const o of visible) if (o.castShadow) objects.update(o);
+    };
+    const drawn = (r: typeof walked) =>
+      passes(r)
+        .filter((o) => o.visible)
+        .map((o) => [
+          o.name,
+          Array.from(gpu.get(o.instanceMatrix)!.subarray(0, o.count * 16)),
+          Array.from(gpu.get(o.instanceColor!)!.subarray(0, o.count * 3)),
+        ]);
+    try {
+      look(8.4);
+      walked.update(camera, 0);
+      draw(walked);
+      for (let z = 8.4; z > -11.6; z -= 0.21) {
+        look(z);
+        walked.update(camera, 0, true);
+        draw(walked, true);
+      }
+      look(-11.6);
+      walked.update(camera, 0);
+      draw(walked);
+      fresh.update(camera, 0);
+      draw(fresh);
+      expect(drawn(walked)).toEqual(drawn(fresh));
+    } finally {
+      walked.dispose();
+      fresh.dispose();
+    }
+  }, 20_000);
+  it("thins a shrub out past 14 m and restores it within 12 m", async () => {
+    const sprays = await loadSprays();
+    const green = createFoliageRenderer({
+      family: "green",
+      roots: [(await loadTrees())[3]],
+      sprays,
+      highTier: true,
+      legacy: false,
+    });
+    const batch = green.group.getObjectByName("woodland-indexed") as THREE.Mesh;
+    const indices = (level: number) =>
+      (sprays.getObjectByName(`Azalea_Spray_${level}`) as THREE.Mesh).geometry
+        .index!.count;
+    // A narrow view straight down isolates one azalea from the trees around it.
+    const camera = new THREE.PerspectiveCamera(2, 1, 0.1, 30);
+    try {
+      for (const [height, level] of [
+        [16, 1],
+        [13.8, 1],
+        [11, 0],
+        [13.8, 0],
+        [16, 1],
+      ]) {
+        camera.position.set(5.747, 0.251 + height, -53.014);
+        camera.lookAt(5.747, 0.251, -53.014);
+        green.update(camera, 0);
+        expect(batch.geometry.drawRange.count).toBe(indices(level));
+      }
+    } finally {
+      green.dispose();
+    }
+  });
   it("keeps hysteresis on both sides of each transition", () => {
     for (const [family, enter, exit, level] of [
       ["green", 38, 42, 0],
@@ -347,15 +756,18 @@ describe("corridor foliage GLBs", () => {
       expect(crownLod(family, exit + 0.1, level)).toBe(level + 1);
     }
   });
-  it.each(["desktop", "mobile", "eco"])(
+  it.each(["desktop", "mobile", "landscape phone", "eco"])(
     "renders the %s corridor in both directions",
     async (mode) => {
-      const highTier = mode !== "mobile" && mode !== "eco";
+      const highTier = mode === "desktop";
+      const landscape = mode === "landscape phone";
       const portrait = mode === "mobile";
       const roots = await loadTrees();
+      const sprays = await loadSprays();
       const sakura = createFoliageRenderer({
         family: "sakura",
         roots: roots.slice(0, 3),
+        sprays,
         highTier,
         legacy: false,
         castShadow: highTier,
@@ -363,6 +775,7 @@ describe("corridor foliage GLBs", () => {
       const green = createFoliageRenderer({
         family: "green",
         roots: [roots[3]],
+        sprays,
         highTier,
         legacy: false,
       });
@@ -370,24 +783,42 @@ describe("corridor foliage GLBs", () => {
       let calls = 0;
       const camera = new THREE.PerspectiveCamera(
         portrait ? 58 : 52,
-        portrait ? 360 / 800 : highTier ? 1917 / 971 : 1280 / 800,
+        portrait
+          ? 360 / 800
+          : landscape
+            ? 915 / 412
+            : highTier
+              ? 1917 / 971
+              : 1280 / 800,
         0.1,
         250,
       );
       try {
-        for (const sign of [-1, 1])
+        // A walk also selects the foliage one step ahead and behind.
+        for (const [sign, moving] of [
+          [-1, false],
+          [1, false],
+          [-1, true],
+          [1, true],
+        ] as const)
           for (let k = 0; k <= 130; k++) {
+            if (moving && !landscape) break;
             const z = sign === -1 ? 8.4 - k : -121.6 + k;
             camera.position.set(0, portrait ? 1.66 : 1.6, z);
             camera.lookAt(
               0,
-              portrait ? 1.88 : 2.4,
+              portrait ? 1.88 : landscape ? resolveDesktopLookY(412) : 2.4,
               z + sign * (portrait ? 22.4 : 24),
             );
             let triangles = 0;
             let draws = 0;
             for (const renderer of [sakura, green]) {
-              renderer.update(camera, k === 60 ? 1 : 0);
+              renderer.update(
+                camera,
+                k === 60 ? 1 : 0,
+                moving,
+                landscape ? foliageDetail(412) : 1,
+              );
               renderer.group.traverseVisible((obj) => {
                 if (!(obj instanceof THREE.Mesh)) return;
                 const instances =
@@ -428,7 +859,14 @@ describe("corridor foliage GLBs", () => {
         expect(calls).toBeLessThanOrEqual(highTier ? 13 : 2);
         // Leave room for the rest of the scene, including arrival shadow bakes.
         expect(peak).toBeLessThanOrEqual(
-          portrait ? 220000 : highTier ? 310000 : 280000,
+          portrait
+            ? 220000
+            : landscape
+              ? // Gates, lanterns, hall and terrain take 102,110 of the 275,000.
+                165000
+              : highTier
+                ? 310000
+                : 280000,
         );
         expect(sakura.assignments["sakura-r-0"]).toBe("Sakura_VariantA");
         expect(sakura.assignments["sakura-l-0"]).toBe("Sakura_VariantB");
@@ -474,6 +912,26 @@ describe("resolveAtmosphereTarget", () => {
     expect(computeLanternGlow(0.5)).toBeGreaterThan(0);
     expect(computeLanternGlow(0.5)).toBeLessThan(1);
     expect(computeLanternGlow(1)).toBe(1);
+  });
+});
+
+describe("lights that follow the walk", () => {
+  it("keeps the shadow map over the visible path between all stops", () => {
+    for (let eye = 8.4; eye >= -81.6; eye -= 0.5) {
+      const focus = shadowFocusZ(eye);
+      // The sun frustum reaches 18 m either way. The camera looks towards -z.
+      expect(focus + 18).toBeGreaterThan(eye);
+      expect(focus - 18).toBeLessThan(eye - 25);
+    }
+  });
+  it("matches the composed lighting at every gate from either direction", () => {
+    for (const gate of TORII_GATES) {
+      const stop = gate.z + 8.4;
+      for (const eye of [stop - 0.4, stop, stop + 0.4]) {
+        expect(shadowFocusZ(eye)).toBeCloseTo(gate.z - 2);
+        expect(lanternPairZ(eye)).toBeCloseTo(gate.z + 1.65);
+      }
+    }
   });
 });
 
@@ -918,8 +1376,8 @@ describe("Torii scene offline, Environment, and invalidation hygiene", () => {
     expect(source).toMatch(/documentHidden\?:\s*boolean/);
   });
 
-  it("preloads all 10 rendered corridor models and disables Draco and Meshopt decoders everywhere in ToriiCorridorScene", () => {
-    expect(RENDERED_TORII_MODEL_PATHS).toHaveLength(10);
+  it("preloads all 11 rendered corridor models and disables Draco and Meshopt decoders everywhere in ToriiCorridorScene", () => {
+    expect(RENDERED_TORII_MODEL_PATHS).toHaveLength(11);
     for (const path of RENDERED_TORII_MODEL_PATHS) {
       expect(path).toMatch(/\.glb$/);
     }
@@ -929,7 +1387,7 @@ describe("Torii scene offline, Environment, and invalidation hygiene", () => {
       .mockImplementation(() => {});
     try {
       preloadToriiModels();
-      expect(preloadSpy).toHaveBeenCalledTimes(10);
+      expect(preloadSpy).toHaveBeenCalledTimes(11);
       for (const modelPath of RENDERED_TORII_MODEL_PATHS) {
         expect(preloadSpy).toHaveBeenCalledWith(modelPath, false, false);
       }
@@ -947,44 +1405,89 @@ describe("Torii scene offline, Environment, and invalidation hygiene", () => {
   });
 });
 
-describe("gate-relative sakura sorting and mobile stone texture clamping", () => {
-  it("sorts sakura trees closest to the active gate so farTrees=false retains trees near Gate 7 (z=-60) instead of z=0", () => {
-    const gateZ = -60;
-    const sorted = sortSakuraTransformsByGateZ(gateZ);
-    const retained = sorted.slice(0, NEAR_SAKURA_COUNT);
-    const culled = sorted.slice(NEAR_SAKURA_COUNT);
-
-    expect(retained.length).toBe(NEAR_SAKURA_COUNT);
-    expect(retained.length).toBeGreaterThan(0);
-
-    // Distances must be monotonically non-decreasing from gateZ = -60.
-    for (let i = 1; i < sorted.length; i += 1) {
-      expect(Math.abs(sorted[i].position[2] - gateZ)).toBeGreaterThanOrEqual(
-        Math.abs(sorted[i - 1].position[2] - gateZ),
+describe("loading alongside the models", () => {
+  it("requests stone, ground and sky at once and hands the scene the same sky", async () => {
+    const urls: string[] = [];
+    const images = vi
+      .spyOn(useTexture, "preload")
+      .mockImplementation((list) => {
+        urls.push(...list);
+      });
+    const skies = vi
+      .spyOn(RGBELoader.prototype, "load")
+      .mockImplementation((url, onLoad) => {
+        urls.push(url as string);
+        const texture = new THREE.DataTexture();
+        onLoad?.(texture, {});
+        return texture;
+      });
+    try {
+      preloadToriiTextures("stone-1k", "night");
+      expect(urls.sort()).toEqual(
+        [
+          ...Object.values(ASSETS_3D.textures["stone-1k"]),
+          ...ASSETS_3D.textures.ground,
+          ASSETS_3D.env.night,
+        ].sort(),
       );
+      await loadEnvironment("night");
+      expect(skies).toHaveBeenCalledTimes(1);
+      // The scene disposes the source after filtering it, so a revisit loads again.
+      await loadEnvironment("night");
+      expect(skies).toHaveBeenCalledTimes(2);
+    } finally {
+      images.mockRestore();
+      skies.mockRestore();
     }
-
-    // All retained trees should be clustered around z = -60, not near z = 0.
-    const maxRetainedDist = Math.max(
-      ...retained.map((t) => Math.abs(t.position[2] - gateZ)),
-    );
-    const minCulledDist = Math.min(
-      ...culled.map((t) => Math.abs(t.position[2] - gateZ)),
-    );
-    expect(maxRetainedDist).toBeLessThanOrEqual(minCulledDist);
-    expect(retained.every((t) => t.position[2] < -30)).toBe(true);
-    expect(retained.some((t) => Math.abs(t.position[2] - gateZ) < 10)).toBe(
-      true,
-    );
-
-    expect(
-      countNearSakuraTransforms(sortSakuraTransformsByGateZ(-60), -60),
-    ).toBe(12);
-    expect(countNearSakuraTransforms(sortSakuraTransformsByGateZ(0), 0)).toBe(
-      6,
-    );
   });
 
+  it("asks again when the preload already failed before the scene mounts", async () => {
+    const skies = vi
+      .spyOn(RGBELoader.prototype, "load")
+      .mockImplementationOnce((_url, _onLoad, _progress, onError) => {
+        onError?.(new Error("offline"));
+        return new THREE.DataTexture();
+      })
+      .mockImplementationOnce((_url, onLoad) => {
+        const texture = new THREE.DataTexture();
+        onLoad?.(texture, {});
+        return texture;
+      });
+    try {
+      preloadEnvironment("morning");
+      await new Promise((resolve) => setTimeout(resolve));
+      await expect(loadEnvironment("morning")).resolves.toBeInstanceOf(
+        THREE.DataTexture,
+      );
+    } finally {
+      skies.mockRestore();
+    }
+  });
+
+  it("retries a sky whose load failed", async () => {
+    const skies = vi
+      .spyOn(RGBELoader.prototype, "load")
+      .mockImplementationOnce((_url, _onLoad, _progress, onError) => {
+        onError?.(new Error("offline"));
+        return new THREE.DataTexture();
+      })
+      .mockImplementationOnce((_url, onLoad) => {
+        const texture = new THREE.DataTexture();
+        onLoad?.(texture, {});
+        return texture;
+      });
+    try {
+      await expect(loadEnvironment("morning")).rejects.toThrow("offline");
+      await expect(loadEnvironment("morning")).resolves.toBeInstanceOf(
+        THREE.DataTexture,
+      );
+    } finally {
+      skies.mockRestore();
+    }
+  });
+});
+
+describe("mobile stone texture clamping", () => {
   it("clamps stone textures to stone-1k when VITE_ASSET_TIER is mobile even if budget requests stone-2k", () => {
     vi.stubEnv("VITE_ASSET_TIER", "mobile");
     try {
@@ -1003,7 +1506,7 @@ describe("gate-relative sakura sorting and mobile stone texture clamping", () =>
     }
   });
 
-  it("clearStoneTextureCache evicts rejected ordered stone-texture triplets so retry succeeds", async () => {
+  it("clearStoneTextureCache evicts a rejected stone texture so retry succeeds", async () => {
     const readUseLoader = async <T,>(read: () => T): Promise<T> => {
       for (;;) {
         try {
@@ -1038,26 +1541,26 @@ describe("gate-relative sakura sorting and mobile stone texture clamping", () =>
 
     try {
       for (const tier of ["stone-1k", "stone-2k"] as const) {
-        const triplet = getStoneTextureTriplet(tier);
+        const paths = getStoneTexturePaths(tier);
         clearStoneTextureCache([tier]);
 
         shouldFail = true;
         await expect(
-          readUseLoader(() => useLoader(THREE.TextureLoader, triplet)),
+          readUseLoader(() => useLoader(THREE.TextureLoader, paths)),
         ).rejects.toThrow(/Could not load/);
 
-        // Even after connectivity returns, R3F retains the rejected triplet until cleared.
+        // Even after connectivity returns, R3F retains the rejection until cleared.
         shouldFail = false;
         await expect(
-          readUseLoader(() => useLoader(THREE.TextureLoader, triplet)),
+          readUseLoader(() => useLoader(THREE.TextureLoader, paths)),
         ).rejects.toThrow(/Could not load/);
 
-        // Evicting the ordered triplet allows the retry to resolve cleanly.
+        // Evicting it allows the retry to resolve cleanly.
         clearStoneTextureCache();
         const textures = await readUseLoader(() =>
-          useLoader(THREE.TextureLoader, triplet),
+          useLoader(THREE.TextureLoader, paths),
         );
-        expect(textures).toHaveLength(3);
+        expect(textures).toHaveLength(1);
         expect(textures.every((t) => t instanceof THREE.Texture)).toBe(true);
       }
     } finally {
@@ -1316,15 +1819,15 @@ describe("gate-relative sakura sorting and mobile stone texture clamping", () =>
       clearToriiLoaderCaches();
       resetToriiLoaderRecoveryForTest();
 
-      // Finish initial load of all 4 GLBs + active stone-1k triplet.
+      // Finish initial load of all 4 GLBs + active stone-1k texture.
       preloadToriiModels();
       await Promise.all(
         RENDERED_TORII_MODEL_PATHS.map((modelPath) =>
           readUseLoader(() => useGLTF(modelPath, false, false)),
         ),
       );
-      const activeTriplet = getStoneTextureTriplet("stone-1k");
-      await readUseLoader(() => useLoader(THREE.TextureLoader, activeTriplet));
+      const activePaths = getStoneTexturePaths("stone-1k");
+      await readUseLoader(() => useLoader(THREE.TextureLoader, activePaths));
       markToriiSceneAssetsReady();
 
       gltfLoadSpy.mockClear();
@@ -1335,13 +1838,13 @@ describe("gate-relative sakura sorting and mobile stone texture clamping", () =>
       expect(recoverToriiLoaderCachesIfNeeded()).toBe(false);
       clearStoneTextureCache(["stone-2k"]);
 
-      // Re-reading all 4 GLBs and active stone-1k triplet must hit cache with 0 new loader calls.
+      // Re-reading all 4 GLBs and active stone-1k texture must hit cache with 0 new loader calls.
       await Promise.all(
         RENDERED_TORII_MODEL_PATHS.map((modelPath) =>
           readUseLoader(() => useGLTF(modelPath, false, false)),
         ),
       );
-      await readUseLoader(() => useLoader(THREE.TextureLoader, activeTriplet));
+      await readUseLoader(() => useLoader(THREE.TextureLoader, activePaths));
 
       expect(gltfLoadSpy).toHaveBeenCalledTimes(0);
       expect(texLoadSpy).toHaveBeenCalledTimes(0);

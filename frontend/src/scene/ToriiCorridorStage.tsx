@@ -47,6 +47,8 @@ export interface ToriiCorridorStageProps {
   onNavigateToGate?: (to: string) => void;
 }
 
+const PAGE_SELECTOR = 'main [data-ocid$=".page"]';
+const PAGE_WAIT_MS = 4_000;
 const MOBILE_QUERY = "(max-width: 767px), (pointer: coarse)";
 
 export const ASSETS_3D_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -244,9 +246,14 @@ export function ToriiCorridorStage({
       }
     };
 
+    // Building the scene blocks a slow phone for seconds, so let the page show first.
+    const deadline = Date.now() + PAGE_WAIT_MS;
     const scheduleAfterPaint = () => {
       if (cancelled) return;
-      timerId = setTimeout(markHydrated, 120);
+      const ready =
+        document.querySelector(PAGE_SELECTOR) !== null ||
+        Date.now() >= deadline;
+      timerId = setTimeout(ready ? markHydrated : scheduleAfterPaint, 120);
     };
 
     if (typeof window.requestAnimationFrame === "function") {

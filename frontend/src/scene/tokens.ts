@@ -85,18 +85,18 @@ export interface ToriiScenePalette {
 
 export const TORII_SCENE_PALETTE = {
   morning: {
-    skyZenith: "#4E92DF",
-    skyHorizon: "#D8ECF9",
+    skyZenith: "#3D8DDA",
+    skyHorizon: "#D3ECF7",
     sunTint: "#FFF2DA",
     vermilion: "#C83A1A",
     blackCap: "#1B1B1F",
     sakuraBlossom: "#F7C6D0",
     stone: "#9E9A93",
-    fogTint: "#DCEAF5",
+    fogTint: "#CDE6EE",
   },
   night: {
     skyZenith: "#080E22",
-    skyHorizon: "#1B294E",
+    skyHorizon: "#0E1A42",
     moonlightTint: "#B4CCF0",
     lanternAmber: "#FFB85C",
     fogTint: "#111A34",

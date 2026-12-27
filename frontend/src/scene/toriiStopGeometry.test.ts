@@ -688,6 +688,7 @@ describe("Torii 10-gate pre-gate stop invariants & 100-pair transition matrix", 
     // Must preserve Z progress, journeyId, and crossedGates while immediately adopting standard lookY.
     expect(walker.isMoving()).toBe(true);
     expect(walker.getPositionZ()).toBeCloseTo(zBeforeResize, 6);
+    expect(camera.position.z).toBeCloseTo(zBeforeResize, 6);
     expect(walker.getJourneyId()).toBe(2);
     expect(walker.getCrossedGates()).toEqual(crossedBeforeResize);
     expect(cameraProxyRef.current.lookY).toBe(resolveDesktopLookY(967));

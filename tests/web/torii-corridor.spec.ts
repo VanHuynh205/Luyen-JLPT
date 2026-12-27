@@ -936,6 +936,74 @@ test("release Content-Security-Policy header runs WebGL2 Torii corridor with zer
   expect(pageErrors).toEqual([]);
 });
 
+test("shows the page before it starts building the 3D scene", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as Window & { __order?: string[] }).__order = seen;
+    new MutationObserver(() => {
+      for (const id of ["torii.canvas", "home.page"])
+        if (
+          !seen.includes(id) &&
+          document.querySelector(`[data-ocid="${id}"]`) !== null
+        )
+          seen.push(id);
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto("/");
+  await waitForToriiReady(page);
+  expect(
+    await page.evaluate(
+      () => (window as Window & { __order?: string[] }).__order,
+    ),
+  ).toEqual(["home.page", "torii.canvas"]);
+});
+
+test("the frame a study page rests on is complete", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("jlpt:corridorQuality", "high");
+    const win = window as Window & { __draws?: number };
+    win.__draws = 0;
+    const { prototype } = WebGL2RenderingContext;
+    const { drawElements } = prototype;
+    prototype.drawElements = function (...args) {
+      win.__draws = (win.__draws ?? 0) + 1;
+      return drawElements.apply(this, args);
+    };
+  });
+  const draws = () =>
+    page.evaluate(() => (window as Window & { __draws?: number }).__draws ?? 0);
+  await page.goto("/");
+  await waitForToriiReady(page);
+  await page.evaluate(() => {
+    const garden = (
+      window as Window & {
+        __toriiSpringGarden?: { set(patch: Record<string, number>): void };
+      }
+    ).__toriiSpringGarden;
+    garden?.set({ windTimeOverride: 3, petalDensity: 0 });
+  });
+  const start = (await readTelemetry(page))?.cameraZ;
+  await page.locator('[data-ocid="nav.vocabulary.link"]').click();
+  await waitForCameraSettled(page, { fromZ: start });
+  // Sky, stone and theme changes can still request single frames on arrival.
+  await page.waitForTimeout(4_000);
+  const before = await draws();
+
+  await page.addStyleTag({
+    content:
+      "body *{visibility:hidden!important}[data-ocid='torii.canvas'] canvas{visibility:visible!important}",
+  });
+  const rested = await page.screenshot();
+  await page.evaluate(() =>
+    window.dispatchEvent(new CustomEvent("torii:inspect", { detail: null })),
+  );
+  await expect.poll(draws, { timeout: 15_000 }).toBeGreaterThan(before);
+  await page.waitForTimeout(1_000);
+  expect((await page.screenshot()).equals(rested)).toBe(true);
+});
+
 test("@media print hides .torii-stage-root", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator('[data-ocid="torii.stage"]')).toBeAttached();

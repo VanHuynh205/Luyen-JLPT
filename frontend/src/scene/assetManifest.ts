@@ -2,8 +2,6 @@ export type StoneTextureTier = "stone-1k" | "stone-2k";
 
 export interface StoneTextureSet {
   readonly diffuse: string;
-  readonly normal: string;
-  readonly roughness: string;
 }
 
 export const ASSETS_3D = {
@@ -16,24 +14,17 @@ export const ASSETS_3D = {
     shrineFenceLod0: "/assets/3d/models/shrine-fence-lod0.glb",
     shrineLandscapeLod0: "/assets/3d/models/shrine-landscape-lod0.glb",
     shrineWoodlandLod0: "/assets/3d/models/shrine-woodland-lod0.glb",
+    foliageSprays: "/assets/3d/models/foliage-sprays.glb",
     springGarden: "/assets/3d/models/spring-garden.glb",
     shrineHaiden: "/assets/3d/models/shrine-haiden.glb",
   },
   textures: {
-    ground: [
-      "/assets/3d/textures/leafy-grass.jpg",
-      "/assets/3d/textures/leafy-surface.jpg",
-      "/assets/3d/textures/moss-fibers.jpg",
-    ],
+    ground: ["/assets/3d/textures/leafy-grass.jpg"],
     "stone-1k": {
       diffuse: "/assets/3d/textures/stone-1k/stone_diff.jpg",
-      normal: "/assets/3d/textures/stone-1k/stone_nor.jpg",
-      roughness: "/assets/3d/textures/stone-1k/stone_rough.jpg",
     },
     "stone-2k": {
       diffuse: "/assets/3d/textures/stone-2k/stone_diff.jpg",
-      normal: "/assets/3d/textures/stone-2k/stone_nor.jpg",
-      roughness: "/assets/3d/textures/stone-2k/stone_rough.jpg",
     },
   },
   env: {
@@ -58,6 +49,7 @@ export const RENDERED_TORII_MODEL_PATHS = [
   ASSETS_3D.models.shrineFenceLod0,
   ASSETS_3D.models.shrineLandscapeLod0,
   ASSETS_3D.models.shrineWoodlandLod0,
+  ASSETS_3D.models.foliageSprays,
   ASSETS_3D.models.springGarden,
   ASSETS_3D.models.shrineHaiden,
 ] as const;

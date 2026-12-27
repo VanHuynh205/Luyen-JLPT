@@ -27,6 +27,7 @@ import {
   ToriiCorridorScene,
   clearStoneTextureCache,
   markToriiLoaderCacheDirty,
+  preloadToriiTextures,
   recoverToriiLoaderCachesIfNeeded,
 } from "./ToriiCorridorScene";
 import { type StoneTextureTier, getStoneTextureTier } from "./assetManifest";
@@ -37,11 +38,9 @@ import type {
 } from "./corridorTypes";
 import { TORII_SCENE_PALETTE } from "./tokens";
 import {
-  ActivePerfWindowTracker,
+  ScenePerfMonitor,
   ToriiTelemetryRecorder,
   clearToriiTelemetry,
-  computePerfWindowSlots,
-  computeWindowFpsFromFrames,
 } from "./toriiTelemetry";
 
 extend(THREE as unknown as Catalogue);
@@ -57,7 +56,8 @@ export function corridorDpr(
   const name = info && context.getParameter(info.UNMASKED_RENDERER_WEBGL);
   return name &&
     /swiftshader|llvmpipe|softpipe|microsoft basic render driver/i.test(name)
-    ? Math.min(1, Math.sqrt((384 * 240) / pixels))
+    ? // Always below 1, which is how the scene knows a software renderer.
+      Math.min(0.99, Math.sqrt((384 * 240) / pixels))
     : requested;
 }
 
@@ -136,9 +136,7 @@ export function ToriiCorridorCanvas({
   const [documentHidden, setDocumentHidden] = useState<boolean>(() =>
     typeof document !== "undefined" ? document.hidden : false,
   );
-  const perfTrackerRef = useRef<ActivePerfWindowTracker>(
-    new ActivePerfWindowTracker(),
-  );
+  const perfMonitorRef = useRef(new ScenePerfMonitor());
   const maxDpr = budget.dpr[1];
   const effectiveTextureTier = getStoneTextureTier(
     budget.textureTier === "stone-1k",
@@ -155,11 +153,11 @@ export function ToriiCorridorCanvas({
     prevEffectiveTextureTierRef.current = effectiveTextureTier;
     pendingTextureTierRef.current = effectiveTextureTier;
   }
-  const qualityConfigKey = `${qualityPreference}:${budget.tier}:${budget.farTrees}:${budget.petals}:${budget.dynamicShadows}:${budget.secondaryShadows}:${effectiveTextureTier}:${maxDpr}`;
+  const qualityConfigKey = `${qualityPreference}:${budget.tier}:${budget.petals}:${budget.dynamicShadows}:${budget.secondaryShadows}:${effectiveTextureTier}:${maxDpr}`;
   const prevQualityConfigKeyRef = useRef(qualityConfigKey);
   if (prevQualityConfigKeyRef.current !== qualityConfigKey) {
     prevQualityConfigKeyRef.current = qualityConfigKey;
-    perfTrackerRef.current.reset();
+    perfMonitorRef.current.reset();
   }
 
   const telemetryRecorder = useMemo(() => new ToriiTelemetryRecorder(), []);
@@ -175,8 +173,13 @@ export function ToriiCorridorCanvas({
     };
   }, []);
 
-  const handleActiveRenderingChange = useCallback((_active: boolean) => {
+  const handleActiveRenderingChange = useCallback((active: boolean) => {
     // Active-window gating uses activeRenderingRef directly without re-rendering Canvas.
+    if (!active) perfMonitorRef.current.sleep();
+  }, []);
+
+  const handleCameraMoving = useCallback((moving: boolean) => {
+    perfMonitorRef.current.setMoving(moving);
   }, []);
 
   useEffect(() => {
@@ -238,8 +241,8 @@ export function ToriiCorridorCanvas({
     ({ gl, scene, camera }: RootState) => {
       gl.toneMapping = THREE.ACESFilmicToneMapping;
       gl.toneMappingExposure = SPRING_DAYLIGHT_LIGHTING.toneMappingExposure;
-      // All shadow casters (gates, lanterns, sakura trees) are static per gate:
-      // bake the directional shadow map on gate/budget changes instead of every petal frame.
+      // All shadow casters are static: bake the shadow map when the sun frustum steps
+      // along the walk or the budget changes instead of every petal frame.
       gl.shadowMap.autoUpdate = false;
       gl.shadowMap.needsUpdate = true;
       if (gl.extensions.has("KHR_parallel_shader_compile")) {
@@ -278,17 +281,17 @@ export function ToriiCorridorCanvas({
       ) {
         return;
       }
-      const windowFps = computeWindowFpsFromFrames(api.frames, api.fps);
-      const slots = computePerfWindowSlots(api.frames, windowFps, 250);
-      for (let i = 0; i < slots; i += 1) {
-        if (perfTrackerRef.current.recordWindow(windowFps)) {
-          perfTrackerRef.current.reset();
-          onStepDownQuality();
-          break;
-        }
-      }
+      const walking = telemetryRecorder.getSnapshot().travelPhase !== "idle";
+      if (perfMonitorRef.current.record(api, walking, budget.petals))
+        onStepDownQuality();
     },
-    [qualityPreference, examLocked, onStepDownQuality],
+    [
+      qualityPreference,
+      examLocked,
+      onStepDownQuality,
+      telemetryRecorder,
+      budget.petals,
+    ],
   );
 
   const handleTransitionFade = useCallback((opacity: number) => {
@@ -328,6 +331,8 @@ export function ToriiCorridorCanvas({
   }, [onAssetError, onContextLost]);
 
   const isNight = resolveAtmosphereTarget(target.gateIndex, theme) === 1;
+  const isNightRef = useRef(isNight);
+  isNightRef.current = isNight;
   const monitorEnabled =
     qualityPreference === "auto" && !examLocked && !documentHidden;
 
@@ -358,6 +363,7 @@ export function ToriiCorridorCanvas({
               telemetryRecorder={telemetryRecorder}
               activeRenderingRef={activeRenderingRef}
               onActiveRenderingChange={handleActiveRenderingChange}
+              onCameraMoving={handleCameraMoving}
               onReady={handleSceneReady}
               onStoneTierLoaded={handleStoneTierLoaded}
               onAssetLoaded={onAssetLoaded}
@@ -382,6 +388,7 @@ export function ToriiCorridorCanvas({
       lastNavigationAtMs,
       telemetryRecorder,
       handleActiveRenderingChange,
+      handleCameraMoving,
       handleSceneReady,
       handleStoneTierLoaded,
       onAssetLoaded,
@@ -432,6 +439,10 @@ export function ToriiCorridorCanvas({
       rendererRef.current = renderer;
       mountedCanvasRef.current = canvas;
       recoverToriiLoaderCachesIfNeeded();
+      preloadToriiTextures(
+        effectiveTextureTierRef.current,
+        isNightRef.current ? "night" : "morning",
+      );
       rootRef.current = createRoot(canvas);
     }
 

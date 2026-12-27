@@ -12,11 +12,13 @@ import {
   useState,
 } from "react";
 import * as THREE from "three";
+import { ConvexHull } from "three/examples/jsm/math/ConvexHull.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SakuraPetals, TORII_PETALS_PAUSE_EVENT } from "./SakuraPetals";
 import {
   EXAM_GATE_INDEX,
   ToriiAtmosphere,
+  preloadEnvironment,
   resolveAtmosphereTarget,
 } from "./ToriiAtmosphere";
 import {
@@ -32,12 +34,17 @@ import {
   DESKTOP_LOOK_AHEAD_M,
   DESKTOP_LOOK_Y,
   ENTRANCE_OFFSET_Z,
+  HOME_LEAN_M,
   computeRestingPose,
   createViewportProfile,
   planCameraTransition,
+  scrollApproach,
 } from "./cameraRig";
 import { TORII_GATES } from "./corridorMap";
-import { syncCorridorJourneyProgress } from "./corridorRouteStore";
+import {
+  getCorridorRouteSnapshot,
+  syncCorridorJourneyProgress,
+} from "./corridorRouteStore";
 import type {
   CorridorRouteTarget,
   QualityBudget,
@@ -68,8 +75,14 @@ import {
 import {
   buildGardenBatch,
   gardenLookupGLSL,
+  gardenPaletteGLSL,
   gardenVertexGLSL,
 } from "./springGardenBatch";
+import {
+  PAVING_REPEAT,
+  type SurfaceKind,
+  stylizeSurface,
+} from "./stylizedSurface";
 import { TORII_SCENE_PALETTE } from "./tokens";
 import type {
   RecordFrameInput,
@@ -78,11 +91,11 @@ import type {
 import {
   createContactShadowTexture,
   createHengakuAtlasTexture,
-  createKomorebiShadowTexture,
   disposeToriiTextures,
   getHengakuTileUv,
 } from "./toriiTextures";
 
+import { paintSprays, swapSprays } from "./foliageSprays";
 import {
   type SpringSettings,
   type SpringUniforms,
@@ -92,6 +105,7 @@ import {
   springWindGLSL,
   useSpringGardenControls,
 } from "./springWind";
+import { createViewStep } from "./viewStep";
 
 const SpringPostProcessing = lazy(() => import("./SpringPostProcessing"));
 
@@ -157,6 +171,14 @@ export function slowIdleFrames(
   return inTransit || dpr >= 1 || delta < 0.125 || previous >= 3
     ? 0
     : previous + 1;
+}
+
+const STUDY_SETTLE_SEC = 2;
+const AMBIENT_FRAME_MS = 27;
+
+/** Wait before the next frame of wind and petals, or null to let the scene sleep. */
+export function ambientFrameDelay(home: boolean, stillSec: number) {
+  return home || stillSec < STUDY_SETTLE_SEC ? AMBIENT_FRAME_MS : null;
 }
 
 export interface CameraTweenHandle {
@@ -246,7 +268,7 @@ export function estimateSceneDrawCalls(
   let calls = 1; // ToriiAtmosphere sky dome
 
   if (budget.stonePath) {
-    calls += 3; // stone path, komorebi overlay and shared rock/Haiden pass
+    calls += 2; // stone path and shared rock/Haiden pass
     calls +=
       glbBucketCounts.shrineLandscape !== undefined
         ? resolveBucketDrawCalls(glbBucketCounts.shrineLandscape)
@@ -258,9 +280,9 @@ export function estimateSceneDrawCalls(
   }
 
   if (budget.nearGate) {
-    calls += resolveBucketDrawCalls(glbBucketCounts.toriiGate); // all 13 Torii gates (1 merged instanced batch)
+    calls += resolveBucketDrawCalls(glbBucketCounts.toriiGate); // all 10 Torii gates (1 merged instanced batch)
     calls += 1; // merged HengakuPlaques (all 10 gates front + back)
-    calls += resolveBucketDrawCalls(glbBucketCounts.stoneLantern); // all 26 stone lanterns (opaque granite + emissive shoji)
+    calls += resolveBucketDrawCalls(glbBucketCounts.stoneLantern); // all 22 stone lanterns (opaque granite + emissive shoji)
     calls += 1; // Packed spring groundcover, including night. Glow shares the contact pass.
     calls += resolveBucketDrawCalls(glbBucketCounts.shrineFence); // all 24 shrine fences (1 merged instanced batch)
     // One indexed pass per atlas. Desktop adds four blossom, three
@@ -290,17 +312,25 @@ export function preloadToriiModels(): void {
   }
 }
 
+/** Suspense would otherwise request these only after every model has arrived. */
+export function preloadToriiTextures(
+  tier: StoneTextureTier,
+  envKey: "morning" | "night",
+): void {
+  // The cache is keyed on the whole list, as in the matching useTexture calls.
+  useTexture.preload(getStoneTexturePaths(tier));
+  useTexture.preload([...ASSETS_3D.textures.ground]);
+  preloadEnvironment(envKey);
+}
+
 export function resolveEffectiveStoneTextureTier(
   textureTier: QualityBudget["textureTier"],
 ): StoneTextureTier {
   return getStoneTextureTier(textureTier === "stone-1k");
 }
 
-export function getStoneTextureTriplet(
-  tier: StoneTextureTier,
-): [string, string, string] {
-  const textures = ASSETS_3D.textures[tier];
-  return [textures.diffuse, textures.normal, textures.roughness];
+export function getStoneTexturePaths(tier: StoneTextureTier): [string] {
+  return [ASSETS_3D.textures[tier].diffuse];
 }
 
 export function clearStoneTextureCache(
@@ -308,7 +338,7 @@ export function clearStoneTextureCache(
 ): void {
   for (const tier of tiers) {
     try {
-      useTexture.clear(getStoneTextureTriplet(tier));
+      useTexture.clear(getStoneTexturePaths(tier));
     } catch {
       // Ignore if useTexture.clear is unavailable or unmocked in unit tests.
     }
@@ -390,6 +420,7 @@ export interface ToriiCorridorSceneProps {
   telemetryRecorder?: ToriiTelemetryRecorder | null;
   activeRenderingRef?: MutableRefObject<boolean>;
   onActiveRenderingChange?: (active: boolean) => void;
+  onCameraMoving?: (moving: boolean) => void;
   onReady?: () => void;
   onStoneTierLoaded?: (tier: StoneTextureTier) => void;
   onAssetLoaded?: (assetKey: string) => void;
@@ -755,67 +786,6 @@ const CONTACT_SHADOW_TRANSFORMS: readonly PlacementTransform[] = [
   })),
 ];
 
-export interface PartitionedSakuraTransforms {
-  readonly nearA: readonly PlacementTransform[];
-  readonly nearB: readonly PlacementTransform[];
-  readonly far: readonly PlacementTransform[];
-}
-
-export function partitionSakuraTransforms(
-  gateZ: number,
-  radiusMeters = NEAR_SAKURA_RADIUS_M,
-): PartitionedSakuraTransforms {
-  const nearA: PlacementTransform[] = [];
-  const nearB: PlacementTransform[] = [];
-  const far: PlacementTransform[] = [];
-  const behindCutoff = Math.min(8, radiusMeters);
-  const aheadCutoff = Math.min(22, radiusMeters);
-  for (let i = 0; i < RAW_SAKURA_TRANSFORMS.length; i += 1) {
-    const t = RAW_SAKURA_TRANSFORMS[i];
-    const dz = t.position[2] - gateZ;
-    if (dz <= behindCutoff && dz >= -aheadCutoff) {
-      // Alternate Hero A & Hero B across sides & along the corridor so no adjacent pair repeats!
-      if ((i + Math.floor(i / 2)) % 2 === 0) {
-        nearA.push(t);
-      } else {
-        nearB.push(t);
-      }
-    } else {
-      far.push(t);
-    }
-  }
-  return { nearA, nearB, far };
-}
-
-export const NEAR_SAKURA_RADIUS_M = 30;
-
-export function countNearSakuraTransforms(
-  sortedTransforms: readonly PlacementTransform[],
-  gateZ: number,
-  radiusMeters = NEAR_SAKURA_RADIUS_M,
-): number {
-  let count = 0;
-  for (let i = 0; i < sortedTransforms.length; i += 1) {
-    if (Math.abs(sortedTransforms[i].position[2] - gateZ) <= radiusMeters) {
-      count += 1;
-    }
-  }
-  return count;
-}
-
-export const NEAR_SAKURA_COUNT = countNearSakuraTransforms(
-  RAW_SAKURA_TRANSFORMS,
-  0,
-);
-
-export function sortSakuraTransformsByGateZ(
-  gateZ: number,
-): readonly PlacementTransform[] {
-  return [...RAW_SAKURA_TRANSFORMS].sort(
-    (a, b) => Math.abs(a.position[2] - gateZ) - Math.abs(b.position[2] - gateZ),
-  );
-}
-
 // The same unit plane carries both contact shadows and additive pools.
 const GROUND_DECALS = [
   ...CONTACT_SHADOW_TRANSFORMS,
@@ -1046,6 +1016,7 @@ export function buildMergedGltfBuckets(
       let opaqueMaterial: THREE.MeshStandardMaterial;
       if (baseMat) {
         opaqueMaterial = baseMat.clone();
+        dropIdleMetalness(opaqueMaterial);
         opaqueMaterial.vertexColors = true;
         opaqueMaterial.color.setHex(0xffffff);
         if (opaqueMaterial.alphaTest > 0) {
@@ -1193,6 +1164,7 @@ function InstancedGltfBatch({
   name,
   onInstanceClick,
   emissiveGlowRef,
+  surface,
 }: {
   scene: THREE.Object3D;
   transforms: readonly PlacementTransform[];
@@ -1205,11 +1177,14 @@ function InstancedGltfBatch({
   name: string;
   onInstanceClick?: (instanceId: number) => void;
   emissiveGlowRef?: MutableRefObject<number>;
+  surface: SurfaceKind;
 }) {
-  const buckets = useMemo(
-    () => buildMergedGltfBuckets(scene, materialOverride),
-    [scene, materialOverride],
-  );
+  const buckets = useMemo(() => {
+    const merged = buildMergedGltfBuckets(scene, materialOverride);
+    if (merged.opaque?.material instanceof THREE.MeshStandardMaterial)
+      stylizeSurface(merged.opaque.material, surface);
+    return merged;
+  }, [scene, materialOverride, surface]);
   const opaqueMeshRef = useRef<THREE.InstancedMesh | null>(null);
   const emissiveMeshRef = useRef<THREE.InstancedMesh | null>(null);
   const shadowMeshRef = useRef<THREE.InstancedMesh | null>(null);
@@ -1236,7 +1211,7 @@ function InstancedGltfBatch({
     }
   }, [buckets, transforms]);
 
-  // Adjust rendered instance count in-place (e.g., farTrees toggle) with zero unmount.
+  // Adjust rendered instance count in-place with zero unmount.
   useEffect(() => {
     if (opaqueMeshRef.current && buckets.opaque) {
       opaqueMeshRef.current.count = activeCount;
@@ -1460,12 +1435,18 @@ function UnifiedContactShadows({
   );
 }
 
-function configurePbrAnisotropy(
+/** glTF packs metalness with roughness, so a zero factor still costs a read. */
+function dropIdleMetalness(mat: THREE.MeshStandardMaterial) {
+  if (mat.metalness === 0) mat.metalnessMap = null;
+}
+
+export function configurePbrAnisotropy(
   mat: THREE.Material,
   mapAniso: number,
   wrapRepeat = false,
 ): void {
   if (!(mat instanceof THREE.MeshStandardMaterial)) return;
+  dropIdleMetalness(mat);
   if (mat.map) {
     mat.map.anisotropy = mapAniso;
     if (wrapRepeat) {
@@ -1487,10 +1468,11 @@ function configurePbrAnisotropy(
   }
 }
 
-// The summit haze belongs to the bank and the blades rooted on it.
-const ridgeFogGLSL = /* glsl */ `
-  float ridgeFog(float x) {
-    return daylight * .82 * smoothstep(16.,46.,abs(x));
+// Grass and ground fade through the same sunlit blue-green, so far hills
+// separate into layers before the scene fog takes over.
+const hillHazeGLSL = /* glsl */ `
+  vec3 hillHaze(vec3 color, vec3 fog, float distance) {
+    return mix(color, fog*vec3(.72,.93,.80), daylight*.64*smoothstep(22.,100.,distance));
   }
 `;
 
@@ -1498,28 +1480,21 @@ function enhanceTerrainMacroMaterial(
   baseMat: THREE.MeshStandardMaterial,
   maxAniso: number,
   leafy: THREE.Texture,
-  surface: THREE.Texture,
-  mossFibers: THREE.Texture,
   daylight: THREE.Uniform<number>,
   mossMap: THREE.Uniform<THREE.DataTexture | null>,
   uniforms: SpringUniforms,
 ): THREE.MeshStandardMaterial {
   const mat = baseMat.clone();
-  configurePbrAnisotropy(mat, Math.min(4, maxAniso), true);
+  configurePbrAnisotropy(mat, Math.min(2, maxAniso), true);
   mat.vertexColors = true;
-  mat.normalScale.set(1.35, 1.35);
-  // Forest earth and damp moss are matte; replacing near-constant roughnessMap with scalar roughness
-  // saves a full-screen texture lookup per ground fragment on mobile GPUs and software WebGL.
+  // The painted meadow is matte and hidden under the blades. Its colour comes
+  // from world-space fields, so three texture reads cover every pixel.
+  mat.normalMap = null;
   mat.roughnessMap = null;
   mat.roughness = 0.92;
-  // Dual-scale macro breakup on the exact same tileable Poly Haven soil+gravel map:
-  // blends a low-mip rotated 0.19x macro sample (~10.5m patches) with crisp 2.0m micro soil/pebble grain
-  // so distant slopes never tile visibly and close-up verge detail stays sharp without slipping.
-  mat.customProgramCacheKey = () => "shrine-terrain-spring-v9";
+  mat.customProgramCacheKey = () => "shrine-terrain-meadow-v1";
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.leafy = { value: leafy };
-    shader.uniforms.mossFibers = { value: mossFibers };
-    shader.uniforms.leafSurface = { value: surface };
     shader.uniforms.daylight = daylight;
     Object.assign(shader.uniforms, uniforms);
     shader.uniforms.gardenMap = mossMap;
@@ -1531,10 +1506,9 @@ function enhanceTerrainMacroMaterial(
     shader.fragmentShader = `varying vec2 bank;
       ${courtGLSL}
       uniform sampler2D leafy;
-      uniform sampler2D leafSurface;
-      uniform sampler2D mossFibers;
       uniform float daylight;
-      ${ridgeFogGLSL}
+      ${hillHazeGLSL}
+      ${gardenPaletteGLSL}
       uniform sampler2D gardenMap;
       uniform vec4 gardenBounds;
       ${springWindGLSL}
@@ -1544,118 +1518,40 @@ function enhanceTerrainMacroMaterial(
         /* glsl */ `
       #ifdef USE_MAP
         if (inCourt(bank)) discard;
-        vec4 sampledDiffuseColor = texture2D( map, vMapUv );
-        vec2 macroUv = mat2( 0.83, -0.55, 0.55, 0.83 ) * ( vMapUv * 0.19 ) + vec2( 0.37, 0.71 );
-        vec3 macroSample = texture2D( map, macroUv, 2.0 ).rgb;
-        float macroLum = dot( macroSample, vec3( 0.299, 0.587, 0.114 ) );
-        float macroBreakup = mix( 0.74, 1.24, smoothstep( 0.14, 0.62, macroLum ) );
-        #ifdef USE_NORMALMAP
-          sampledDiffuseColor.rgb *= macroBreakup;
-        #else
-          sampledDiffuseColor.rgb *= mix(1., macroBreakup, daylight);
-        #endif
-        // UVs follow arc length across the slope. A second rotated sample
-        // breaks repeated leaf clusters across chunk boundaries.
-        float patchiness = .5 + .24*sin(dot(bank, vec2(1.61,.64)))
-          + .17*sin(dot(bank,vec2(-.75,2.27))) + .12*cos(dot(bank,vec2(4.,3.1)));
-        vec2 leafUv = vMapUv * .84;
-        vec3 litter = texture2D(leafy, leafUv).rgb;
-        vec3 turn = texture2D(leafy, mat2(.71,-.96,.96,.71)*leafUv + .27).rgb;
-        float variation = smoothstep(.18,.83,patchiness + (litter.g-.22)*.7);
-        vec3 leaf = mix(turn, litter, .22+.67*variation);
-        float foliageLight = mix(.72,1.,daylight);
-        float cover = foliageLight * smoothstep(3.57,4.15,abs(bank.x)) * (.54+.42*variation);
-        vec2 maskUV = (bank-gardenBounds.xy)/gardenBounds.zw;
-        vec2 habitat = texture2D(gardenMap,maskUV).rg;
-        float habitatWeight = smoothstep(-109.,-104.,bank.y)*(1.-smoothstep(6.,11.,bank.y));
-        float uphill = smoothstep(5.2,9.,bank.x)*(1.-smoothstep(13.,23.,bank.x));
-        cover = mix(cover,foliageLight*(.89+.10*variation),uphill);
-        // A wider world-space sample retains broken colour on the upper bank
-        // when the short blades and fine litter shrink below one pixel.
-        vec3 slopeSample = texture2D(leafy,bank*.23).rgb;
-        float slopeGrain = slopeSample.g;
-        // The broad triangles beyond the trunks have stretched atlas UVs.
-        // Blend world-space litter and low moss into those banks, retaining
-        // the approved entrance material and the bare root pockets.
-        float hill = smoothstep(6.,13.,abs(bank.x))*(1.-smoothstep(-20.,-12.,bank.y));
-        // Looking down the corridor foreshortens the outward axis of
-        // both hills. Stretch the grain along that axis in world space.
-        vec2 crossBank = vec2(bank.y + abs(bank.x)*1.12, abs(bank.x));
-        vec3 hillLeaf = texture2D(leafy,crossBank*vec2(.41,.075)).rgb;
-        float grain = texture2D(mossFibers,crossBank*vec2(.94,.17)).r;
-        leaf = mix(leaf, hillLeaf*(.68+.87*grain+.23*variation),hill);
-        macroBreakup = mix(macroBreakup,1.,hill);
-        cover = mix(cover,.98,hill);
-        leaf *= 1.+uphill*smoothstep(8.,15.,bank.x)*(.12+.48*(slopeGrain-.2));
-        cover *= 1.-.44*habitat.g*habitatWeight;
-        vec3 spring = mix(vec3(.51,.81,.45),vec3(.43,1.08,.56),variation);
-        sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, leaf * spring * macroBreakup * mix(vec3(.63,.76,.83),vec3(1.),daylight), cover);
-        float matNoise = texture2D(mossFibers,bank*2.38).r;
-        float mottling = texture2D(leafy,bank*.78).g;
-        float moss = min(1.,uMoss*foliageLight*habitatWeight*smoothstep(.12,.72,habitat.r+.27*(variation-.5)+.48*(mottling-.22)+.32*(matNoise-.34)));
-        vec3 velvet = vec3(.099,.184,.047)*(.16+1.62*matNoise+.96*mottling+.22*variation);
-        sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb,velvet,moss);
-        // Carry the short undergrowth through gaps between the tufts.
-        // Keep the litter grain, dark root pockets and the soil at the stone edge.
-        // Continue the ground material past the outermost tufts. Terrain
-        // extends to -166 m and +18 m, beyond both ends of the route.
-        float bankBed = smoothstep(3.60,3.92,abs(bank.x))*(1.-smoothstep(32.,38.,abs(bank.x)));
-        float underleaf = (.54+.58*variation+.68*mottling+.52*grain+.48*slopeGrain);
-        vec3 bed = vec3(.061,.173,.036)*underleaf*mix(1.12,.94,smoothstep(-5.,5.,bank.x));
-        // Long grazing rays can pass above several banks. Carry the tip
-        // colour and world-space grain through the far fade in either direction.
-        float distant = max(smoothstep(8.,11.,bank.y),smoothstep(20.,40.,abs(cameraPosition.z-bank.y)));
-        bed = mix(bed,vec3(.108,.238,.049)*(.48+.73*grain+.55*variation+.58*slopeGrain),distant);
-        sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb,bed,
-          .74*bankBed*daylight*(1.-.75*habitat.g)*(1.-.68*moss));
-        // The end cap rises above the paving and continues across the axis.
-        // Use world-space grass grain instead of the stretched atlas there.
-        float endHill = 1.-smoothstep(${walkwayEnd.toFixed(1)},-124.,bank.y);
-        float meadow = max(smoothstep(3.60,4.25,abs(bank.x)),endHill);
+        float side = abs(bank.x);
         float bankDistance = distance(cameraPosition.xz,bank);
-        float farBed = smoothstep(12.,29.,bankDistance)
-          * meadow * (1.-habitat.g*habitatWeight) * (1.-moss);
-        float tuft = texture2D(leafy,bank*vec2(.63,.37),-1.35).g;
-        float tips = smoothstep(.12,.52,tuft + .30*(variation-.5) + .26*(grain-.35));
-        vec3 grassBed = mix(vec3(.064,.158,.032),vec3(.23,.39,.071),tips);
-        grassBed = mix(grassBed,vec3(.144,.277,.053),.46*smoothstep(36.,58.,bankDistance));
-        grassBed *= (.82+.28*variation+.24*slopeGrain)*mix(vec3(.45,.60,.52),vec3(1.),daylight);
-        sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb,grassBed,.86*farBed);
-        float bankShade = smoothstep(4.,9.,abs(bank.x))*(1.-daylight);
-        sampledDiffuseColor.rgb *= mix(vec3(1.),vec3(.56,.78,.64),bankShade);
-        float wave = daylight*(springGust(bank)-.4)*max(cover,farBed)*(1.-moss);
-        sampledDiffuseColor.rgb *= 1.+uWave*wave;
-        diffuseColor *= sampledDiffuseColor;
+        vec3 soil = texture2D(map,vMapUv).rgb;
+        float grain = texture2D(leafy,bank*.47).g;
+        // The mask ends at 16 m. Its clamped edge would smear root pockets uphill.
+        vec2 habitat = texture2D(gardenMap,(bank-gardenBounds.xy)/gardenBounds.zw).rg
+          * (1.-smoothstep(15.,16.,side))*smoothstep(-109.,-104.,bank.y)*(1.-smoothstep(6.,11.,bank.y));
+        // Broad soft patches, with no texture axis to stretch along the slope.
+        float patches = .5 + .24*sin(dot(bank,vec2(.41,.16)))
+          + .17*sin(dot(bank,vec2(-.19,.57))) + .12*cos(dot(bank,vec2(1.,.78)));
+        // The end cap rises above the paving and continues across the axis.
+        float endHill = 1.-smoothstep(${walkwayEnd.toFixed(1)},-124.,bank.y);
+        float meadow = max(smoothstep(3.60,4.05,side),endHill)*(1.-.72*habitat.g);
+        // Shade between near tufts gives way to the tips seen at grazing angles.
+        vec3 grass = mix(gardenGround,gardenTips,smoothstep(9.,34.,bankDistance));
+        // Grazing views squeeze any pattern into streaks, so far slopes go plain.
+        float calm = 1.-.85*smoothstep(26.,62.,bankDistance);
+        grass *= (.97+.62*(patches-.5)*calm)*(.70+1.05*grain);
+        grass = mix(grass,vec3(.047,.122,.026)*(.55+1.6*grain),min(1.,.8*uMoss*habitat.r));
+        grass *= mix(vec3(.31,.43,.46),vec3(1.),daylight);
+        grass *= 1.+uWave*daylight*calm*(springGust(bank)-.4);
+        // The baked vertex colour is brown soil. Grass keeps only its shading.
+        grass *= clamp(.68+1.25*dot(vColor,vec3(.3333)),.78,1.08);
+        diffuseColor.rgb *= mix(soil*vColor,grass,meadow);
       #endif
       `,
       )
-      .replace(
-        "#include <roughnessmap_fragment>",
-        `
-      #include <roughnessmap_fragment>
-      #if defined(USE_MAP) && defined(USE_NORMALMAP_TANGENTSPACE)
-        vec3 leafProperties = texture2D(leafSurface,leafUv).rgb;
-        roughnessFactor = mix(roughnessFactor,clamp(leafProperties.b,.8,.98),cover)-.024*(uWave/.105)*wave;
-      #endif
-    `,
-      )
-      .replace(
-        "#include <normal_fragment_maps>",
-        `
-      #include <normal_fragment_maps>
-      #if defined(USE_MAP) && defined(USE_NORMALMAP_TANGENTSPACE)
-        vec2 xy = (leafProperties.rg*2.-1.)*.72;
-        normal = normalize(mix(normal,tbn*vec3(xy,sqrt(max(.01,1.-dot(xy,xy)))),cover));
-      #endif
-    `,
-      )
+      .replace("#include <color_fragment>", "")
       .replace(
         "#include <opaque_fragment>",
         `
       #if defined(USE_MAP)
         // A matte grassy bank should not mirror the moon at grazing angles.
-        float dampBank = smoothstep(4.5,9.,abs(bank.x));
-        outgoingLight -= totalSpecular*dampBank*mix(.88,.55*hill,daylight);
+        outgoingLight -= totalSpecular*.88*smoothstep(4.5,9.,side);
       #endif
       #include <opaque_fragment>
     `,
@@ -1663,10 +1559,10 @@ function enhanceTerrainMacroMaterial(
       .replace(
         "#include <fog_fragment>",
         `
-      #include <fog_fragment>
       #ifdef USE_FOG
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, ridgeFog(bank.x));
+        gl_FragColor.rgb = hillHaze(gl_FragColor.rgb, fogColor, length(vViewPosition));
       #endif
+      #include <fog_fragment>
     `,
       )}`;
   };
@@ -1722,27 +1618,26 @@ function ShrineLandscape({
   settings,
   scene,
   visible,
-  highDetail,
   compact,
   nightBlendRef,
+  cameraMovingRef,
 }: {
   scene: THREE.Object3D;
   lanternGlowRef: MutableRefObject<number>;
   visible: boolean;
-  highDetail: boolean;
   compact: boolean;
   uniforms: SpringUniforms;
   settings: SpringSettings;
   nightBlendRef: MutableRefObject<number>;
+  cameraMovingRef: MutableRefObject<boolean>;
 }) {
   const daylight = useMemo(
     () => new THREE.Uniform(1 - nightBlendRef.current),
     [nightBlendRef],
   );
   const gl = useThree((state) => state.gl);
-  const [leafy, surface, mossFibers] = useTexture([
-    ...ASSETS_3D.textures.ground,
-  ]);
+  // Request the preloaded set, since the loader caches by the whole list.
+  const [leafy] = useTexture([...ASSETS_3D.textures.ground]);
   const garden = useGLTF(ASSETS_3D.models.springGarden, false, false);
   const hall = useGLTF(ASSETS_3D.models.shrineHaiden, false, false);
   const glow = useMemo(
@@ -1762,17 +1657,14 @@ function ShrineLandscape({
     const mossMap = new THREE.Uniform<THREE.DataTexture | null>(null);
     const rootInverse = scene.matrixWorld.clone().invert();
     leafy.colorSpace = THREE.SRGBColorSpace;
-    for (const map of [leafy, surface, mossFibers]) {
-      map.wrapS = map.wrapT = THREE.RepeatWrapping;
-      map.flipY = false;
-      map.needsUpdate = true;
-    }
+    leafy.wrapS = leafy.wrapT = THREE.RepeatWrapping;
+    leafy.flipY = false;
+    leafy.needsUpdate = true;
     const maxAniso = Math.min(4, gl.capabilities?.getMaxAnisotropy?.() ?? 4);
     const result: {
       terrain: {
         geometry: THREE.BufferGeometry;
-        highMaterial: THREE.Material;
-        fastMaterial: THREE.Material;
+        material: THREE.Material;
       } | null;
       rocks: {
         geometry: THREE.BufferGeometry;
@@ -1809,43 +1701,19 @@ function ShrineLandscape({
         }
         result.rocks = { geometry: geom, material: cloned };
       } else {
-        const highMat =
-          origMat instanceof THREE.MeshStandardMaterial
-            ? enhanceTerrainMacroMaterial(
-                origMat,
-                maxAniso,
-                leafy,
-                surface,
-                mossFibers,
-                daylight,
-                mossMap,
-                uniforms,
-              )
-            : origMat.clone();
-        const fastMat =
-          origMat instanceof THREE.MeshStandardMaterial
-            ? enhanceTerrainMacroMaterial(
-                origMat,
-                2,
-                leafy,
-                surface,
-                mossFibers,
-                daylight,
-                mossMap,
-                uniforms,
-              )
-            : origMat.clone();
-        configurePbrAnisotropy(fastMat, 2, true);
-        if (fastMat instanceof THREE.MeshStandardMaterial) {
-          fastMat.vertexColors = true;
-          fastMat.normalMap = null;
-          fastMat.roughnessMap = null;
-          fastMat.roughness = 0.92;
-        }
         result.terrain = {
           geometry: geom,
-          highMaterial: highMat,
-          fastMaterial: fastMat,
+          material:
+            origMat instanceof THREE.MeshStandardMaterial
+              ? enhanceTerrainMacroMaterial(
+                  origMat,
+                  maxAniso,
+                  leafy,
+                  daylight,
+                  mossMap,
+                  uniforms,
+                )
+              : origMat.clone(),
         };
       }
     });
@@ -1856,17 +1724,7 @@ function ShrineLandscape({
       ? mergeHaidenWithRocks(result.rocks.geometry, haiden)
       : null;
     return { ...result, mossMap, rockBatch };
-  }, [
-    scene,
-    gl,
-    leafy,
-    surface,
-    mossFibers,
-    daylight,
-    uniforms,
-    hall.scene,
-    glow,
-  ]);
+  }, [scene, gl, leafy, daylight, uniforms, hall.scene, glow]);
 
   const expanded = settings.grassDensity > 1 || settings.flowerDensity > 1;
   const understory = useMemo(
@@ -1891,15 +1749,19 @@ function ShrineLandscape({
   useFrame(({ camera }) => {
     daylight.value = 1 - nightBlendRef.current;
     glow.value = lanternGlowRef.current;
-    understory?.select(camera, settings, nightBlendRef.current);
+    understory?.select(
+      camera,
+      settings,
+      nightBlendRef.current,
+      cameraMovingRef.current,
+    );
   });
 
   useEffect(() => {
     return () => {
       parts.mossMap.value?.dispose();
       parts.terrain?.geometry.dispose();
-      parts.terrain?.highMaterial.dispose();
-      parts.terrain?.fastMaterial.dispose();
+      parts.terrain?.material.dispose();
       parts.rocks?.geometry.dispose();
       parts.rockBatch?.dispose();
       parts.rocks?.material.dispose();
@@ -1913,9 +1775,7 @@ function ShrineLandscape({
         <mesh
           name="shrine-terrain"
           geometry={parts.terrain.geometry}
-          material={
-            highDetail ? parts.terrain.highMaterial : parts.terrain.fastMaterial
-          }
+          material={parts.terrain.material}
           receiveShadow={false}
           frustumCulled={false}
           dispose={null}
@@ -1936,7 +1796,6 @@ function ShrineLandscape({
 }
 
 interface FoliageStamp {
-  tint?: THREE.Color;
   index: number;
   matrix: THREE.Matrix4;
   levels: (THREE.BufferGeometry | null)[];
@@ -1988,55 +1847,94 @@ function buildFoliageBatch(
   index.setUsage(THREE.DynamicDrawUsage);
   geometry.setDrawRange(0, 0);
 
-  const point = new THREE.Vector3();
+  // Decode each prototype once. The attribute accessors cost tens of
+  // milliseconds per crown, which stalled the walk at every new closest tree.
+  const decoded = new Map<
+    THREE.BufferGeometry,
+    {
+      position: Float32Array;
+      normal: Float32Array;
+      color: Uint8Array;
+      uv: Uint16Array;
+    }
+  >();
+  function decode(g: THREE.BufferGeometry) {
+    let source = decoded.get(g);
+    if (source) return source;
+    const pos = g.getAttribute("position");
+    const n = g.getAttribute("normal");
+    const col = g.getAttribute("color");
+    const tex = g.getAttribute("uv");
+    source = {
+      position: new Float32Array(pos.count * 3),
+      normal: new Float32Array(pos.count * 3),
+      color: new Uint8Array(pos.count * 3),
+      uv: new Uint16Array(pos.count * 2),
+    };
+    for (let i = 0; i < pos.count; i++) {
+      source.position.set([pos.getX(i), pos.getY(i), pos.getZ(i)], i * 3);
+      source.normal.set([n.getX(i), n.getY(i), n.getZ(i)], i * 3);
+      for (let k = 0; k < 3; k++)
+        source.color[i * 3 + k] = Math.round(col.getComponent(i, k) * 255);
+      for (let k = 0; k < 2; k++)
+        source.uv[i * 2 + k] = Math.round(tex.getComponent(i, k) * 65535);
+    }
+    decoded.set(g, source);
+    return source;
+  }
   const rotation = new THREE.Matrix3();
   function write(
     g: THREE.BufferGeometry,
     matrix: THREE.Matrix4,
     first: number,
     start: number,
-    tint?: THREE.Color,
   ) {
-    const pos = g.getAttribute("position");
-    const n = g.getAttribute("normal");
-    const col = g.getAttribute("color");
-    const tex = g.getAttribute("uv");
-    rotation.getNormalMatrix(matrix);
-    for (let i = 0; i < pos.count; i++) {
-      point.fromBufferAttribute(pos, i).applyMatrix4(matrix);
-      position.setXYZ(first + i, point.x, point.y, point.z);
-      point.fromBufferAttribute(n, i).applyNormalMatrix(rotation);
-      normal.setXYZ(first + i, point.x, point.y, point.z);
-      color.setXYZ(
-        first + i,
-        col.getX(i) * (tint?.r ?? 1),
-        col.getY(i) * (tint?.g ?? 1),
-        col.getZ(i) * (tint?.b ?? 1),
-      );
-      uv.setXY(first + i, tex.getX(i), tex.getY(i));
+    const from = decode(g);
+    const p = from.position;
+    const n = from.normal;
+    const e = matrix.elements;
+    const r = rotation.getNormalMatrix(matrix).elements;
+    const outP = position.array;
+    const outN = normal.array;
+    for (let i = 0, o = first * 3; i < p.length; i += 3, o += 3) {
+      const x = p[i];
+      const y = p[i + 1];
+      const z = p[i + 2];
+      outP[o] = e[0] * x + e[4] * y + e[8] * z + e[12];
+      outP[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+      outP[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      const nx = r[0] * n[i] + r[3] * n[i + 1] + r[6] * n[i + 2];
+      const ny = r[1] * n[i] + r[4] * n[i + 1] + r[7] * n[i + 2];
+      const nz = r[2] * n[i] + r[5] * n[i + 1] + r[8] * n[i + 2];
+      const scale = 127 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+      outN[o] = Math.round(nx * scale);
+      outN[o + 1] = Math.round(ny * scale);
+      outN[o + 2] = Math.round(nz * scale);
     }
+    color.array.set(from.color, first * 3);
+    uv.array.set(from.uv, first * 2);
     const src = g.index!;
     for (let i = 0; i < src.count; i++)
       original[start + i] = first + src.getX(i);
     return original.subarray(start, start + src.count);
   }
+  for (const g of close) decode(g);
   let first = 0;
   let start = 0;
-  const ranges = entries.map(
-    ({ index, matrix, levels, shoots, wood, tint }) => ({
-      wood,
-      shoots,
-      matrix,
-      index,
-      levels: levels.map((g) => {
-        if (!g) return null;
-        const range = write(g, matrix, first, start, tint);
-        first += g.getAttribute("position").count;
-        start += range.length;
-        return range;
-      }),
+  const ranges = entries.map(({ index, matrix, levels, shoots, wood }) => ({
+    wood,
+    shoots,
+    matrix,
+    index,
+    levels: levels.map((g) => {
+      if (!g) return null;
+      const range = write(g, matrix, first, start);
+      first += g.getAttribute("position").count;
+      start += range.length;
+      return range;
     }),
-  );
+  }));
+  for (const g of decoded.keys()) if (!close.includes(g)) decoded.delete(g);
   // Only the opaque wood tubes have a closed circumference. Test their
   // face planes before submission. Thin leaves and petals stay two-sided.
   const faces = new Map<Uint32Array, Float32Array>();
@@ -2065,6 +1963,7 @@ function buildFoliageBatch(
     select(
       flags: Uint8Array,
       eye: THREE.Vector3,
+      margin: number,
       closeUp?: { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 },
     ) {
       if (closeUp && closeUp.matrix !== lastMatrix) {
@@ -2095,7 +1994,7 @@ function buildFoliageBatch(
                 planes[j] * eye.x +
                   planes[j + 1] * eye.y +
                   planes[j + 2] * eye.z <
-                planes[j + 3] - 0.001
+                planes[j + 3] - 0.001 - margin * Math.abs(planes[j + 2])
               )
                 continue;
               index.array[count++] = range[i];
@@ -2212,7 +2111,7 @@ export function buildSpringGarden(
       #include <common>
       uniform sampler2D leafy;
       uniform float daylight;
-      ${ridgeFogGLSL}
+      ${hillHazeGLSL}
       ${courtGLSL}
       varying float debugLod;
       varying vec3 mossUv;
@@ -2234,11 +2133,10 @@ export function buildSpringGarden(
       .replace(
         "#include <fog_fragment>",
         `
-      #include <fog_fragment>
       #ifdef USE_FOG
-        float haze = ridgeFog(mossUv.x) * smoothstep(32.,46.,length(vViewPosition));
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, haze);
+        gl_FragColor.rgb = hillHaze(gl_FragColor.rgb, fogColor, length(vViewPosition));
       #endif
+      #include <fog_fragment>
     `,
       )
       .replace(
@@ -2246,7 +2144,7 @@ export function buildSpringGarden(
         "#include <normal_fragment_begin>\nnormal *= faceDirection;",
       );
   };
-  material.customProgramCacheKey = () => "spring-upward-normals-v8";
+  material.customProgramCacheKey = () => "spring-upward-normals-v9";
   const details = new THREE.Mesh(batch.geometry, material);
   details.name = "spring-groundcover";
   details.renderOrder = 101;
@@ -2257,10 +2155,15 @@ export function buildSpringGarden(
   const moonTint = new THREE.Color(0.56, 0.71, 0.79);
   return {
     group,
-    select(camera: THREE.Camera, settings = springDefaults, night = 0) {
+    select(
+      camera: THREE.Camera,
+      settings = springDefaults,
+      night = 0,
+      moving = false,
+    ) {
       daylight.value = 1 - night;
       material.color.setRGB(1, 1, 1).lerp(moonTint, night);
-      batch.select(camera, settings);
+      batch.select(camera, settings, moving);
       details.visible = batch.visible;
     },
     dispose() {
@@ -2339,38 +2242,81 @@ function attachBlossomShadow(
   pass.onAfterShadow = () => geometry.setDrawRange(0, fullCount);
 }
 
-// Project tight world bounds onto intervening gate planes. The inner
-// silhouettes from build_torii_assets.py exclude chamfers and roof tips.
-function behindGate(eye: THREE.Vector3, box: THREE.Box3) {
+// Project tight world bounds onto one gate plane. The inner silhouettes from
+// build_torii_assets.py exclude chamfers and roof tips. Returns the convex part
+// that covers the box: a post (1, 2), the tie beam (3) or the lintel (4).
+function gatePart(eye: THREE.Vector3, box: THREE.Box3, gateZ: number) {
   const { min, max } = box;
   const sign = min.z > eye.z ? 1 : -1;
   const near = sign > 0 ? min.z - eye.z : eye.z - max.z;
-  if (near < 10) return false;
+  const d = sign * (gateZ - eye.z);
+  if (near < 10 || d <= 0 || d >= near) return 0;
   const far = near + max.z - min.z;
-  const left = (min.x - eye.x) / (min.x < eye.x ? near : far);
-  const right = (max.x - eye.x) / (max.x > eye.x ? near : far);
-  const bottom = (min.y - eye.y) / (min.y < eye.y ? near : far);
-  const top = (max.y - eye.y) / (max.y > eye.y ? near : far);
+  const x0 = eye.x + (d * (min.x - eye.x)) / (min.x < eye.x ? near : far);
+  const x1 = eye.x + (d * (max.x - eye.x)) / (max.x > eye.x ? near : far);
+  const y0 = eye.y + (d * (min.y - eye.y)) / (min.y < eye.y ? near : far);
+  const y1 = eye.y + (d * (max.y - eye.y)) / (max.y > eye.y ? near : far);
+  const outer = Math.max(Math.abs(x0), Math.abs(x1));
+  const inner = Math.max(x0, -x1);
+  if (
+    y0 > 0.3 &&
+    y1 < 5.1 &&
+    inner > 2.16 - 0.01 * y0 &&
+    outer < 2.8 - 0.044 * y1
+  )
+    return x0 > 0 ? 1 : 2;
+  if (outer < 3.58 && y0 > 4.06 && y1 < 4.42) return 3;
+  return outer < 3.76 && y0 > 5.13 + 0.22 * (outer / 3.78) ** 2 && y1 < 5.71
+    ? 4
+    : 0;
+}
+
+/**
+ * True if a gate hides the box from every eye between the two. Both ends must
+ * look at the same convex part: a post at one end and a beam at the other leave
+ * a gap in between.
+ */
+export function hiddenByGate(
+  ahead: THREE.Vector3,
+  behind: THREE.Vector3,
+  box: THREE.Box3,
+) {
   for (const gate of TORII_GATES) {
-    const d = sign * (gate.z - eye.z);
-    if (d <= 0 || d >= near) continue;
-    const x0 = eye.x + d * left;
-    const x1 = eye.x + d * right;
-    const y0 = eye.y + d * bottom;
-    const y1 = eye.y + d * top;
-    const outer = Math.max(Math.abs(x0), Math.abs(x1));
-    const inner = Math.max(x0, -x1);
-    if (
-      (y0 > 0.3 &&
-        y1 < 5.1 &&
-        inner > 2.16 - 0.01 * y0 &&
-        outer < 2.8 - 0.044 * y1) ||
-      (outer < 3.58 && y0 > 4.06 && y1 < 4.42) ||
-      (outer < 3.76 && y0 > 5.13 + 0.22 * (outer / 3.78) ** 2 && y1 < 5.71)
-    )
-      return true;
+    const part = gatePart(ahead, box, gate.z);
+    if (part && part === gatePart(behind, box, gate.z)) return true;
   }
   return false;
+}
+
+/** Vertices that can touch the bounding box of the shapes in any orientation. */
+export function hullPoints(shapes: readonly THREE.BufferGeometry[]) {
+  const points: THREE.Vector3[] = [];
+  for (const shape of shapes) {
+    const position = shape.getAttribute("position");
+    for (let v = 0; v < position.count; v++)
+      points.push(new THREE.Vector3().fromBufferAttribute(position, v));
+  }
+  const corners = new Set<THREE.Vector3>();
+  for (const face of new ConvexHull().setFromPoints(points).faces) {
+    let edge = face.edge;
+    do {
+      corners.add(edge.head().point);
+      edge = edge.next;
+    } while (edge !== face.edge);
+  }
+  return [...corners];
+}
+
+// Room for the sway in paintSprays.
+const SWAY_M = 0.03;
+
+// Longer than the corridor, so only a scaled view loses its last trees. There
+// they stand under 50 px tall, behind the nearer ones.
+const TREE_REACH_M = 180;
+
+/** Trees shrink with the picture, so a phone on its side needs fewer petals. */
+export function foliageDetail(viewHeight: number) {
+  return Math.min(1, viewHeight / 700);
 }
 
 type ShootPass = {
@@ -2385,6 +2331,8 @@ type FoliageSource = {
   roots: THREE.Object3D[];
   highTier: boolean;
   legacy: boolean;
+  sprays?: THREE.Object3D;
+  wind?: SpringUniforms;
   sharedMaterial?: THREE.Material | null;
   castShadow?: boolean;
 };
@@ -2396,6 +2344,8 @@ export function createFoliageRenderer({
   roots,
   highTier,
   legacy,
+  sprays,
+  wind = createSpringUniforms(),
   sharedMaterial,
   castShadow,
 }: FoliageSource) {
@@ -2407,6 +2357,7 @@ export function createFoliageRenderer({
     root.traverse((obj) => {
       if (obj instanceof THREE.Mesh) sources.set(obj.name, obj);
     });
+  if (sprays) swapSprays(sources, sprays, cherry, highTier);
   function mesh(name: string): THREE.Mesh {
     const obj = sources.get(name);
     if (!obj) throw new Error(`Missing foliage mesh ${name}`);
@@ -2430,6 +2381,7 @@ export function createFoliageRenderer({
   // The new blossom shapes use only opaque atlas patches. Avoid discard so
   // depth rejection can run before the PBR shader on overlapping petals.
   if (cherry && !legacy) material.alphaTest = 0;
+  const daylight = sprays && paintSprays(material, cherry, wind);
 
   const prototypes = new Map<string, THREE.BufferGeometry>();
   function prototype(name: string) {
@@ -2455,6 +2407,7 @@ export function createFoliageRenderer({
   const passes = new Map<string, ShootPass>();
   const entries: FoliageStamp[] = [];
   const mobileCrowns = new Set<THREE.BufferGeometry>();
+  const hulls = new Map<string, THREE.Vector3[]>();
   const trees = placements.map((tree, index) => {
     const variant = "variant" in tree ? tree.variant : "";
     const base =
@@ -2525,20 +2478,19 @@ export function createFoliageRenderer({
     }
     const center = envelope.getCenter(new THREE.Vector3());
     const point = new THREE.Vector3();
-    const vertices = names.map((name) =>
-      mesh(name).geometry.getAttribute("position"),
-    );
+    const shapes = names.map((name) => mesh(name).geometry);
+    // Variants that share their sprays share the hull.
+    const hullKey = shapes.map((shape) => shape.uuid).join();
+    const hull = hulls.get(hullKey) ?? hullPoints(shapes);
+    hulls.set(hullKey, hull);
     for (let i = 0; i < shoots.count; i++) {
       shoots.getMatrixAt(i, local);
       bounds.union(envelope.clone().applyMatrix4(local));
       const world = new THREE.Matrix4().multiplyMatrices(matrix, local);
       const box = new THREE.Box3();
-      for (const positions of vertices) {
-        for (let v = 0; v < positions.count; v++)
-          box.expandByPoint(
-            point.fromBufferAttribute(positions, v).applyMatrix4(world),
-          );
-      }
+      for (const extreme of hull)
+        box.expandByPoint(point.copy(extreme).applyMatrix4(world));
+      box.expandByScalar(SWAY_M);
       shootInstances.push({
         world,
         box,
@@ -2547,7 +2499,7 @@ export function createFoliageRenderer({
         // Stagger changes within a crown. Larger sprays keep individual petals longer.
         detailDistanceSq:
           (THREE.MathUtils.clamp(world.getMaxScaleOnAxis(), 0.85, 1.25) *
-            (cherry ? 10 : 9)) **
+            (cherry ? 8 : 9)) **
           2,
       });
     }
@@ -2614,7 +2566,7 @@ export function createFoliageRenderer({
       entries.push({
         index: placements.length + shrubBounds.length,
         matrix,
-        levels: [geometry],
+        levels: [geometry, sprays ? prototype(`${shrub.proto}_Far`) : geometry],
       });
       shrubBounds.push(geometry.boundingBox!.clone().applyMatrix4(matrix));
     }
@@ -2631,14 +2583,15 @@ export function createFoliageRenderer({
   const selection = new Uint8Array(placements.length + shrubBounds.length);
   const previous = new Uint8Array(selection.length).fill(255);
   const lods = new Uint8Array(trees.length).fill(1);
-  const frustum = new THREE.Frustum();
-  const view = new THREE.Matrix4();
+  const view = createViewStep(cherry ? 0 : 1 / 3);
+  const { frustum, ahead, behind } = view;
+  let closest = -1;
+  let lastScale = 1;
   const lastEye = new THREE.Vector3(
     Number.POSITIVE_INFINITY,
     Number.POSITIVE_INFINITY,
     Number.POSITIVE_INFINITY,
   );
-  const lastView = new THREE.Matrix4().multiplyScalar(0);
   const color = new THREE.Color();
   const night = cherry ? NIGHT_SAKURA_TINT : NIGHT_WOODLAND_TINT;
   const assignments: Record<string, string> = {};
@@ -2647,27 +2600,44 @@ export function createFoliageRenderer({
     .filter((tree, i) => trees.findIndex((other) => other.id === tree.id) !== i)
     .map((tree) => tree.id);
 
-  function update(camera: THREE.Camera, blend: number) {
+  function update(
+    camera: THREE.Camera,
+    blend: number,
+    moving = false,
+    scale = 1,
+  ) {
     material.color.copy(DAY_FOLIAGE_TINT).lerp(night, blend);
-    camera.updateMatrixWorld();
-    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    if (lastView.equals(view)) return;
-    lastView.copy(view);
-    frustum.setFromProjectionMatrix(view);
+    if (daylight) daylight.value = 1 - blend;
+    const rescaled = scale !== lastScale;
+    lastScale = scale;
+    if (!view.update(camera, moving) && !rescaled) return;
     for (const pass of passes.values()) {
       pass.mesh.count = 0;
       pass.firstChanged = Number.POSITIVE_INFINITY;
       pass.lastChanged = -1;
     }
-    for (let i = 0; i < shrubBounds.length; i++)
-      selection[trees.length + i] = frustum.intersectsBox(shrubBounds[i])
-        ? 0
+    for (let i = 0; i < shrubBounds.length; i++) {
+      const slot = trees.length + i;
+      const far =
+        shrubBounds[i].distanceToPoint(camera.position) >
+        (previous[slot] === 0 ? 14 : 12);
+      selection[slot] = frustum.intersectsBox(shrubBounds[i])
+        ? Number(far)
         : 255;
+    }
     for (const name in byLod) byLod[name] = 0;
-    let closest = -1;
     let nearest = cherry ? 12 : 6;
     let changed = false;
-    if (!highTier && !legacy) {
+    // Rewriting the close-up crown takes several frames of CPU time on a phone.
+    // Keep the current one during a walk and pick the next at the stop.
+    if (moving) {
+      if (
+        closest >= 0 &&
+        Math.abs(trees[closest].z - camera.position.z) >= nearest
+      )
+        closest = -1;
+    } else if (!highTier && !legacy) {
+      closest = -1;
       for (let i = 0; i < trees.length; i++) {
         const { z, crown } = trees[i];
         const distance = Math.abs(z - camera.position.z);
@@ -2691,23 +2661,25 @@ export function createFoliageRenderer({
       byLod[label] = (byLod[label] ?? 0) + 1;
       // All placements retain a logical LOD. Suppress only bounds entirely
       // outside the current view, including when inspecting or walking back.
-      const visible = frustum.intersectsBox(tree.bounds);
+      const visible =
+        distance < TREE_REACH_M * scale && frustum.intersectsBox(tree.bounds);
       selection[i] = visible ? Math.min(1, lod) : 255;
       const crown = tree.crown;
       if (!crown) continue;
       const { levels, shootInstances, cedar, choices } = crown;
       // Wood and shoots can simplify independently within the logical crown LOD.
       if (visible)
-        selection[i] = distance > (previous[i] === 0 ? 21 : 19) ? 1 : 0;
+        selection[i] = distance / scale > (previous[i] === 0 ? 21 : 19) ? 1 : 0;
       for (let j = 0; j < shootInstances.length; j++) {
         const shoot = shootInstances[j];
         let level = 255;
         if (
           visible &&
           frustum.intersectsBox(shoot.box) &&
-          !behindGate(camera.position, shoot.box)
+          !hiddenByGate(ahead, behind, shoot.box)
         ) {
-          const d2 = camera.position.distanceToSquared(shoot.center);
+          const d2 =
+            camera.position.distanceToSquared(shoot.center) / scale ** 2;
           const detail =
             (highTier || closest === i) && d2 < shoot.detailDistanceSq;
           level = cedar
@@ -2745,7 +2717,12 @@ export function createFoliageRenderer({
       (!legacy && lastEye.distanceToSquared(camera.position) > 1e-8) ||
       selection.some((value, i) => value !== previous[i])
     ) {
-      batch.select(selection, camera.position, trees[closest]?.crown?.closeUp);
+      batch.select(
+        selection,
+        camera.position,
+        view.margin,
+        trees[closest]?.crown?.closeUp,
+      );
       lastEye.copy(camera.position);
       previous.set(selection);
     }
@@ -2753,7 +2730,6 @@ export function createFoliageRenderer({
       mesh.visible = mesh.count > 0;
       if (lastChanged < 0) continue;
       for (const attr of [mesh.instanceMatrix, mesh.instanceColor!]) {
-        attr.clearUpdateRanges();
         attr.addUpdateRange(
           firstChanged * attr.itemSize,
           (lastChanged - firstChanged + 1) * attr.itemSize,
@@ -2787,23 +2763,31 @@ function CorridorFoliage({
   sceneFar,
   sharedMaterial,
   scene,
+  sprays,
+  wind,
   legacy = false,
   highTier,
   visible,
   castShadow,
+  phone,
   nightBlendRef,
+  cameraMovingRef,
   auditRef,
 }: {
   sceneA: THREE.Object3D;
   sceneB: THREE.Object3D;
   sceneFar: THREE.Object3D;
   scene: THREE.Object3D;
+  sprays: THREE.Object3D;
+  wind: SpringUniforms;
   sharedMaterial: THREE.Material | null;
   legacy?: boolean;
   highTier: boolean;
   visible: boolean;
   castShadow: boolean;
+  phone: boolean;
   nightBlendRef: MutableRefObject<number>;
+  cameraMovingRef: MutableRefObject<boolean>;
   auditRef: MutableRefObject<ToriiFoliageAuditSnapshot>;
 }) {
   const sakura = useMemo(
@@ -2811,31 +2795,46 @@ function CorridorFoliage({
       createFoliageRenderer({
         family: "sakura",
         roots: [sceneA, sceneB, sceneFar],
+        sprays,
+        wind,
         sharedMaterial,
         highTier,
         legacy,
         castShadow,
       }),
-    [sceneA, sceneB, sceneFar, sharedMaterial, highTier, legacy, castShadow],
+    [
+      sceneA,
+      sceneB,
+      sceneFar,
+      sprays,
+      wind,
+      sharedMaterial,
+      highTier,
+      legacy,
+      castShadow,
+    ],
   );
   const green = useMemo(
     () =>
       createFoliageRenderer({
         family: "green",
         roots: [scene],
+        sprays,
+        wind,
         highTier,
         legacy,
       }),
-    [scene, highTier, legacy],
+    [scene, sprays, wind, highTier, legacy],
   );
   useEffect(() => () => sakura.dispose(), [sakura]);
   useEffect(() => () => green.dispose(), [green]);
 
-  useFrame(({ camera }) => {
+  useFrame(({ camera, size }) => {
     if (!visible) return;
+    const detail = phone ? foliageDetail(size.height) : 1;
     const blend = THREE.MathUtils.clamp(nightBlendRef.current, 0, 1);
-    sakura.update(camera, blend);
-    green.update(camera, blend);
+    sakura.update(camera, blend, cameraMovingRef.current, detail);
+    green.update(camera, blend, cameraMovingRef.current, detail);
     const audit = auditRef.current;
     audit.cameraZ = camera.position.z;
     if (
@@ -2871,7 +2870,7 @@ function CorridorFoliage({
 }
 
 export function walkwayToCourt() {
-  // Extend the original paving to the stair with the same tile phase on both passes.
+  // Extend the original paving to the stair.
   const geometry = new THREE.PlaneGeometry(WALKWAY_WIDTH, 152, 1, 2);
   const position = geometry.getAttribute("position");
   const uv = geometry.getAttribute("uv");
@@ -2890,111 +2889,52 @@ export function walkwayToCourt() {
 function StoneWalkway({
   textureTier,
   visible,
-  nightBlendRef,
   onLoaded,
 }: {
   textureTier: QualityBudget["textureTier"];
   visible: boolean;
-  nightBlendRef: MutableRefObject<number>;
   onLoaded?: (tier: StoneTextureTier) => void;
 }) {
   const effectiveTier = resolveEffectiveStoneTextureTier(textureTier);
-  const textureInput = useMemo(() => {
-    const texturePaths = ASSETS_3D.textures[effectiveTier];
-    return {
-      map: texturePaths.diffuse,
-      normalMap: texturePaths.normal,
-      roughnessMap: texturePaths.roughness,
-    };
-  }, [effectiveTier]);
-  const stoneMaps = useTexture(textureInput);
+  const [map] = useTexture(getStoneTexturePaths(effectiveTier));
 
   useEffect(() => {
     onLoaded?.(effectiveTier);
   }, [effectiveTier, onLoaded]);
 
-  const komorebiTexture = useMemo(() => createKomorebiShadowTexture(), []);
-  const komorebiMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
-
   const pathGeometry = useMemo(walkwayToCourt, []);
-  const komorebiGeometry = useMemo(walkwayToCourt, []);
+  // Slabs, joints and bevels are drawn in the shader. The photo lends its grain.
+  const material = useMemo(() => {
+    const mat = new THREE.MeshStandardMaterial({
+      map,
+      roughness: 0.86,
+    });
+    stylizeSurface(mat, "paving");
+    return mat;
+  }, [map]);
 
   useEffect(() => {
-    stoneMaps.map.colorSpace = THREE.SRGBColorSpace;
-    stoneMaps.normalMap.colorSpace = THREE.NoColorSpace;
-    stoneMaps.roughnessMap.colorSpace = THREE.NoColorSpace;
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(...PAVING_REPEAT);
+    map.anisotropy = 4;
+    map.needsUpdate = true;
+  }, [map]);
 
-    for (const tex of [
-      stoneMaps.map,
-      stoneMaps.normalMap,
-      stoneMaps.roughnessMap,
-    ]) {
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(3, 46);
-      tex.anisotropy = 4;
-      tex.needsUpdate = true;
-    }
-  }, [stoneMaps.map, stoneMaps.normalMap, stoneMaps.roughnessMap]);
-
-  useEffect(() => {
-    if (komorebiTexture) {
-      komorebiTexture.repeat.set(2, 26);
-      komorebiTexture.needsUpdate = true;
-    }
-  }, [komorebiTexture]);
-
-  useEffect(() => {
-    return () => {
-      pathGeometry.dispose();
-      komorebiGeometry.dispose();
-      disposeToriiTextures([komorebiTexture]);
-    };
-  }, [pathGeometry, komorebiGeometry, komorebiTexture]);
-
-  useFrame(() => {
-    if (komorebiMatRef.current) {
-      komorebiMatRef.current.opacity =
-        0.2 * (1 - Math.min(1, Math.max(0, nightBlendRef.current)) * 0.9);
-    }
-  });
+  useEffect(() => () => pathGeometry.dispose(), [pathGeometry]);
+  useEffect(() => () => material.dispose(), [material]);
 
   return (
     <group name="torii-stone-walkway" visible={visible}>
       <mesh
         name="stone-paver-path"
         geometry={pathGeometry}
+        material={material}
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, 0, -58]}
         receiveShadow
-      >
-        <meshStandardMaterial
-          map={stoneMaps.map}
-          normalMap={stoneMaps.normalMap}
-          roughnessMap={stoneMaps.roughnessMap}
-          roughness={0.88}
-          metalness={0.04}
-        />
-      </mesh>
-
-      {komorebiTexture && (
-        <mesh
-          name="komorebi-overlay"
-          geometry={komorebiGeometry}
-          rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, 0.003, -58]}
-          renderOrder={1}
-        >
-          <meshBasicMaterial
-            ref={komorebiMatRef}
-            map={komorebiTexture}
-            transparent
-            opacity={0.2}
-            depthWrite={false}
-            blending={THREE.MultiplyBlending}
-          />
-        </mesh>
-      )}
+      />
     </group>
   );
 }
@@ -3066,6 +3006,8 @@ export interface RunCameraTransitionParams {
   onTransitionFade?: (opacity: number) => void;
   walker?: CorridorWalker;
   journeyId?: number;
+  /** Metres that the scroll of the target page brings the view past its stop. */
+  scrolled?: number;
 }
 
 export function runCameraTransition({
@@ -3085,6 +3027,7 @@ export function runCameraTransition({
   onTransitionFade,
   walker,
   journeyId,
+  scrolled = 0,
 }: RunCameraTransitionParams): void {
   if (examLockedRef.current) {
     walker?.freezeInPlace();
@@ -3111,13 +3054,14 @@ export function runCameraTransition({
   ) {
     const res = walker.syncViewport(computeRestingPose(target, viewport));
     const proxy = cameraProxyRef.current;
+    proxy.x = res.x;
     proxy.y = res.y;
+    proxy.z = res.z;
+    proxy.lookX = res.lookX;
     proxy.lookY = res.lookY;
     proxy.lookZ = res.lookZ;
     proxy.fov = res.fov;
-    camera.position.set(proxy.x, proxy.y, proxy.z);
-    lookAtVecRef.current.set(proxy.lookX, proxy.lookY, proxy.lookZ);
-    camera.lookAt(lookAtVecRef.current);
+    placeView(camera, walker, lookAtVecRef.current);
     if (
       camera instanceof THREE.PerspectiveCamera &&
       Math.abs(camera.fov - proxy.fov) > 0.01
@@ -3129,6 +3073,16 @@ export function runCameraTransition({
       invalidate();
     }
     return;
+  }
+
+  // Leave from where the scroll had brought the view, not from the stop.
+  if (
+    walker &&
+    liveZRef.current !== null &&
+    (prevTargetRef.current?.pathname !== target.pathname ||
+      (journeyId !== undefined && walker.getJourneyId() !== journeyId))
+  ) {
+    liveZRef.current = walker.headFor(prevTargetRef.current, target, scrolled);
   }
 
   const plan = planCameraTransition(
@@ -3180,10 +3134,12 @@ export function runCameraTransition({
       journeyId: res.journeyId,
       phase: res.phase,
       passingGateIndex: res.passingGateIndex,
-      cameraZ: res.z,
+      cameraZ: res.viewZ,
       crossedGates: res.crossedGates,
     });
     applyProxyToCamera();
+    // The foliage of the next frame is picked before that frame moves the camera.
+    placeView(camera, walker, lookAtVecRef.current);
     return;
   }
 
@@ -3212,6 +3168,32 @@ export function runCameraTransition({
   applyProxyToCamera();
 }
 
+export function placeView(
+  camera: THREE.Camera,
+  walker: CorridorWalker,
+  target: THREE.Vector3,
+) {
+  const { position, lookAt } = walker.getCurrentPose();
+  camera.position.set(...position);
+  camera.lookAt(target.set(...lookAt));
+}
+
+/** Three clears needsUpdate only if a light casts shadows, so check that as well. */
+export function bakesShadows(
+  casting: boolean,
+  shadowMap: Pick<THREE.WebGLShadowMap, "enabled" | "needsUpdate">,
+) {
+  return casting && shadowMap.enabled && shadowMap.needsUpdate;
+}
+
+/**
+ * Three r176 stamps instance uploads with this counter and raises it before the
+ * shadow pass, so the next frame would skip every shadow caster's upload.
+ */
+export function beginUploadFrame(renderer: THREE.WebGLRenderer) {
+  renderer.info.render.frame++;
+}
+
 export function ToriiCorridorScene({
   target,
   theme,
@@ -3223,6 +3205,7 @@ export function ToriiCorridorScene({
   telemetryRecorder,
   activeRenderingRef,
   onActiveRenderingChange,
+  onCameraMoving,
   onReady,
   onStoneTierLoaded,
   onAssetLoaded,
@@ -3259,6 +3242,7 @@ export function ToriiCorridorScene({
   const sakuraLod0 = useGLTF(ASSETS_3D.models.sakuraTreeLod0, false, false);
   const sakuraBLod0 = useGLTF(ASSETS_3D.models.sakuraTreeBLod0, false, false);
   const sakuraFarLod1 = useGLTF(ASSETS_3D.models.sakuraTreeLod1, false, false);
+  const foliageSprays = useGLTF(ASSETS_3D.models.foliageSprays, false, false);
   const fenceLod0 = useGLTF(ASSETS_3D.models.shrineFenceLod0, false, false);
   const landscapeLod0 = useGLTF(
     ASSETS_3D.models.shrineLandscapeLod0,
@@ -3319,6 +3303,10 @@ export function ToriiCorridorScene({
   const activeTimelineRef = useRef<CameraTweenHandle | null>(null);
   const prevActiveRef = useRef<boolean>(false);
   const slowIdleRef = useRef(0);
+  const stillSecRef = useRef(0);
+  const bakeStopShadowRef = useRef(false);
+  const ambientTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(ambientTimerRef.current), []);
   const onActiveRenderingChangeRef = useRef(onActiveRenderingChange);
   onActiveRenderingChangeRef.current = onActiveRenderingChange;
   const keepRenderingInputRef = useRef<KeepRenderingParams>({
@@ -3366,10 +3354,11 @@ export function ToriiCorridorScene({
     }
   }, [onReady, invalidate]);
 
-  const shadowBakeKey = `${target.gate.z}:${budget.dynamicShadows}:${budget.secondaryShadows}:${budget.nearGate}`;
+  // Only trees in view cast shadows, so a resize needs new ones as well.
+  const shadowBakeKey = `${budget.dynamicShadows}:${budget.secondaryShadows}:${budget.nearGate}:${size.width}x${size.height}`;
 
-  // Re-bake the static directional shadow map once after child InstancedGltfBatch matrices
-  // and ToriiAtmosphere sun frustum update for the active gate or shadow budget.
+  // Re-bake the shadow map once after child InstancedGltfBatch matrices update for a new
+  // shadow budget. ToriiAtmosphere re-bakes it as the sun frustum steps along the walk.
   // React prop changes that update shadowBakeKey already queue the single R3F render frame.
   useEffect(() => {
     void shadowBakeKey;
@@ -3378,7 +3367,7 @@ export function ToriiCorridorScene({
     }
   }, [gl, shadowBakeKey]);
 
-  // Evict rejected inactive stone-texture triplet when connectivity returns without re-suspending active textures.
+  // Evict a rejected inactive stone texture when connectivity returns without re-suspending active textures.
   useEffect(() => {
     if (
       typeof window === "undefined" ||
@@ -3491,6 +3480,19 @@ export function ToriiCorridorScene({
     [viewportWidth, viewportHeight],
   );
 
+  // Software renderers run below one pixel ratio and rest at home, so scrolling
+  // must not make them repaint.
+  const softwareRendered = useThree((state) => state.viewport.dpr < 1);
+  const drifts = !reducedMotion && !softwareRendered;
+  const leans = drifts && target.pathname === "/";
+  const scrolled = useCallback(
+    () =>
+      drifts
+        ? scrollApproach(target.pathname, window.scrollY, window.innerHeight)
+        : 0,
+    [drifts, target.pathname],
+  );
+
   // Real-time continuous camera walker (zero setState in useFrame, wakes demand loop immediately).
   useEffect(() => {
     if (examLocked) {
@@ -3524,6 +3526,7 @@ export function ToriiCorridorScene({
       onTransitionFade,
       walker: walkerRef.current,
       journeyId,
+      scrolled: scrolled(),
     });
   }, [
     target,
@@ -3535,7 +3538,30 @@ export function ToriiCorridorScene({
     camera,
     invalidate,
     onTransitionFade,
+    scrolled,
   ]);
+
+  useEffect(() => {
+    if (!drifts) return;
+    const wake = () => {
+      // Past the first screen the view rests, so a sleeping scene stays asleep.
+      const walker = walkerRef.current;
+      if (walker.driftGoal(scrolled()) !== walker.drift.z) invalidate();
+    };
+    window.addEventListener("scroll", wake, { passive: true });
+    return () => window.removeEventListener("scroll", wake);
+  }, [drifts, scrolled, invalidate]);
+  useEffect(() => {
+    if (!leans) return;
+    const lean = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      const walker = walkerRef.current;
+      walker.lean = ((event.clientX / window.innerWidth) * 2 - 1) * HOME_LEAN_M;
+      if (walker.lean !== walker.drift.x) invalidate();
+    };
+    window.addEventListener("pointermove", lean, { passive: true });
+    return () => window.removeEventListener("pointermove", lean);
+  }, [leans, invalidate]);
 
   useEffect(() => {
     return () => {
@@ -3747,6 +3773,7 @@ export function ToriiCorridorScene({
       material,
       group,
     ) => {
+      beginUploadFrame(renderer);
       if (renderer.getRenderTarget() === null) {
         renderer.info.reset();
       }
@@ -3795,6 +3822,7 @@ export function ToriiCorridorScene({
 
   // Sole owner of recurring frameloop="demand" invalidation & real-time corridor walking.
   useFrame((state, delta) => {
+    clearTimeout(ambientTimerRef.current);
     if (documentHiddenRef.current) {
       telemetryRecorder?.markInactive();
       if (activeRenderingRef) {
@@ -3807,7 +3835,20 @@ export function ToriiCorridorScene({
       return;
     }
 
+    if (bakeStopShadowRef.current) {
+      bakeStopShadowRef.current = false;
+      state.gl.shadowMap.needsUpdate = true;
+    }
+
     const walker = walkerRef.current;
+    const wasMoving = cameraMovingRef.current;
+    // On navigation the page returns to its top a few frames before the walk to
+    // the new target is planned. Hold the view, or it would first step backwards.
+    const leaving =
+      drifts &&
+      getCorridorRouteSnapshot().pathname !== prevTargetRef.current?.pathname;
+    const drifting =
+      !leaving && walker.driftTo(scrolled(), Math.min(delta, 0.05));
     if (walker.isMoving() && !examLockedRef.current) {
       const resumed = resumedFromHiddenRef.current;
       resumedFromHiddenRef.current = false;
@@ -3822,10 +3863,8 @@ export function ToriiCorridorScene({
       }
 
       const stepRes = walker.step(delta, { resumedFromHidden: resumed });
-      state.camera.position.set(stepRes.x, stepRes.y, stepRes.z);
+      placeView(state.camera, walker, lookAtVecRef.current);
       liveZRef.current = stepRes.z;
-      lookAtVecRef.current.set(stepRes.lookX, stepRes.lookY, stepRes.lookZ);
-      state.camera.lookAt(lookAtVecRef.current);
       if (
         state.camera instanceof THREE.PerspectiveCamera &&
         Math.abs(state.camera.fov - stepRes.fov) > 0.01
@@ -3833,20 +3872,24 @@ export function ToriiCorridorScene({
         state.camera.fov = stepRes.fov;
         state.camera.updateProjectionMatrix();
       }
-      cameraMovingRef.current = stepRes.moving;
 
       syncCorridorJourneyProgress({
         journeyId: stepRes.journeyId,
         phase: stepRes.phase,
         passingGateIndex: stepRes.passingGateIndex,
-        cameraZ: stepRes.z,
+        cameraZ: stepRes.viewZ,
         crossedGates: stepRes.crossedGates,
       });
 
-      if (stepRes.arrived && state.gl.shadowMap) {
-        state.gl.shadowMap.needsUpdate = true;
-      }
+      // The shadows wait for the exact foliage of the stop.
+      if (stepRes.arrived) bakeStopShadowRef.current = true;
     }
+
+    if (drifting) placeView(state.camera, walker, lookAtVecRef.current);
+    cameraMovingRef.current = walker.isMoving() || drifting;
+    onCameraMoving?.(cameraMovingRef.current);
+    // One more frame picks the exact foliage for the stop, even at night.
+    if (wasMoving && !cameraMovingRef.current) invalidate();
 
     const petalsCanDrift =
       budget.petals &&
@@ -3858,13 +3901,19 @@ export function ToriiCorridorScene({
     const keepInput = keepRenderingInputRef.current;
     keepInput.cameraMoving = cameraMovingRef.current;
     keepInput.atmosphereBlending = atmosphereBlendingRef.current;
+    const inTransit = keepInput.cameraMoving || keepInput.atmosphereBlending;
     slowIdleRef.current = slowIdleFrames(
       slowIdleRef.current,
       state.viewport.dpr,
       delta,
-      keepInput.cameraMoving || keepInput.atmosphereBlending,
+      inTransit,
     );
-    const resting = slowIdleRef.current >= 3;
+    stillSecRef.current = inTransit ? 0 : stillSecRef.current + delta;
+    const ambientDelay = ambientFrameDelay(
+      target.pathname === "/",
+      stillSecRef.current,
+    );
+    const resting = slowIdleRef.current >= 3 || ambientDelay === null;
     keepInput.petalsActive = petalsCanDrift && !resting;
     keepInput.windActive = advanceWind(
       spring.time,
@@ -3905,8 +3954,15 @@ export function ToriiCorridorScene({
       telemetryRecorder.recordFrame(sample);
     }
 
-    if (keepRendering) {
+    if (inTransit && keepRendering) {
       invalidate();
+    } else if (bakesShadows(budget.dynamicShadows, state.gl.shadowMap)) {
+      // The bake takes its share of the triangle budget from the grass, so the
+      // scene must not come to rest on this frame.
+      invalidate();
+    } else if (keepRendering && ambientDelay !== null) {
+      // Measured from the start of this frame, so slow frames are not delayed.
+      ambientTimerRef.current = setTimeout(invalidate, ambientDelay);
     }
   });
 
@@ -4020,15 +4076,14 @@ export function ToriiCorridorScene({
         uniforms={spring.uniforms}
         settings={spring.settings}
         nightBlendRef={nightBlendRef}
+        cameraMovingRef={cameraMovingRef}
         scene={landscapeLod0.scene}
         visible={budget.stonePath}
-        highDetail={budget.tier !== "eco"}
         compact={spring.mobile || budget.tier === "eco"}
       />
       <StoneWalkway
         textureTier={budget.textureTier}
         visible={budget.stonePath}
-        nightBlendRef={nightBlendRef}
         onLoaded={handleWalkwayLoaded}
       />
 
@@ -4040,6 +4095,7 @@ export function ToriiCorridorScene({
       {/* Strictly 10 Torii gates (Gate 1 入口 .. Gate 10 設) in ONE merged instanced batch. */}
       <InstancedGltfBatch
         name="torii-gates"
+        surface="lacquer"
         scene={toriiLod0.scene}
         transforms={ALL_TORII_GATE_TRANSFORMS}
         visible={budget.nearGate}
@@ -4061,6 +4117,7 @@ export function ToriiCorridorScene({
       {/* 22 Stone lanterns (tōrō) flanking all 10 gates + sanctuary pair + warm night ground glow pools. */}
       <InstancedGltfBatch
         name="stone-lanterns"
+        surface="stone"
         scene={lanternLod0.scene}
         transforms={ALL_LANTERN_POSITIONS}
         visible={budget.nearGate}
@@ -4072,6 +4129,7 @@ export function ToriiCorridorScene({
       {/* All 24 Tamagaki shrine fences flanking the walkway in ONE merged instanced batch. */}
       <InstancedGltfBatch
         name="shrine-fences"
+        surface="lacquer"
         scene={fenceLod0.scene}
         transforms={SHRINE_FENCE_TRANSFORMS}
         visible={budget.nearGate}
@@ -4084,11 +4142,15 @@ export function ToriiCorridorScene({
         sceneA={sakuraLod0.scene}
         sceneB={sakuraBLod0.scene}
         sceneFar={sakuraFarLod1.scene}
+        sprays={foliageSprays.scene}
+        wind={spring.uniforms}
+        phone={spring.mobile}
         sharedMaterial={sharedSakuraMaterial}
         highTier={highFoliageTier}
         visible={budget.nearGate}
         castShadow={castSecondaryShadows}
         nightBlendRef={nightBlendRef}
+        cameraMovingRef={cameraMovingRef}
         auditRef={foliageAuditRef}
       />
 

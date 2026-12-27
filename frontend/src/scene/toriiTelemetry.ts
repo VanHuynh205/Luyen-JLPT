@@ -349,20 +349,18 @@ export class ActivePerfWindowTracker {
     this.samples = new Float64Array(this.iterations);
   }
 
-  recordWindow(fps: number): boolean {
+  recordWindow(fps: number, lowerBoundFps = this.lowerBoundFps): boolean {
     if (!Number.isFinite(fps) || fps <= 0) {
       return false;
     }
-    this.samples[this.count] = fps;
+    this.samples[this.count] = fps < lowerBoundFps ? 1 : 0;
     this.count += 1;
     if (this.count < this.iterations) {
       return false;
     }
     let slowCount = 0;
     for (let i = 0; i < this.iterations; i += 1) {
-      if (this.samples[i] < this.lowerBoundFps) {
-        slowCount += 1;
-      }
+      slowCount += this.samples[i];
     }
     this.count = 0;
     return slowCount > this.iterations * this.threshold;
@@ -370,5 +368,73 @@ export class ActivePerfWindowTracker {
 
   reset(): void {
     this.count = 0;
+  }
+}
+
+const WALK_FPS_WITH_EFFECTS = 45;
+const WALK_FPS = 26;
+// Decorative frames are capped near 30 fps, so only a stall counts there.
+const REST_FPS = 15;
+// Browsers round timestamps, which shows a steady 45 fps as 44.99 or less.
+const TIMER_SLACK_FPS = 0.5;
+
+/**
+ * Judges walks and rests apart. Most trips between gates take about a second,
+ * so rests would otherwise outvote every slow walk.
+ */
+export class ScenePerfMonitor {
+  private readonly walks = new ActivePerfWindowTracker();
+  private readonly rests = new ActivePerfWindowTracker();
+  private sleptAt = Number.NaN;
+  private movingSince = Number.POSITIVE_INFINITY;
+
+  /** Call each frame. The view also moves without a walk, as the page scrolls. */
+  setMoving(moving: boolean, now = performance.now()): void {
+    this.movingSince = moving
+      ? Math.min(this.movingSince, now)
+      : Number.POSITIVE_INFINITY;
+  }
+
+  /** The frame meter keeps its open window through a nap. Drop that window. */
+  sleep(now = performance.now()): void {
+    this.sleptAt = now;
+  }
+
+  reset(): void {
+    this.walks.reset();
+    this.rests.reset();
+  }
+
+  /** Returns true when the scene should step down one quality level. */
+  record(
+    window: { fps: number; frames?: number[] },
+    walking: boolean,
+    effects: boolean,
+  ): boolean {
+    const { frames } = window;
+    if (
+      frames?.length &&
+      frames[0] <= this.sleptAt &&
+      frames[frames.length - 1] > this.sleptAt
+    )
+      return false;
+    const fps = computeWindowFpsFromFrames(window.frames, window.fps);
+    const slots = computePerfWindowSlots(window.frames, fps, 250);
+    // A drift can be shorter than a window, whose other frames are capped.
+    const moving = walking || (frames?.length && frames[0] >= this.movingSince);
+    const tracker = moving ? this.walks : this.rests;
+    // A walk below 45 fps sheds effects, but 3D is only given up below 26.
+    const floor = !moving
+      ? REST_FPS
+      : effects
+        ? WALK_FPS_WITH_EFFECTS
+        : WALK_FPS;
+    for (let i = 0; i < slots; i += 1) {
+      if (tracker.recordWindow(fps + TIMER_SLACK_FPS, floor)) {
+        this.reset();
+        return true;
+      }
+    }
+    return false;
   }
 }

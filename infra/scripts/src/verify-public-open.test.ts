@@ -434,6 +434,18 @@ describe("verifyPublicOpenGate — clean public-open build", () => {
 });
 
 describe("auditPublicOpenStagingDir — stray files, dist emitted assets & extension catalog", () => {
+  it("allows every background that the app ships", () => {
+    seedCleanPublicOpenRepo(root);
+    for (const dir of ["frontend/public", "frontend/dist"]) {
+      cpSync(
+        join(repoRoot, "frontend/public/assets/backgrounds"),
+        join(root, dir, "assets/backgrounds"),
+        { recursive: true },
+      );
+      expect(auditPublicOpenStagingDir(root, dir)).toEqual([]);
+    }
+  });
+
   it("rejects stray files placed outside /packs in frontend/public and frontend/dist", () => {
     seedCleanPublicOpenRepo(root);
     writeFileSync(join(root, "frontend/public/secret.txt"), "leaked");

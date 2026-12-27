@@ -146,6 +146,56 @@ export function computeRestingPose(
   };
 }
 
+/**
+ * Metres the view walks up to its gate while the page scrolls by one screen.
+ * Only pages for browsing are listed. Study and exam pages keep a still background,
+ * and so do the notebooks, because their card reviews share the list's path.
+ */
+const SCROLL_APPROACH_M: Readonly<Record<string, number>> = {
+  "/": 4,
+  "/kanji/tra-cuu": 2,
+  "/ngu-phap": 2,
+  "/ngu-phap/so-sanh": 2,
+  "/doc-hieu": 2,
+  "/tien-do": 2,
+  "/tai-khoan": 2,
+};
+/** Metres the home view leans to each side with the mouse. */
+export const HOME_LEAN_M = 0.3;
+const DRIFT_RATE_PER_SEC = 5;
+const DRIFT_REST_M = 0.002;
+
+export function scrollApproach(
+  pathname: string,
+  scrollY: number,
+  screenHeight: number,
+): number {
+  return (
+    (SCROLL_APPROACH_M[pathname] ?? 0) *
+    Math.min(1, Math.max(0, scrollY) / Math.max(1, screenHeight))
+  );
+}
+
+/** How far a scrolled list can bring the view past the stop of its pages. */
+const MAX_HELD_M = 2;
+
+/** Eases `drift` to the goal. Returns false once it already rests there. */
+export function stepCameraDrift(
+  drift: { x: number; z: number },
+  goalX: number,
+  goalZ: number,
+  deltaSec: number,
+): boolean {
+  const dx = goalX - drift.x;
+  const dz = goalZ - drift.z;
+  if (dx === 0 && dz === 0) return false;
+  const near = Math.hypot(dx, dz) < DRIFT_REST_M;
+  const ease = near ? 1 : 1 - Math.exp(-DRIFT_RATE_PER_SEC * deltaSec);
+  drift.x = ease === 1 ? goalX : drift.x + dx * ease;
+  drift.z = ease === 1 ? goalZ : drift.z + dz * ease;
+  return true;
+}
+
 function resolveDirection(
   gateDelta: number,
   fromZ: number,
@@ -160,30 +210,16 @@ function resolveDirection(
 
 /**
  * Resolves the gate plane the camera is about to cross before any plane has
- * been crossed on the current journey, using the exact gate plane coordinates
- * matching `detectCrossedGatePlanes` (zero epsilon) so the HUD never flickers
- * ahead before the plane crossing triggers:
- * - Forward (-Z): the first gate with `gate.z < cameraZ` (e.g., 2 -> 3 at z=-1.6 approaches Gate 2, never Gate 1).
- * - Backward (+Z): the last gate with `gate.z > cameraZ` (e.g., 10 -> 1 at z=-81.6 backs toward Gate 9, never Gate 10).
+ * been crossed on the current journey, or the gate of its end if it crosses none:
+ * - Forward (-Z): 2 -> 3 at z=-1.6 approaches Gate 2, never Gate 1.
+ * - Backward (+Z): 10 -> 1 at z=-81.6 backs toward Gate 9, never Gate 10.
  */
-function resolveUpcomingPlaneGateIndex(
-  cameraZ: number,
-  direction: CameraTransitionDirection,
-): number {
-  if (direction === "backward") {
-    for (let i = TORII_GATES.length - 1; i >= 0; i -= 1) {
-      if (TORII_GATES[i].z > cameraZ) {
-        return i;
-      }
-    }
-    return 0;
-  }
-  for (const gate of TORII_GATES) {
-    if (gate.z < cameraZ) {
-      return gate.index;
-    }
-  }
-  return TORII_GATES.length - 1;
+function resolveUpcomingPlaneGateIndex(cameraZ: number, goalZ: number): number {
+  return (
+    detectCrossedGatePlanes(cameraZ, goalZ)[0] ??
+    resolveAheadGateIndex(goalZ) ??
+    TORII_GATES.length - 1
+  );
 }
 
 export interface WalkKinematics {
@@ -431,6 +467,8 @@ export interface WalkerStepResult {
   readonly x: number;
   readonly y: number;
   readonly z: number;
+  /** Where the view is: `z`, less the share of the drift walked so far. */
+  readonly viewZ: number;
   readonly lookX: number;
   readonly lookY: number;
   readonly lookZ: number;
@@ -482,9 +520,65 @@ export class CorridorWalker {
   private justStarted = false;
   private passingGateIndex = 0;
   private crossedGates: number[] = [];
+  private progress = 1;
+  private viewZ = ENTRANCE_OFFSET_Z;
+
+  /**
+   * Where the page pulls the view: metres ahead of the walker and to its right.
+   * A walk fades `z` in, so it goes straight to where the page's scroll will be.
+   */
+  readonly drift = { x: 0, z: 0 };
+  /** Where the mouse leans the view, until the next journey. */
+  lean = 0;
+  /** The `drift.z` that an item keeps, as its own scroll does not move the view. */
+  private held = 0;
 
   getPositionZ(): number {
     return this.z;
+  }
+
+  /**
+   * Prepares for a journey to a page that is scrolled by `scrolled` metres.
+   * Returns where the walk has to start for the view to go on from its place.
+   */
+  headFor(
+    from: CorridorRouteTarget | null,
+    to: CorridorRouteTarget,
+    scrolled: number,
+  ): number {
+    const stopZ = computeGateStopZ(to);
+    const viewZ = this.getCurrentPose().position[2];
+    const past = stopZ - viewZ;
+    const near = (z: number) => Math.abs(past - z) < DRIFT_REST_M;
+    // A scrolled list may already stand past the stop of its items. Opening one
+    // must not step back, so the view keeps its place there.
+    const opensItem =
+      to.isDetail &&
+      !(to.pathname in SCROLL_APPROACH_M) &&
+      from?.gateIndex === to.gateIndex &&
+      past > 0 &&
+      past < MAX_HELD_M + DRIFT_REST_M;
+    this.lean = 0;
+    this.held = opensItem ? past : 0;
+    // No walk if the view is there already. The drift covers what is left.
+    const arrived = opensItem || near(0) || near(scrolled);
+    this.drift.z = arrived ? Math.max(0, past) : scrolled;
+    return arrived ? stopZ : viewZ;
+  }
+
+  /** Where the drift comes to rest on a page that is scrolled by `scrolled`. */
+  driftGoal(scrolled: number): number {
+    return Math.max(this.held, scrolled);
+  }
+
+  /** Eases the drift to the page's scroll. Returns false once it rests there. */
+  driftTo(scrolled: number, deltaSec: number): boolean {
+    return stepCameraDrift(
+      this.drift,
+      this.lean,
+      this.driftGoal(scrolled),
+      deltaSec,
+    );
   }
 
   isMoving(): boolean {
@@ -513,15 +607,18 @@ export class CorridorWalker {
     return "none";
   }
 
+  /** What the camera shows: the walker's pose moved by its drift. */
   getCurrentPose(): CameraPose {
+    const ahead = this.drift.z * this.progress;
     return {
-      position: [this.x, this.y, this.z],
-      lookAt: [this.lookX, this.lookY, this.lookZ],
+      position: [this.x + this.drift.x, this.y, this.z - ahead],
+      lookAt: [this.lookX, this.lookY, this.lookZ - ahead],
       fov: this.fov,
     };
   }
 
   applyPlan(plan: CameraTransitionPlan, journeyId?: number): WalkerStepResult {
+    this.progress = plan.kind === "instant" ? 1 : 0;
     this.journeyId = journeyId ?? this.journeyId + 1;
     this.targetX = plan.toPose.position[0];
     this.targetY = plan.toPose.position[1];
@@ -573,9 +670,10 @@ export class CorridorWalker {
     this.elapsedSec = 0;
     this.moving = this.totalDistance > 1e-4 && this.kinematics.durationSec > 0;
     this.justStarted = this.moving;
-    this.passingGateIndex = this.moving
-      ? resolveUpcomingPlaneGateIndex(this.z, this.getDirection())
-      : (resolveAheadGateIndex(this.z) ?? TORII_GATES.length - 1);
+    this.passingGateIndex = resolveUpcomingPlaneGateIndex(
+      this.z,
+      this.targetZ - this.drift.z,
+    );
     this.phase = !this.moving
       ? "idle"
       : this.totalDistance <= ARRIVAL_REVEAL_DISTANCE_M
@@ -622,6 +720,7 @@ export class CorridorWalker {
 
   /** Force an exact camera pose (diagnostic inspection mode). */
   setManualPose(pose: CameraPose): void {
+    this.progress = 1;
     this.moving = false;
     this.phase = "idle";
     this.justStarted = false;
@@ -653,7 +752,7 @@ export class CorridorWalker {
     const dt = Math.min(safeRaw, cap);
     this.justStarted = false;
 
-    const prevZ = this.z;
+    const prevViewZ = this.viewZ;
     this.elapsedSec = Math.min(
       this.kinematics.durationSec,
       this.elapsedSec + dt,
@@ -671,8 +770,10 @@ export class CorridorWalker {
       this.totalDistance > 1e-4
         ? Math.min(1, Math.max(0, sample.distance / this.totalDistance))
         : 1;
+    this.progress = progress;
+    this.viewZ = nextZ - this.drift.z * progress;
 
-    const newlyCrossed = detectCrossedGatePlanes(prevZ, nextZ);
+    const newlyCrossed = detectCrossedGatePlanes(prevViewZ, this.viewZ);
     if (newlyCrossed.length > 0) {
       for (const gateIdx of newlyCrossed) {
         this.crossedGates.push(gateIdx);
@@ -704,7 +805,10 @@ export class CorridorWalker {
     this.passingGateIndex =
       this.crossedGates.length > 0
         ? this.crossedGates[this.crossedGates.length - 1]
-        : resolveUpcomingPlaneGateIndex(this.z, this.getDirection());
+        : resolveUpcomingPlaneGateIndex(
+            this.viewZ,
+            this.targetZ - this.drift.z,
+          );
 
     const remaining = Math.abs(this.targetZ - this.z);
     if (sample.finished || remaining <= 1e-4) {
@@ -715,6 +819,7 @@ export class CorridorWalker {
       this.lookY = this.targetLookY;
       this.lookZ = this.targetZ - this.targetLookAhead;
       this.fov = this.targetFov;
+      this.progress = 1;
       this.moving = false;
       this.phase = "idle";
       this.passingGateIndex =
@@ -731,10 +836,12 @@ export class CorridorWalker {
     newlyCrossedGates: readonly number[],
     arrived: boolean,
   ): WalkerStepResult {
+    this.viewZ = this.z - this.drift.z * this.progress;
     return {
       x: this.x,
       y: this.y,
       z: this.z,
+      viewZ: this.viewZ,
       lookX: this.lookX,
       lookY: this.lookY,
       lookZ: this.lookZ,

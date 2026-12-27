@@ -56,6 +56,15 @@ const SKY_VERTEX_SHADER = /* glsl */ `
 const SKY_FRAGMENT_SHADER = /* glsl */ `
   ${springWindGLSL}
   uniform float uNightBlend;
+  uniform vec3 uDayZenith;
+  uniform vec3 uDayHorizon;
+  uniform vec3 uDaySunTint;
+  uniform vec3 uNightZenith;
+  uniform vec3 uNightHorizon;
+  uniform vec3 uNightMoonTint;
+
+  varying vec3 vWorldDir;
+
   float hashSky(vec2 p) {
     vec3 a = fract(p.xyx * vec3(.1031,.103,.0973));
     a += dot(a,a.yzx+33.33);
@@ -67,52 +76,51 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
     return mix(mix(hashSky(i),hashSky(i+vec2(1,0)),f.x),
                mix(hashSky(i+vec2(0,1)),hashSky(i+1.),f.x),f.y);
   }
-  uniform vec3 uDayZenith;
-  uniform vec3 uDayHorizon;
-  uniform vec3 uDaySunTint;
-  uniform vec3 uNightZenith;
-  uniform vec3 uNightHorizon;
-  uniform vec3 uNightMoonTint;
+  const mat2 turn = mat2(1.67,1.21,-1.21,1.67);
+  vec3 daySky(vec3 dir) {
+    float up = max(dir.y,0.);
+    vec3 sky = mix(uDayHorizon,uDayZenith,1.-exp(-2.8*up));
+    vec3 sunDir = vec3(-.64,.54,.53);
+    sky += uDaySunTint*.12*pow(max(dot(dir,sunDir),0.),12.);
 
-  varying vec3 vWorldDir;
+    vec2 p = dir.xz*(1.9/(up+.32)) - windDir*(uCloudSpeed*uTime);
+    float body = vapor(p);
+    // Folding the finer noise at its middle leaves round lobes.
+    float lobes = abs(2.*vapor(turn*p+4.)-1.);
+    float cloud = .62*body + .25*lobes + .17*vapor(turn*turn*p*1.4)
+      + .07*(vapor(turn*turn*turn*p*1.9)-.5);
+    float cover = smoothstep(.515,.565,cloud)*smoothstep(.03,.20,dir.y);
+    // Compare with the cloud overhead: lit crowns above cool flat bases.
+    float lit = smoothstep(-.20,.16,body-vapor(p*.84+sunDir.xz*.12)+.22*(lobes-.4));
+    vec3 cloudColor = mix(vec3(.60,.735,.87),vec3(1.,1.,.985),lit);
+    return mix(sky,cloudColor,cover*.96);
+  }
+
+  vec3 nightSky(vec3 dir) {
+    float up = max(dir.y,0.);
+    vec3 sky = mix(uNightHorizon,uNightZenith,pow(up,.58));
+
+    vec2 p = dir.xz*(64./(up+.55));
+    float seed = hashSky(floor(p));
+    vec2 centre = .2+.6*fract(seed*vec2(71.3,313.7));
+    float star = step(.90,seed)*(1.-smoothstep(.03,.12,distance(fract(p),centre)));
+    star *= mix(.25,1.,fract(seed*997.1))*smoothstep(.05,.30,up);
+
+    float moon = max(dot(dir,vec3(.4229,.5438,-.7250)),0.);
+    float halo = .022*pow(moon,14.) + .16*pow(moon,160.);
+    sky += uNightMoonTint*(halo + star*(1.-pow(moon,14.)));
+    return mix(sky,vec3(.86,.90,.96),smoothstep(.99945,.99962,moon));
+  }
 
   void main() {
     vec3 dir = normalize(vWorldDir);
-    float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
-    float skyCurve = pow(clamp(dir.y, 0.0, 1.0), 0.58);
-
-    vec3 daySky = mix(uDayHorizon, uDayZenith, skyCurve);
-    vec3 nightSky = mix(uNightHorizon, uNightZenith, skyCurve);
-
-    // Localized oblique warm spring sun glow from upper-left (-17, 14.5, +14) with zero global pink wash.
-    vec3 sunDir = normalize(vec3(-0.64, 0.54, 0.53));
-    float sunGlow = pow(max(dot(dir, sunDir), 0.0), 12.0) * 0.20;
-    daySky += uDaySunTint * sunGlow;
-
-    // Project onto a high cloud layer and soften distant clouds into the haze.
-    vec2 p = dir.xz * (1.58 / max(.15,dir.y+.11)) - windDir * (uCloudSpeed*uTime);
-    mat2 turn = mat2(1.67,1.21,-1.21,1.67);
-    float cloud = .56*vapor(p)+.26*vapor(turn*p+4.)+
-      .125*vapor(turn*turn*p)+.055*vapor(turn*turn*turn*p);
-    float veil = smoothstep(.43,.69,cloud)*smoothstep(.015,.21,dir.y);
-    daySky = mix(daySky, mix(vec3(.74,.83,.92),vec3(1.22,1.21,1.17),veil),.86*veil);
-
-    // Soft cool moonlit halo on upper-right in Yozakura night mode.
-    vec3 moonDir = normalize(vec3(0.42, 0.54, -0.72));
-    float moonGlow = pow(max(dot(dir, moonDir), 0.0), 18.0) * 0.18;
-    nightSky += uNightMoonTint * moonGlow;
-
-    // Ground hemisphere smoothly blends into horizon color to prevent seam flash.
-    float belowHorizon = 1.0 - smoothstep(-0.08, 0.04, dir.y);
-    daySky = mix(daySky, uDayHorizon * 0.94, belowHorizon);
-    nightSky = mix(nightSky, uNightHorizon * 0.85, belowHorizon);
-
-    vec3 finalSky = mix(daySky, nightSky, clamp(uNightBlend, 0.0, 1.0));
-    // Gentle zenith lift to preserve crisp horizon contrast.
-    finalSky = mix(finalSky, finalSky * 1.02, h * 0.2);
-
-    gl_FragColor = vec4(finalSky, 1.0);
-    #include <tonemapping_fragment>
+    float night = clamp(uNightBlend,0.,1.);
+    // Only the dusk blend pays for both skies.
+    vec3 sky = night < 1. ? daySky(dir) : vec3(0.);
+    if (night > 0.) sky = mix(sky,nightSky(dir),night);
+    gl_FragColor = vec4(sky,1.);
+    // No tone mapping: scene fog is applied after it, so the horizon and the
+    // fogged hills only meet when the sky is display-referred as well.
     #include <colorspace_fragment>
   }
 `;
@@ -122,6 +130,42 @@ export function computeLanternGlow(nightBlend: number): number {
     return 0;
   }
   return THREE.MathUtils.smoothstep(nightBlend, LANTERN_GLOW_THRESHOLD, 0.9);
+}
+
+type EnvKey = "morning" | "night";
+const pendingSkies = new Map<EnvKey, Promise<THREE.DataTexture>>();
+
+/** Starts the sky early. The next loadEnvironment call takes over the request. */
+export function preloadEnvironment(key: EnvKey): void {
+  if (pendingSkies.has(key)) return;
+  const sky = new RGBELoader().loadAsync(ASSETS_3D.env[key]);
+  pendingSkies.set(key, sky);
+  // A failed request must not be handed to the scene once the network is back.
+  sky.catch(() => {
+    if (pendingSkies.get(key) === sky) pendingSkies.delete(key);
+  });
+}
+
+/** The caller owns and disposes the returned texture. */
+export function loadEnvironment(key: EnvKey): Promise<THREE.DataTexture> {
+  preloadEnvironment(key);
+  const sky = pendingSkies.get(key)!;
+  pendingSkies.delete(key);
+  return sky;
+}
+
+const SHADOW_STEP_M = 5;
+const LANTERN_SPACING_M = 10;
+const snap = (value: number, step: number) => Math.round(value / step) * step;
+
+/** Centre of the sun's shadow map. Steps along with the camera and lands on each gate stop. */
+export function shadowFocusZ(eyeZ: number): number {
+  return snap(eyeZ - PRE_GATE_STOP_OFFSET_M, SHADOW_STEP_M) - 2;
+}
+
+/** The lantern pair ahead of the camera, lit by the two real point lights. */
+export function lanternPairZ(eyeZ: number): number {
+  return snap(eyeZ - PRE_GATE_STOP_OFFSET_M, LANTERN_SPACING_M) + 1.65;
 }
 
 export interface ToriiAtmosphereProps {
@@ -281,14 +325,10 @@ export function ToriiAtmosphere({
       };
     }
 
-    const hdrUrl =
-      targetBlend === 1 ? ASSETS_3D.env.night : ASSETS_3D.env.morning;
     const pmremGenerator = new THREE.PMREMGenerator(gl);
     pmremGenerator.compileEquirectangularShader();
-    const loader = new RGBELoader();
 
-    loader.load(
-      hdrUrl,
+    loadEnvironment(envKey).then(
       (hdrTexture) => {
         if (cancelled) {
           hdrTexture.dispose();
@@ -314,7 +354,6 @@ export function ToriiAtmosphere({
         invalidate();
         onEnvLoadedRef.current?.(envKey);
       },
-      undefined,
       () => {
         // Keep existing lighting functional if HDRI fails to decode in headless environments.
         pmremGenerator.dispose();
@@ -364,27 +403,7 @@ export function ToriiAtmosphere({
     invalidate,
   ]);
 
-  // Keep directional shadow frustum & visible ahead lantern point lights aligned with resting zone.
-  const aheadLanternZ = gateZ + 1.65;
-  const focusCenterZ = gateZ - 2;
-
-  useEffect(() => {
-    const sun = sunLightRef.current;
-    const sunTarget = sunTargetRef.current;
-    if (sun && sunTarget) {
-      const [sunX, sunY, sunDz] = SPRING_DAYLIGHT_LIGHTING.sunPositionOffset;
-      sun.position.set(sunX, sunY, focusCenterZ + sunDz);
-      sunTarget.position.set(0, 0, focusCenterZ);
-      sunTarget.updateMatrixWorld();
-      sun.target = sunTarget;
-    }
-    if (lanternLightLRef.current) {
-      lanternLightLRef.current.position.set(-3.1, 1.52, aheadLanternZ);
-    }
-    if (lanternLightRRef.current) {
-      lanternLightRRef.current.position.set(3.1, 1.52, aheadLanternZ);
-    }
-  }, [focusCenterZ, aheadLanternZ]);
+  const shadowZRef = useRef<number | null>(null);
 
   // Apply shadow budget toggles immediately (JSX prop change already queues the R3F render).
   useEffect(() => {
@@ -395,6 +414,24 @@ export function ToriiAtmosphere({
   }, [budget.dynamicShadows]);
 
   useFrame((_, delta) => {
+    const eyeZ =
+      liveCameraZRef?.current ?? gateZRef.current + PRE_GATE_STOP_OFFSET_M;
+    const sun = sunLightRef.current;
+    const sunTarget = sunTargetRef.current;
+    const focusZ = shadowFocusZ(eyeZ);
+    if (sun && sunTarget && focusZ !== shadowZRef.current) {
+      const [sunX, sunY, sunDz] = SPRING_DAYLIGHT_LIGHTING.sunPositionOffset;
+      sun.position.set(sunX, sunY, focusZ + sunDz);
+      sunTarget.position.set(0, 0, focusZ);
+      sunTarget.updateMatrixWorld();
+      sun.target = sunTarget;
+      shadowZRef.current = focusZ;
+      gl.shadowMap.needsUpdate = true;
+    }
+    const lanternZ = lanternPairZ(eyeZ);
+    lanternLightLRef.current?.position.set(-3.1, 1.52, lanternZ);
+    lanternLightRRef.current?.position.set(3.1, 1.52, lanternZ);
+
     let target: number = targetBlendRef.current;
     // In light mode when walking to Exam (Gate 7), hold morning daylight until the final approach
     // so intermediate gates read in daylight and twilight blooms smoothly as we near 試.
@@ -518,15 +555,10 @@ export function ToriiAtmosphere({
         renderOrder={-10}
       />
 
-      <object3D ref={sunTargetRef} position={[0, 0, focusCenterZ]} />
+      <object3D ref={sunTargetRef} />
 
       <directionalLight
         ref={sunLightRef}
-        position={[
-          SPRING_DAYLIGHT_LIGHTING.sunPositionOffset[0],
-          SPRING_DAYLIGHT_LIGHTING.sunPositionOffset[1],
-          focusCenterZ + SPRING_DAYLIGHT_LIGHTING.sunPositionOffset[2],
-        ]}
         intensity={
           targetBlend === 1
             ? SPRING_DAYLIGHT_LIGHTING.sunIntensityNight
@@ -578,7 +610,6 @@ export function ToriiAtmosphere({
 
       <pointLight
         ref={lanternLightLRef}
-        position={[-3.1, 1.52, aheadLanternZ]}
         color={TORII_SCENE_PALETTE.night.lanternAmber}
         intensity={targetBlend === 1 ? 9.5 : 0}
         distance={12}
@@ -586,7 +617,6 @@ export function ToriiAtmosphere({
       />
       <pointLight
         ref={lanternLightRRef}
-        position={[3.1, 1.52, aheadLanternZ]}
         color={TORII_SCENE_PALETTE.night.lanternAmber}
         intensity={targetBlend === 1 ? 9.5 : 0}
         distance={12}

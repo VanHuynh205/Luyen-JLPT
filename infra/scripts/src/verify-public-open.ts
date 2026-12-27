@@ -164,6 +164,7 @@ const PUBLIC_STATIC_EXACT = new Set([
   "_headers",
   "icons/pwa-192.png",
   "icons/pwa-512.png",
+  "assets/backgrounds/home-sakura-bough.webp",
   "assets/backgrounds/torii-corridor-landscape.webp",
   "assets/backgrounds/torii-corridor-portrait.webp",
   "assets/fonts/Fraunces.woff2",

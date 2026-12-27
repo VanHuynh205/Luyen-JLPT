@@ -401,12 +401,11 @@ jobs:
           assets=(Luyen-JLPT-windows-x64-setup.exe Luyen-JLPT-windows-x64-setup.exe.sig latest.json Luyen-JLPT-android.apk Luyen-JLPT-android-x86_64.apk android-latest.json)
           sha256sum -- "${assets[@]}" > SHA256SUMS.txt
           release_notes=$(cat <<'EOF'
-          Bản vá v0.6.1 cho Windows và Android (so với v0.6.0):
+          Bản v0.7.0 cho Windows và Android (so với v0.6.1):
 
-          - Khôi phục đồng bộ bài học đầy đủ (N4, N3, 9 đề thi) trên Web và App Desktop/Android; tách nhánh triển khai công khai khỏi worker học tập để không bị ghi đè dữ liệu mẫu; bảo vệ bộ nhớ đệm bài học đầy đủ trên App không bị xóa nhầm.
-          - Khắc phục triệt để phát hiện và tự cập nhật trong App Android từ v0.4.0–v0.5.2 và v0.6.0: tự cập nhật trong ứng dụng cài bản ARM (`aarch64` + `armv7`, gọn dưới 60 MiB) qua `Luyen-JLPT-android.apk`, thiết bị/trình giả lập `x86_64` có thể tải và cài thủ công tệp `Luyen-JLPT-android-x86_64.apk`; sửa lỗi timeout báo nhầm "đã mới nhất" và kiểm tra quyền cài đặt trước khi tải APK.
-          - Tối ưu bộ cài và tự cập nhật Windows: chuyển sang WebView2 bootstrapper giảm dung lượng bộ cài từ ~295 MiB xuống còn ~20 MiB, mở rộng timeout tải, giảm tần suất cập nhật tiến trình toast và bổ sung khóa `windows-x86_64` dự phòng trong `latest.json`.
-          - Cố định vòng đời bộ kiểm tra cập nhật ngoài ranh giới remount tài khoản, bổ sung tự kiểm tra khi quay lại ứng dụng và thêm nút cài cập nhật / mở trang Releases trực tiếp trong mục Tài khoản.
+          - Khu vườn 3D vẽ lại theo phong cách cách điệu: hoa anh đào, lá, tuyết tùng, bụi cây, đá, cỏ và đồi đồng bộ màu với bầu trời, cả ban ngày lẫn ban đêm.
+          - Trang chủ có camera trôi nhẹ theo cuộn trang và chuột, thêm cành hoa anh đào ở tiền cảnh trên màn hình lớn. Các trang danh sách trôi nhẹ hơn; trang học và luyện đề vẫn đứng yên. Tắt hiệu ứng chuyển động của hệ thống thì camera không trôi.
+          - Đỡ tốn pin: ở trang học, cảnh 3D ngừng vẽ 2 giây sau khi camera dừng.
           - Đối chiếu `SHA256SUMS.txt` trước khi cài đặt.
           EOF
           )
