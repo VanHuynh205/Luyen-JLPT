@@ -162,7 +162,7 @@ describe("Washi surface & contrast tokens (index.css)", () => {
     expect(bgCardIdx).toBeGreaterThan(-1);
     expect(bgPrimaryIdx).toBeGreaterThan(bgCardIdx);
     expect(INDEX_CSS).toMatch(
-      /\.corridor-content-stage\[data-corridor-travel="traveling"\]\s*\{[\s\S]*?opacity:\s*0;[\s\S]*?pointer-events:\s*none;/,
+      /\.corridor-content-stage\[data-corridor-travel="traveling"\]\s*\{[\s\S]*?opacity:\s*0\.004;[\s\S]*?pointer-events:\s*none;/,
     );
     expect(KANJI_QUIZ_PAGE).toContain("inactiveProps");
     expect(KANJI_LIBRARY_PAGE).toContain("inactiveProps");

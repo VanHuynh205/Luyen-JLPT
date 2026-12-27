@@ -93,3 +93,31 @@ test("360px layout keeps primary study actions at least 44px high", async ({
     360,
   );
 });
+
+test("the footer stays below the screen while the page changes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await expect(page.locator('[data-ocid="home.page"]')).toBeVisible();
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { __footerSeen: seen });
+    const look = () => {
+      const top = document.querySelector("footer")?.getBoundingClientRect().top;
+      if (top !== undefined && top < window.innerHeight)
+        seen.push(`${location.pathname} ${Math.round(top)}`);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  for (const id of ["vocabulary", "reading", "reader", "exam", "home"]) {
+    await page.locator(`[data-ocid="nav.${id}.link"]`).click();
+    await page.waitForTimeout(500);
+  }
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __footerSeen: string[] }).__footerSeen,
+    ),
+  ).toEqual([]);
+});

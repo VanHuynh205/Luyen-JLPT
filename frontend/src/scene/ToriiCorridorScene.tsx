@@ -1,5 +1,5 @@
 import type { ResolvedTheme } from "@/hooks/useThemePreference";
-import { Preload, useGLTF, useTexture } from "@react-three/drei";
+import { useGLTF, useTexture } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
   type MutableRefObject,
@@ -66,10 +66,13 @@ import {
   shrineWoodland,
 } from "./shrineHaiden";
 import {
+  type Steps,
+  type StepsResult,
   WALKWAY_WIDTH,
-  gardenMask,
+  finishSteps,
   gardenMaskBounds,
-  scatterGarden,
+  gardenMaskSteps,
+  scatterGardenSteps,
   walkwayEnd,
 } from "./springGarden";
 import {
@@ -96,6 +99,7 @@ import {
 } from "./toriiTextures";
 
 import { paintSprays, swapSprays } from "./foliageSprays";
+import { startBuild, warmUpScene } from "./sceneWarmup";
 import {
   type SpringSettings,
   type SpringUniforms,
@@ -1612,6 +1616,36 @@ export function mergeHaidenWithRocks(
   return batch;
 }
 
+/**
+ * Building the plants takes hundreds of milliseconds, so it is spread over many
+ * frames. The previous result stays on screen until the next one is finished.
+ */
+function useBuiltInFrames<T extends { dispose(): void }>(
+  build: () => Steps<T | null>,
+  onBuilt: () => void,
+) {
+  const [built, setBuilt] = useState<T | null>(null);
+  useEffect(
+    () =>
+      startBuild(
+        build(),
+        (result) => {
+          setBuilt(result);
+          onBuilt();
+        },
+        (error) => {
+          // Rethrown while rendering, so that the error boundary sees it.
+          setBuilt(() => {
+            throw error;
+          });
+        },
+      ),
+    [build, onBuilt],
+  );
+  useEffect(() => () => built?.dispose(), [built]);
+  return built;
+}
+
 function ShrineLandscape({
   lanternGlowRef,
   uniforms,
@@ -1621,7 +1655,9 @@ function ShrineLandscape({
   compact,
   nightBlendRef,
   cameraMovingRef,
+  onPlanted,
 }: {
+  onPlanted: () => void;
   scene: THREE.Object3D;
   lanternGlowRef: MutableRefObject<number>;
   visible: boolean;
@@ -1718,8 +1754,6 @@ function ShrineLandscape({
       }
     });
 
-    if (result.rocks)
-      mossMap.value = gardenMask(result.rocks.geometry, GARDEN_LAYOUT);
     const rockBatch = result.rocks
       ? mergeHaidenWithRocks(result.rocks.geometry, haiden)
       : null;
@@ -1727,23 +1761,25 @@ function ShrineLandscape({
   }, [scene, gl, leafy, daylight, uniforms, hall.scene, glow]);
 
   const expanded = settings.grassDensity > 1 || settings.flowerDensity > 1;
-  const understory = useMemo(
-    () =>
-      parts.terrain && parts.rocks
-        ? buildSpringGarden(
-            parts.terrain.geometry,
-            parts.rocks.geometry,
-            garden.scene,
-            compact,
-            leafy,
-            uniforms,
-            settings.seed,
-            expanded,
-          )
-        : null,
+  const build = useCallback(
+    function* () {
+      const { terrain, rocks, mossMap } = parts;
+      if (!terrain || !rocks) return null;
+      mossMap.value ??= yield* gardenMaskSteps(rocks.geometry, GARDEN_LAYOUT);
+      return yield* springGardenSteps(
+        terrain.geometry,
+        rocks.geometry,
+        garden.scene,
+        compact,
+        leafy,
+        uniforms,
+        settings.seed,
+        expanded,
+      );
+    },
     [parts, garden.scene, compact, leafy, uniforms, settings.seed, expanded],
   );
-  useEffect(() => () => understory?.dispose(), [understory]);
+  const understory = useBuiltInFrames(build, onPlanted);
 
   // Preserve the same planting through the complete Yozakura transition.
   useFrame(({ camera }) => {
@@ -1806,7 +1842,7 @@ interface FoliageStamp {
 // Static wood, shrubs and compact mobile crowns share one draw per atlas.
 // Reserve just one moving close-up crown per atlas on mobile. Only rewrite
 // its vertices when the nearest tree changes, never on every walking frame.
-function buildFoliageBatch(
+function* buildFoliageBatch(
   entries: FoliageStamp[],
   close: THREE.BufferGeometry[],
 ) {
@@ -1918,22 +1954,30 @@ function buildFoliageBatch(
       original[start + i] = first + src.getX(i);
     return original.subarray(start, start + src.count);
   }
-  for (const g of close) decode(g);
+  for (const g of close) {
+    decode(g);
+    yield;
+  }
   let first = 0;
   let start = 0;
-  const ranges = entries.map(({ index, matrix, levels, shoots, wood }) => ({
-    wood,
-    shoots,
-    matrix,
-    index,
-    levels: levels.map((g) => {
-      if (!g) return null;
-      const range = write(g, matrix, first, start);
+  const ranges: (Omit<FoliageStamp, "levels"> & {
+    levels: (Uint32Array | null)[];
+  })[] = [];
+  for (const { levels, ...entry } of entries) {
+    const written: (Uint32Array | null)[] = [];
+    for (const g of levels) {
+      if (!g) {
+        written.push(null);
+        continue;
+      }
+      const range = write(g, entry.matrix, first, start);
       first += g.getAttribute("position").count;
       start += range.length;
-      return range;
-    }),
-  }));
+      written.push(range);
+      yield;
+    }
+    ranges.push({ ...entry, levels: written });
+  }
   for (const g of decoded.keys()) if (!close.includes(g)) decoded.delete(g);
   // Only the opaque wood tubes have a closed circumference. Test their
   // face planes before submission. Thin leaves and petals stay two-sided.
@@ -1954,6 +1998,7 @@ function buildFoliageBatch(
         planes[j + 3] = b.dot(a);
       }
       faces.set(range, planes);
+      yield;
     }
   }
   let lastMatrix: THREE.Matrix4 | undefined;
@@ -2034,7 +2079,11 @@ export const GARDEN_LAYOUT = {
   cherry: ORIGINAL_SAKURA,
 };
 
-export function buildSpringGarden(
+export const buildSpringGarden = (
+  ...args: Parameters<typeof springGardenSteps>
+) => finishSteps(springGardenSteps(...args));
+
+export function* springGardenSteps(
   terrain: THREE.BufferGeometry,
   rocks: THREE.BufferGeometry,
   source: THREE.Object3D,
@@ -2047,9 +2096,9 @@ export function buildSpringGarden(
   const group = new THREE.Group();
   group.name = "spring-garden";
   group.renderOrder = 100;
-  const batch = buildGardenBatch(
+  const batch = yield* buildGardenBatch(
     (sink) =>
-      scatterGarden(
+      scatterGardenSteps(
         terrain,
         rocks,
         GARDEN_LAYOUT,
@@ -2196,11 +2245,12 @@ const identity = new THREE.Matrix4();
 
 // Lower mobile LODs share one indexed draw with their wood. Expand each
 // prototype once, then reuse it for every placement of its silhouette.
-function expandCrown(shoots: THREE.InstancedMesh, cherry: boolean) {
+function* expandCrown(shoots: THREE.InstancedMesh, cherry: boolean) {
   const matrix = new THREE.Matrix4();
   const tint = new THREE.Color();
   const parts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < shoots.count; i++) {
+    if (i % 8 === 0) yield;
     shoots.getMatrixAt(i, matrix);
     const part = normalizeGeometryForMerge(
       shoots.geometry,
@@ -2339,7 +2389,10 @@ type FoliageSource = {
 
 // Group by shoot template rather than tree. One instance buffer spans both
 // banks, all silhouettes using that template, and both walking directions.
-export function createFoliageRenderer({
+export const createFoliageRenderer = (source: FoliageSource) =>
+  finishSteps(foliageSteps(source));
+
+function* foliageSteps({
   family,
   roots,
   highTier,
@@ -2384,13 +2437,18 @@ export function createFoliageRenderer({
   const daylight = sprays && paintSprays(material, cherry, wind);
 
   const prototypes = new Map<string, THREE.BufferGeometry>();
+  function* expand(name: string) {
+    const obj = mesh(name);
+    if (obj instanceof THREE.InstancedMesh && !prototypes.has(name))
+      prototypes.set(name, yield* expandCrown(obj, cherry));
+  }
   function prototype(name: string) {
     const cached = prototypes.get(name);
     if (cached) return cached;
     const obj = mesh(name);
     const result =
       obj instanceof THREE.InstancedMesh
-        ? expandCrown(obj, cherry)
+        ? finishSteps(expandCrown(obj, cherry))
         : normalizeGeometryForMerge(
             obj.geometry,
             identity,
@@ -2408,7 +2466,7 @@ export function createFoliageRenderer({
   const entries: FoliageStamp[] = [];
   const mobileCrowns = new Set<THREE.BufferGeometry>();
   const hulls = new Map<string, THREE.Vector3[]>();
-  const trees = placements.map((tree, index) => {
+  function* grow(tree: (typeof placements)[number], index: number) {
     const variant = "variant" in tree ? tree.variant : "";
     const base =
       "baseProto" in tree ? tree.baseProto : `Sakura_Variant${variant}`;
@@ -2459,6 +2517,7 @@ export function createFoliageRenderer({
       : cedar
         ? [base, `${base}_Far`]
         : [base, `${base}_Canopy`, `${base}_Far`];
+    if (!highTier) for (const name of names) yield* expand(name);
     const shoots = mesh(base);
     if (!(shoots instanceof THREE.InstancedMesh))
       throw new Error(`Missing shoot instances ${base}`);
@@ -2552,7 +2611,12 @@ export function createFoliageRenderer({
       bounds: bounds.applyMatrix4(matrix),
       crown: { levels, shootInstances, cedar, closeUp, choices },
     };
-  });
+  }
+  const trees: StepsResult<ReturnType<typeof grow>>[] = [];
+  for (const [index, tree] of placements.entries()) {
+    trees.push(yield* grow(tree, index));
+    yield;
+  }
   const shrubBounds: THREE.Box3[] = [];
   if (!cherry) {
     for (const shrub of WOODLAND_SHRUB_ENTRIES) {
@@ -2571,7 +2635,7 @@ export function createFoliageRenderer({
       shrubBounds.push(geometry.boundingBox!.clone().applyMatrix4(matrix));
     }
   }
-  const batch = buildFoliageBatch(entries, [...mobileCrowns]);
+  const batch = yield* buildFoliageBatch(entries, [...mobileCrowns]);
   for (const geometry of prototypes.values())
     if (!mobileCrowns.has(geometry)) geometry.dispose();
   prototypes.clear();
@@ -2773,7 +2837,9 @@ function CorridorFoliage({
   nightBlendRef,
   cameraMovingRef,
   auditRef,
+  onGrown,
 }: {
+  onGrown: () => void;
   sceneA: THREE.Object3D;
   sceneB: THREE.Object3D;
   sceneFar: THREE.Object3D;
@@ -2790,9 +2856,9 @@ function CorridorFoliage({
   cameraMovingRef: MutableRefObject<boolean>;
   auditRef: MutableRefObject<ToriiFoliageAuditSnapshot>;
 }) {
-  const sakura = useMemo(
-    () =>
-      createFoliageRenderer({
+  const build = useCallback(
+    function* () {
+      const sakura = yield* foliageSteps({
         family: "sakura",
         roots: [sceneA, sceneB, sceneFar],
         sprays,
@@ -2801,11 +2867,29 @@ function CorridorFoliage({
         highTier,
         legacy,
         castShadow,
-      }),
+      });
+      const green = yield* foliageSteps({
+        family: "green",
+        roots: [scene],
+        sprays,
+        wind,
+        highTier,
+        legacy,
+      });
+      return {
+        sakura,
+        green,
+        dispose() {
+          sakura.dispose();
+          green.dispose();
+        },
+      };
+    },
     [
       sceneA,
       sceneB,
       sceneFar,
+      scene,
       sprays,
       wind,
       sharedMaterial,
@@ -2814,23 +2898,19 @@ function CorridorFoliage({
       castShadow,
     ],
   );
-  const green = useMemo(
-    () =>
-      createFoliageRenderer({
-        family: "green",
-        roots: [scene],
-        sprays,
-        wind,
-        highTier,
-        legacy,
-      }),
-    [scene, sprays, wind, highTier, legacy],
-  );
-  useEffect(() => () => sakura.dispose(), [sakura]);
-  useEffect(() => () => green.dispose(), [green]);
+  const foliage = useBuiltInFrames(build, onGrown);
+  const gl = useThree((state) => state.gl);
+  const invalidate = useThree((state) => state.invalidate);
+  // The shadows of a new quality level were baked while the old trees still stood.
+  useEffect(() => {
+    if (!foliage) return;
+    if (gl.shadowMap) gl.shadowMap.needsUpdate = true;
+    invalidate();
+  }, [foliage, gl, invalidate]);
 
   useFrame(({ camera, size }) => {
-    if (!visible) return;
+    if (!visible || !foliage) return;
+    const { sakura, green } = foliage;
     const detail = phone ? foliageDetail(size.height) : 1;
     const blend = THREE.MathUtils.clamp(nightBlendRef.current, 0, 1);
     sakura.update(camera, blend, cameraMovingRef.current, detail);
@@ -2861,10 +2941,11 @@ function CorridorFoliage({
     audit.gate1GreenLod = green.assignments["woodland-3"];
     publishFoliageAudit(audit);
   });
+  if (!foliage) return null;
   return (
     <group visible={visible} dispose={null}>
-      <primitive object={green.group} />
-      <primitive object={sakura.group} />
+      <primitive object={foliage.green.group} />
+      <primitive object={foliage.sakura.group} />
     </group>
   );
 }
@@ -3194,6 +3275,8 @@ export function beginUploadFrame(renderer: THREE.WebGLRenderer) {
   renderer.info.render.frame++;
 }
 
+const WARM_UP_LIMIT_MS = 30_000;
+
 export function ToriiCorridorScene({
   target,
   theme,
@@ -3342,17 +3425,57 @@ export function ToriiCorridorScene({
     fade: 0,
   });
 
-  // Notify parent once the scene mounts with all GLTFs resolved.
+  useEffect(() => markToriiSceneAssetsReady(), []);
+
+  // The scene stays hidden behind the still picture until its shaders are built.
+  // The sky comes first, because its light is part of every shader.
+  const rootRef = useRef<THREE.Group>(null);
+  const [skySettled, setSkySettled] = useState(false);
+  // Counted, so that a rebuild during the warm-up starts it again.
+  const [planted, setPlanted] = useState(0);
+  const [grown, setGrown] = useState(0);
+  const [warm, setWarm] = useState(false);
+  const offscreen = spring.enabled;
   useEffect(() => {
-    if (!readyFiredRef.current) {
-      readyFiredRef.current = true;
-      markToriiSceneAssetsReady();
-      onReady?.();
-      if (!documentHiddenRef.current) {
-        invalidate();
-      }
-    }
-  }, [onReady, invalidate]);
+    const root = rootRef.current;
+    if (!skySettled || !planted || !grown || warm || !root) return;
+    let cancelled = false;
+    const show = () => {
+      if (!cancelled) setWarm(true);
+    };
+    // If the warm-up fails, the first frame builds what is missing.
+    warmUpScene(gl, scene, camera, root, offscreen, () => cancelled).then(
+      show,
+      show,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [skySettled, planted, grown, warm, gl, scene, camera, offscreen]);
+
+  // A request that never answers must not hide the scene for good.
+  useEffect(() => {
+    if (warm) return;
+    const timer = setTimeout(() => setWarm(true), WARM_UP_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [warm]);
+
+  // Notify parent once the first complete frame is on the canvas.
+  useEffect(() => {
+    if (!warm || readyFiredRef.current) return;
+    if (gl.shadowMap) gl.shadowMap.needsUpdate = true;
+    invalidate(2);
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        readyFiredRef.current = true;
+        onReady?.();
+        // Decoding the exam's night sky takes 70 ms, so do it before the walk there.
+        if (atmosphereTarget === 0 && navigator.onLine !== false)
+          preloadEnvironment("night");
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [warm, gl, onReady, invalidate, atmosphereTarget]);
 
   // Only trees in view cast shadows, so a resize needs new ones as well.
   const shadowBakeKey = `${budget.dynamicShadows}:${budget.secondaryShadows}:${budget.nearGate}:${size.width}x${size.height}`;
@@ -4030,6 +4153,7 @@ export function ToriiCorridorScene({
 
   const handleEnvLoaded = useCallback(
     (envKey: "morning" | "night") => {
+      setSkySettled(true);
       loadedEnvKeyRef.current = envKey;
       const { effectiveTextureTier: targetTier, activeEnvKey: targetEnv } =
         activeAssetTargetRef.current;
@@ -4037,6 +4161,10 @@ export function ToriiCorridorScene({
     },
     [maybeNotifyAssetLoaded],
   );
+
+  const handleGrown = useCallback(() => setGrown((n) => n + 1), []);
+  const handlePlanted = useCallback(() => setPlanted((n) => n + 1), []);
+  const handleEnvFailed = useCallback(() => setSkySettled(true), []);
 
   useEffect(() => {
     maybeNotifyAssetLoaded(effectiveTextureTier, activeEnvKey);
@@ -4049,7 +4177,7 @@ export function ToriiCorridorScene({
   );
 
   return (
-    <group name="torii-corridor-scene">
+    <group ref={rootRef} name="torii-corridor-scene" visible={warm}>
       {spring.enabled && (
         <Suspense fallback={null}>
           <SpringPostProcessing telemetry={telemetryRecorder} />
@@ -4069,6 +4197,7 @@ export function ToriiCorridorScene({
         liveCameraZRef={liveZRef}
         cameraMovingRef={cameraMovingRef}
         onEnvLoaded={handleEnvLoaded}
+        onEnvFailed={handleEnvFailed}
       />
 
       <ShrineLandscape
@@ -4080,6 +4209,7 @@ export function ToriiCorridorScene({
         scene={landscapeLod0.scene}
         visible={budget.stonePath}
         compact={spring.mobile || budget.tier === "eco"}
+        onPlanted={handlePlanted}
       />
       <StoneWalkway
         textureTier={budget.textureTier}
@@ -4152,6 +4282,7 @@ export function ToriiCorridorScene({
         nightBlendRef={nightBlendRef}
         cameraMovingRef={cameraMovingRef}
         auditRef={foliageAuditRef}
+        onGrown={handleGrown}
       />
 
       <SakuraPetals
@@ -4168,8 +4299,6 @@ export function ToriiCorridorScene({
         audit={spring.audit}
         petalsActiveRef={petalsActiveRef}
       />
-
-      <Preload all />
     </group>
   );
 }

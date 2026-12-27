@@ -467,7 +467,7 @@ html[data-torii-stage="active"] body {
 }
 
 .corridor-content-stage[data-corridor-travel="traveling"] {
-  opacity: 0;
+  opacity: 0.004;
   pointer-events: none;
   transform: translateY(14px);
 }

@@ -152,7 +152,7 @@ test("losing a live WebGL2 context restores the fallback and preserves navigatio
   await page.goto("/");
   const canvas = page.locator("canvas");
   const backdrop = fallbackLayer(page);
-  await expect(backdrop).toHaveCSS("opacity", "0", { timeout: 15_000 });
+  await expect(backdrop).toHaveCSS("opacity", "0", { timeout: 30_000 });
 
   const lost = await canvas.evaluate((element: HTMLCanvasElement) => {
     const extension = element

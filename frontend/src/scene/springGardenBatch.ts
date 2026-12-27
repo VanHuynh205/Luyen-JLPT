@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import {
   type GardenSink,
-  type Plant,
+  type Steps,
   bloomReach,
   crestReach,
   walkwayEnd,
@@ -113,8 +113,8 @@ function distantCups(indices: ArrayLike<number>) {
 
 // The final texture height is unknown until scattering ends. Keep temporary
 // pages numeric so an entire route never retains a Matrix4 and Color per tuft.
-function collectPlants(
-  input: Plant[] | ((sink: GardenSink) => void),
+function* collectPlants(
+  scatter: (sink: GardenSink) => Steps<unknown>,
   shapes: readonly string[],
 ) {
   const pageSize = 4096;
@@ -146,15 +146,12 @@ function collectPlants(
       page.chunks[j] = chunk;
     },
   };
-  if (typeof input === "function") input(sink);
-  else
-    for (const p of input)
-      sink.append(p.kind, p.chunk, p.densityRank, p.matrix, p.tint);
+  yield* scatter(sink);
   return { pages, pageSize, length: sink.length };
 }
 
-export function buildGardenBatch(
-  input: Plant[] | ((sink: GardenSink) => void),
+export function* buildGardenBatch(
+  scatter: (sink: GardenSink) => Steps<unknown>,
   source: THREE.Object3D,
   compact: boolean,
 ) {
@@ -192,7 +189,7 @@ export function buildGardenBatch(
     (sum, g) => sum + g.getAttribute("position").count,
     0,
   );
-  const plants = collectPlants(input, shapes);
+  const plants = yield* collectPlants(scatter, shapes);
   const rows = Math.max(1, Math.ceil(plants.length / 256));
   if (width > gardenVertexStride || rows > 4096)
     throw new RangeError("Spring garden exceeds its WebGL2 lookup tables");
@@ -251,6 +248,7 @@ export function buildGardenBatch(
     types.set(page.types.subarray(0, count), offset);
   }
   for (let i = 0; i < plants.length; i++) {
+    if (i % 4096 === 0) yield;
     const k = i * 16;
     position.set(transforms[k + 3], transforms[k + 7], transforms[k + 11]);
     ranks[i] = transforms[k + 15];

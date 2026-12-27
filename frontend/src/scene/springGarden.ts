@@ -123,10 +123,28 @@ export function gardenRoots(layout: GardenLayout) {
   ];
 }
 
+/** Long work that can pause at every yield, so a frame can be drawn between. */
+export type Steps<T> = Generator<undefined, T>;
+export type StepsResult<S> = S extends Generator<undefined, infer T>
+  ? T
+  : never;
+
+export function finishSteps<T>(steps: Steps<T>): T {
+  let result = steps.next();
+  while (!result.done) result = steps.next();
+  return result.value;
+}
+
 // 16 samples/m over the route. R is distance to the projected rock silhouette,
 // G protects the damp soil around trunks. No extra mesh or coplanar surfaces.
 export const gardenMaskBounds = new THREE.Vector4(-16, -116, 32, 128);
-export function gardenMask(rocks: THREE.BufferGeometry, layout: GardenLayout) {
+export const gardenMask = (rocks: THREE.BufferGeometry, layout: GardenLayout) =>
+  finishSteps(gardenMaskSteps(rocks, layout));
+
+export function* gardenMaskSteps(
+  rocks: THREE.BufferGeometry,
+  layout: GardenLayout,
+): Steps<THREE.DataTexture> {
   const n = 512;
   const rows = 2048;
   const { x: left, y: back, z: span } = gardenMaskBounds;
@@ -138,6 +156,7 @@ export function gardenMask(rocks: THREE.BufferGeometry, layout: GardenLayout) {
   for (let j = 0; j < rows; j++) {
     const z = back + (j + 0.5) * step;
     if (z < backHill.end || z > pilot.end) continue;
+    if (j % 8 === 0) yield;
     for (let i = 0; i < n; i++) {
       const x = left + (i + 0.5) * step;
       if (Math.abs(x) < 3.65 || Math.abs(x) > 8) continue;
@@ -155,6 +174,7 @@ export function gardenMask(rocks: THREE.BufferGeometry, layout: GardenLayout) {
   // reaches about 0.16 m beneath overhangs, with no change to grass clearance.
   const exterior = data.slice();
   for (let k = 0; k < data.length; k += 2) {
+    if (k % 65536 === 0) yield;
     if (exterior[k] !== 255) continue;
     let inside = true;
     for (let dz = -3; dz <= 3 && inside; dz++)
@@ -170,6 +190,7 @@ export function gardenMask(rocks: THREE.BufferGeometry, layout: GardenLayout) {
     const cx = (p[0] - left) / step - 0.5;
     const cz = (p[2] - back) / step - 0.5;
     const extent = (r + 1) / step;
+    yield;
     for (
       let j = Math.max(0, Math.ceil(cz - extent));
       j <= Math.min(rows - 1, cz + extent);
@@ -194,7 +215,11 @@ export function gardenMask(rocks: THREE.BufferGeometry, layout: GardenLayout) {
   return map;
 }
 
-export function scatterGarden(
+export const scatterGarden = (
+  ...args: Parameters<typeof scatterGardenSteps>
+): Plant[] => finishSteps(scatterGardenSteps(...args));
+
+export function* scatterGardenSteps(
   terrain: THREE.BufferGeometry,
   rocks: THREE.BufferGeometry,
   layout: GardenLayout,
@@ -202,7 +227,7 @@ export function scatterGarden(
   expanded = false,
   compactOnly = false,
   sink?: GardenSink,
-) {
+): Steps<Plant[]> {
   const terrainAt = surfaceIndex(terrain, 0);
   const rocksAt = surfaceIndex(rocks, 0.55);
   const plants: Plant[] = [];
@@ -437,12 +462,14 @@ export function scatterGarden(
             plant(side * (x + rand() * step), z + rand() * step, "Crest");
           }
           z += step;
+          yield;
         }
         for (
           let z = Math.max(region.start, lastEyeZ - bloomReach) + 1;
           z < region.end;
           z += 3 + composition() * 3
         ) {
+          yield;
           const x = outer ? 13 + composition() * 22 : 5 + composition() * 19;
           const accent = composition() < 0.33 ? "Lilac" : "Buttercup";
           patch(side * x, z, 13, 0.61, accent);
@@ -463,6 +490,7 @@ export function scatterGarden(
     // Thin the upper slope progressively, away from the foreground.
     for (const side of [-1, 1]) {
       for (let z = region.start; z < region.end; z += 0.155) {
+        yield;
         for (let x = 3.69; x < 17.8; x += 0.155) {
           if (
             rand() <
@@ -478,11 +506,13 @@ export function scatterGarden(
       // Concentrate fine shoots along the visible rock margins without
       // repeating the rock positions or planting a ring around every tree.
       for (let i = 0; i < 5600; i++) {
+        if (i % 256 === 0) yield;
         const x = (rand() < 0.56 ? -1 : 1) * (3.85 + rand() * 3.1);
         plant(x, -5.8 + rand() * 10.5, "Moss");
       }
     } else {
       for (let i = 0; i < 5200; i++) {
+        if (i % 256 === 0) yield;
         const x = (rand() < 0.5 ? -1 : 1) * (3.8 + rand() * 3.55);
         plant(x, region.start + rand() * depth, "Moss");
       }
@@ -558,6 +588,7 @@ export function scatterGarden(
           const radius = 0.34 + 0.11 * band + 0.09 * composition();
           const accent = j % 3 === lilac ? "Lilac" : "Buttercup";
           for (let retry = 0; retry < 5; retry++) {
+            yield;
             const x =
               [4.42, 6.4, 8.9][band] +
               (0.25 + band * 0.43) * Math.sin(phase + z * 0.73 + retry * 2.4);
@@ -576,9 +607,10 @@ export function scatterGarden(
       }
     }
     // Interleave the distant fans with the upper edge of SpringFar.
-    function crestStrip(start: number, end: number, inner: number) {
+    function* crestStrip(start: number, end: number, inner: number) {
       for (const side of [-1, 1]) {
         for (let z = start; z < end; z += 0.34) {
+          yield;
           for (let x = inner; x < innerBankWidth - 0.34; x += 0.34) {
             if (
               rand() >
@@ -591,7 +623,7 @@ export function scatterGarden(
         }
       }
     }
-    crestStrip(region.start, Math.min(region.end, 5), 10);
+    yield* crestStrip(region.start, Math.min(region.end, 5), 10);
     for (const tree of layout.cherry) {
       const [x, , z] = tree.position;
       if (z < region.start || z >= region.end) continue;
@@ -603,7 +635,7 @@ export function scatterGarden(
         );
     }
     // Append the reverse view after the last approved entrance draw.
-    if (!chunk) crestStrip(5.34, region.end, 8);
+    if (!chunk) yield* crestStrip(5.34, region.end, 8);
     if (expanded) {
       extra = true;
       const original = plants.length;

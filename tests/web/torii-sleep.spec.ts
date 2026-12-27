@@ -61,7 +61,7 @@ const film = (page: Page, ms: number) =>
 
 /** The content packs of this run are small, so give every page room to scroll. */
 const makeRoom = (page: Page) =>
-  page.addStyleTag({ content: "main { min-height: 400vh }" });
+  page.addStyleTag({ content: "main.corridor-content-stage { min-height: 400vh }" });
 
 async function openHome(page: Page, quality = "high") {
   await page.addInitScript((quality) => {

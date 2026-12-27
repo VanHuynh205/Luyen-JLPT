@@ -26,7 +26,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { isTauri } from "@tauri-apps/api/core";
-import { type ComponentType, Suspense, lazy, useEffect } from "react";
+import { type ComponentType, Suspense, lazy, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 type PageLoader = () => Promise<{ default: ComponentType }>;
@@ -109,18 +109,54 @@ export function resolveRoutePrefetchKey(to: string): RoutePrefetchKey | null {
 }
 
 const prefetchedRouteChunks = new Set<RoutePrefetchKey>();
+const loadedPages = new Map<RoutePrefetchKey, ComponentType>();
 
 export function resetPrefetchedRouteChunks(): void {
   prefetchedRouteChunks.clear();
+  loadedPages.clear();
 }
 
 export function prefetchRouteChunk(to: string): void {
   const key = resolveRoutePrefetchKey(to);
   if (!key || prefetchedRouteChunks.has(key)) return;
   prefetchedRouteChunks.add(key);
-  void pageLoaders[key]().catch(() => {
-    prefetchedRouteChunks.delete(key);
-  });
+  void pageLoaders[key]().then(
+    (page) => loadedPages.set(key, page.default),
+    () => prefetchedRouteChunks.delete(key),
+  );
+}
+
+const PREFETCH_DELAY_MS = 5_000;
+
+/** Fetches the other pages one by one in idle time, after the first page and scene. */
+function prefetchPagesWhenIdle(): () => void {
+  const keys = Object.keys(pageLoaders) as RoutePrefetchKey[];
+  let idle: number | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const next = () => {
+    if (navigator.onLine === false) {
+      schedule(PREFETCH_DELAY_MS);
+      return;
+    }
+    const key = keys.shift();
+    if (!key) return;
+    prefetchRouteChunk(key);
+    schedule(200);
+  };
+  const schedule = (delay: number) => {
+    timer = setTimeout(() => {
+      if (typeof window.requestIdleCallback === "function") {
+        idle = window.requestIdleCallback(next, { timeout: 2_000 });
+      } else {
+        next();
+      }
+    }, delay);
+  };
+  schedule(PREFETCH_DELAY_MS);
+  return () => {
+    clearTimeout(timer);
+    if (idle !== undefined) window.cancelIdleCallback(idle);
+  };
 }
 
 function RouteFallback({ compact = false }: { compact?: boolean }) {
@@ -144,60 +180,51 @@ function RouteFallback({ compact = false }: { compact?: boolean }) {
 }
 
 function createLazyRouteComponent(
-  loader: PageLoader,
+  key: RoutePrefetchKey,
   options?: { compact?: boolean },
 ) {
-  const LazyPage = lazy(loader);
+  const LazyPage = lazy<ComponentType>(pageLoaders[key]);
   return function LazyRoutePage() {
+    // A fetched page mounts at once. React would keep the fallback of a lazy one
+    // on screen for 300 ms and then swap it halfway through the walk.
+    const [Page] = useState<ComponentType>(
+      () => loadedPages.get(key) ?? LazyPage,
+    );
     return (
       <Suspense fallback={<RouteFallback compact={options?.compact} />}>
-        <LazyPage />
+        <Page />
       </Suspense>
     );
   };
 }
 
-const AboutPage = createLazyRouteComponent(pageLoaders["/gioi-thieu"]);
-const AccountPage = createLazyRouteComponent(pageLoaders["/tai-khoan"]);
-const ExamListPage = createLazyRouteComponent(pageLoaders["/luyen-de"]);
-const ExamRunnerPage = createLazyRouteComponent(
-  pageLoaders["/luyen-de/$examId"],
-);
+const AboutPage = createLazyRouteComponent("/gioi-thieu");
+const AccountPage = createLazyRouteComponent("/tai-khoan");
+const ExamListPage = createLazyRouteComponent("/luyen-de");
+const ExamRunnerPage = createLazyRouteComponent("/luyen-de/$examId");
 const GrammarComparisonDetailPage = createLazyRouteComponent(
-  pageLoaders["/ngu-phap/so-sanh/$comparisonId"],
+  "/ngu-phap/so-sanh/$comparisonId",
 );
-const GrammarComparisonsPage = createLazyRouteComponent(
-  pageLoaders["/ngu-phap/so-sanh"],
-);
-const GrammarConjugationsPage = createLazyRouteComponent(
-  pageLoaders["/ngu-phap/cach-chia"],
-);
-const GrammarDetailPage = createLazyRouteComponent(
-  pageLoaders["/ngu-phap/$patternId"],
-);
-const GrammarKeigoPage = createLazyRouteComponent(
-  pageLoaders["/ngu-phap/kinh-ngu"],
-);
-const GrammarListPage = createLazyRouteComponent(pageLoaders["/ngu-phap"]);
+const GrammarComparisonsPage = createLazyRouteComponent("/ngu-phap/so-sanh");
+const GrammarConjugationsPage = createLazyRouteComponent("/ngu-phap/cach-chia");
+const GrammarDetailPage = createLazyRouteComponent("/ngu-phap/$patternId");
+const GrammarKeigoPage = createLazyRouteComponent("/ngu-phap/kinh-ngu");
+const GrammarListPage = createLazyRouteComponent("/ngu-phap");
 const GrammarVerbPairsPage = createLazyRouteComponent(
-  pageLoaders["/ngu-phap/tu-dong-tha-dong"],
+  "/ngu-phap/tu-dong-tha-dong",
 );
-const HomePage = createLazyRouteComponent(pageLoaders["/"]);
-const KanjiLibraryPage = createLazyRouteComponent(
-  pageLoaders["/kanji/tra-cuu"],
-);
-const KanjiQuizPage = createLazyRouteComponent(pageLoaders["/kanji"]);
-const LocalReaderPage = createLazyRouteComponent(pageLoaders["/tu-doc"]);
+const HomePage = createLazyRouteComponent("/");
+const KanjiLibraryPage = createLazyRouteComponent("/kanji/tra-cuu");
+const KanjiQuizPage = createLazyRouteComponent("/kanji");
+const LocalReaderPage = createLazyRouteComponent("/tu-doc");
 const NotebooksPage = NotebooksPageModule;
-const ProgressPage = createLazyRouteComponent(pageLoaders["/tien-do"]);
-const QuickLookupPage = createLazyRouteComponent(pageLoaders["/tra-nhanh"], {
+const ProgressPage = createLazyRouteComponent("/tien-do");
+const QuickLookupPage = createLazyRouteComponent("/tra-nhanh", {
   compact: true,
 });
-const ReadingDetailPage = createLazyRouteComponent(
-  pageLoaders["/doc-hieu/$passageId"],
-);
-const ReadingListPage = createLazyRouteComponent(pageLoaders["/doc-hieu"]);
-const VocabularyPage = createLazyRouteComponent(pageLoaders["/tu-vung"]);
+const ReadingDetailPage = createLazyRouteComponent("/doc-hieu/$passageId");
+const ReadingListPage = createLazyRouteComponent("/doc-hieu");
+const VocabularyPage = createLazyRouteComponent("/tu-vung");
 
 function StudyReminderSync() {
   const { level } = useContent();
@@ -404,6 +431,9 @@ declare module "@tanstack/react-router" {
 
 export default function App() {
   const { authReady } = useAuth();
+  useEffect(() => {
+    if (!isQuickLookupOverlayWindow()) return prefetchPagesWhenIdle();
+  }, []);
   useEffect(() => {
     if (!isTauri() || !authReady) return;
     // Skip deep-link listener inside the isolated quick-lookup window (denies deep-link:allow-get-current).

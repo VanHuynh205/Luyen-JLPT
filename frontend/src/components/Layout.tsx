@@ -482,7 +482,7 @@ export function Layout({ routeKey = "" }: { routeKey?: string }) {
       <CorridorDestinationBadge pathname={currentPath} />
 
       <main
-        className="corridor-content-stage relative flex-1 bg-transparent md:pt-4 lg:pl-[11.5rem]"
+        className="corridor-content-stage relative min-h-screen flex-1 bg-transparent print:min-h-0 md:pt-4 lg:pl-[11.5rem]"
         data-corridor-travel={travelPhase}
         data-content-visible={contentVisible ? "true" : "false"}
       >

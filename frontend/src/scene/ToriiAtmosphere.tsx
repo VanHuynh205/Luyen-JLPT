@@ -182,6 +182,7 @@ export interface ToriiAtmosphereProps {
   liveCameraZRef?: MutableRefObject<number | null>;
   cameraMovingRef?: MutableRefObject<boolean>;
   onEnvLoaded?: (envKey: "morning" | "night") => void;
+  onEnvFailed?: () => void;
 }
 
 const DAY_FOG_COLOR = new THREE.Color(TORII_SCENE_PALETTE.morning.fogTint);
@@ -212,6 +213,7 @@ export function ToriiAtmosphere({
   liveCameraZRef,
   cameraMovingRef,
   onEnvLoaded,
+  onEnvFailed,
 }: ToriiAtmosphereProps) {
   const gl = useThree((state) => state.gl);
   const scene = useThree((state) => state.scene);
@@ -228,6 +230,8 @@ export function ToriiAtmosphere({
   themeRef.current = theme;
   const onEnvLoadedRef = useRef(onEnvLoaded);
   onEnvLoadedRef.current = onEnvLoaded;
+  const onEnvFailedRef = useRef(onEnvFailed);
+  onEnvFailedRef.current = onEnvFailed;
 
   const sunLightRef = useRef<THREE.DirectionalLight | null>(null);
   const sunTargetRef = useRef<THREE.Object3D | null>(null);
@@ -328,17 +332,19 @@ export function ToriiAtmosphere({
     const pmremGenerator = new THREE.PMREMGenerator(gl);
     pmremGenerator.compileEquirectangularShader();
 
-    loadEnvironment(envKey).then(
-      (hdrTexture) => {
+    loadEnvironment(envKey)
+      .then((hdrTexture) => {
         if (cancelled) {
           hdrTexture.dispose();
-          pmremGenerator.dispose();
           return;
         }
         hdrTexture.mapping = THREE.EquirectangularReflectionMapping;
-        const nextPmrem = pmremGenerator.fromEquirectangular(hdrTexture);
-        hdrTexture.dispose();
-        pmremGenerator.dispose();
+        let nextPmrem: THREE.WebGLRenderTarget;
+        try {
+          nextPmrem = pmremGenerator.fromEquirectangular(hdrTexture);
+        } finally {
+          hdrTexture.dispose();
+        }
 
         const existing = pmremCacheRef.current[envKey];
         if (existing) {
@@ -353,12 +359,14 @@ export function ToriiAtmosphere({
 
         invalidate();
         onEnvLoadedRef.current?.(envKey);
-      },
-      () => {
+      })
+      .catch(() => {
+        // A failed conversion leaves its own buffer bound.
+        gl.setRenderTarget(null);
         // Keep existing lighting functional if HDRI fails to decode in headless environments.
-        pmremGenerator.dispose();
-      },
-    );
+        if (!cancelled) onEnvFailedRef.current?.();
+      })
+      .finally(() => pmremGenerator.dispose());
 
     return () => {
       cancelled = true;
