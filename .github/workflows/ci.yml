@@ -40,8 +40,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/cargo-audit"
           tar -xzf "$archive" -C "$RUNNER_TEMP/cargo-audit"
           audit_bin="$RUNNER_TEMP/cargo-audit/cargo-audit-x86_64-unknown-linux-gnu-v0.23.0/cargo-audit"
-          "$audit_bin" audit -f desktop/src-tauri/Cargo.lock
-          "$audit_bin" audit -f mobile/src-tauri/Cargo.lock
+          # RUSTSEC-2026-0724 (zbus, D-Bus): Linux only, so no Windows or Android build contains it.
+          # The Tauri plugins still require zbus 5, which has no fix. Remove this once they move to
+          # zbus 6.9 or later, and before any Linux build ships.
+          ignore=(--ignore RUSTSEC-2026-0724)
+          "$audit_bin" audit "${ignore[@]}" -f desktop/src-tauri/Cargo.lock
+          "$audit_bin" audit "${ignore[@]}" -f mobile/src-tauri/Cargo.lock
       - run: pnpm build
       - run: node infra/scripts/src/verify-3d-assets.mjs --check-dist
       # Owner retains the 48 legacy N4 source files in Git; built public-open artifacts remain strictly clean.
