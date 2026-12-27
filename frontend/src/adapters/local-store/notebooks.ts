@@ -41,6 +41,18 @@ function nextMonotonicTimestamp(previous?: string): string {
   return nowIso;
 }
 
+async function exceedsItemLimit(owner: string, added: number) {
+  const owned = () => db.notebookItems.where("owner").equals(owner);
+  const room = NOTEBOOK_LIMITS.maxActiveItems - added;
+  // The index answers this without reading thousands of cards on every save.
+  if ((await owned().count()) <= room) return false;
+  return (
+    (await owned()
+      .filter((row) => !row.deletedAt)
+      .count()) > room
+  );
+}
+
 export function toNotebookProgressRow(
   record: NotebookRecord,
 ): Extract<ProgressRow, { kind: "notebooks" }> {
@@ -269,10 +281,7 @@ export const notebookStore = {
         }
         const activating = !existing || Boolean(existing.deletedAt);
         if (activating) {
-          const activeCount = (
-            await db.notebookItems.where("owner").equals(owner).toArray()
-          ).filter((row) => !row.deletedAt).length;
-          if (activeCount >= NOTEBOOK_LIMITS.maxActiveItems) {
+          if (await exceedsItemLimit(owner, 1)) {
             throw new Error(
               `Active notebook item limit (${NOTEBOOK_LIMITS.maxActiveItems}) exceeded`,
             );
@@ -365,10 +374,7 @@ export const notebookStore = {
         }
 
         if (netNewActive > 0) {
-          const activeCount = (
-            await db.notebookItems.where("owner").equals(owner).toArray()
-          ).filter((row) => !row.deletedAt).length;
-          if (activeCount + netNewActive > NOTEBOOK_LIMITS.maxActiveItems) {
+          if (await exceedsItemLimit(owner, netNewActive)) {
             throw new Error(
               `Active notebook item limit (${NOTEBOOK_LIMITS.maxActiveItems}) exceeded`,
             );

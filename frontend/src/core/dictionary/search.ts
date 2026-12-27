@@ -11,6 +11,9 @@ import {
   getEntrySenseTexts,
 } from "./types";
 
+/** Longest text a lookup box takes. The search time grows with the length. */
+export const MAX_LOOKUP_CHARS = 120;
+
 export type UnifiedSearchSource =
   | "minna-vocab"
   | "minna-kanji"

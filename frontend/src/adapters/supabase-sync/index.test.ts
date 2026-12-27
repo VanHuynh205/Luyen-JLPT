@@ -1404,3 +1404,57 @@ it("bisects a 100-row batch with 1 bad row in <= 20 requests and returns partial
   expect(partialResult?.acceptedOpIds).toHaveLength(50);
   expect(partialResult?.rejected).toEqual([]);
 });
+
+it.each([
+  ["card_status", "Row limit (50000) for card_status exceeded"],
+  ["card_status", "Active notebook item limit (20000) exceeded"],
+  ["exam_attempts", "Row limit (5000) for exam_attempts exceeded"],
+] as const)(
+  "settles some %s rows before a timeout when every row is refused with: %s",
+  async (kind, message) => {
+    const entries = Array.from({ length: 100 }, (_, index) => {
+      const suffix = String(index).padStart(3, "0");
+      const card: ProgressRow = {
+        owner,
+        level: "n4",
+        kind: "card_status",
+        id: `card-${suffix}`,
+        known: true,
+        updatedAt: time,
+      };
+      const row =
+        kind === "card_status"
+          ? card
+          : makeExamAttemptRow({
+              id: `30000000-0000-4000-8000-000000000${suffix}`,
+            });
+      return { owner: row.owner, opId: `op-${suffix}`, row };
+    });
+    const deadline = new AbortController();
+    let calls = 0;
+    const { remote } = setupHandler(async (request) => {
+      calls += 1;
+      if (calls === 6) {
+        deadline.abort(new DOMException("Timed out", "TimeoutError"));
+      }
+      if (request.method === "GET") return Response.json([]);
+      return Response.json(
+        {
+          code: "23514",
+          message,
+          details: null,
+          hint: null,
+        },
+        { status: 400 },
+      );
+    });
+
+    const result = await remote.push(
+      entries[0].owner,
+      entries,
+      deadline.signal,
+    );
+    expect(result?.partial).toBe(true);
+    expect(result?.rejectedOpIds?.[0]).toBe("op-000");
+  },
+);

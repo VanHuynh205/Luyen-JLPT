@@ -3,6 +3,7 @@ import {
   filterKanjiByComponents,
   isRadicalsPackInstalled,
 } from "@/adapters/extensions/radicalsSource";
+import { LoadMore } from "@/components/LoadMore";
 import { CompoundCard } from "@/components/kanji-library/CompoundCard";
 import { EmptyResults } from "@/components/kanji-library/EmptyResults";
 import { GenkoyoshiCanvas } from "@/components/kanji-library/GenkoyoshiCanvas";
@@ -27,7 +28,6 @@ import { useContent } from "@/hooks/useContent";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowUpRight,
-  ChevronDown,
   LayoutGrid,
   PenTool,
   Printer,
@@ -45,37 +45,6 @@ const SUBNAV_ACTIVE =
   "border-primary bg-primary text-primary-foreground shadow-subtle";
 const SUBNAV_INACTIVE =
   "border-border bg-card text-foreground hover:border-primary/50 hover:bg-secondary hover:text-secondary-foreground";
-
-function LoadMore({
-  shown,
-  total,
-  onMore,
-  ocid,
-}: {
-  shown: number;
-  total: number;
-  onMore: () => void;
-  ocid: string;
-}) {
-  if (shown >= total) return null;
-  return (
-    <div className="mt-6 flex flex-col items-center gap-2">
-      <p className="washi-floating-pill rounded-full px-3.5 py-1 text-sm tabular-nums text-foreground">
-        Đang hiển thị {shown} / {total}
-      </p>
-      <Button
-        type="button"
-        variant="outline"
-        className="min-h-11 rounded-lg"
-        onClick={onMore}
-        data-ocid={ocid}
-      >
-        Xem thêm
-        <ChevronDown className="ml-1 h-4 w-4" aria-hidden="true" />
-      </Button>
-    </div>
-  );
-}
 
 export default function KanjiLibraryPage() {
   const { pack } = useContent();

@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { MAX_LOOKUP_CHARS } from "@/core/dictionary/search";
 import type {
   UnifiedSearchHit,
   UnifiedSearchSource,
@@ -18,7 +19,7 @@ import { isExamTimedLocked, useExamTimedLock } from "@/hooks/useExamTimedLock";
 import { useGlobalSearch } from "@/hooks/useGlobalSearch";
 import { Link } from "@tanstack/react-router";
 import { BookMarked, Search, TableProperties } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { ConjugationDrawer } from "./ConjugationDrawer";
 import { DictSourceBadges } from "./DictSourceBadges";
 
@@ -173,11 +174,18 @@ export function GlobalSearchResults({
 export function GlobalSearchDialog() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  // Fast typing drops the searches in between instead of queueing them.
+  const deferredQuery = useDeferredValue(query);
   const [conjugationTarget, setConjugationTarget] =
     useState<ConjugationTarget | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const examLocked = useExamTimedLock();
-  const { hits, hasExtDict } = useGlobalSearch(query, 24, undefined, open);
+  const { hits, hasExtDict } = useGlobalSearch(
+    deferredQuery,
+    24,
+    undefined,
+    open,
+  );
 
   useEffect(() => {
     if (examLocked) {
@@ -263,6 +271,7 @@ export function GlobalSearchDialog() {
                 ref={inputRef}
                 type="search"
                 value={query}
+                maxLength={MAX_LOOKUP_CHARS}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Gõ Kanji, Hiragana, Romaji hoặc nghĩa tiếng Việt..."
                 aria-label="Tra cứu từ vựng, kanji, ngữ pháp"
@@ -273,7 +282,7 @@ export function GlobalSearchDialog() {
 
             <GlobalSearchResults
               hits={hits}
-              query={query}
+              query={deferredQuery}
               onOpenConjugation={setConjugationTarget}
               onSelectHit={() => setOpen(false)}
             />

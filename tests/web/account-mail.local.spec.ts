@@ -55,13 +55,22 @@ test("recovery explains rate limits and keeps other notices neutral", async ({
   await page
     .getByRole("button", { name: "Quên mật khẩu", exact: true })
     .click();
-  await page.getByLabel("Email", { exact: true }).fill("learner@example.test");
+  const email = page.getByLabel("Email", { exact: true });
   const send = page.getByRole("button", { name: "Gửi liên kết", exact: true });
   const notice = page.locator('[data-ocid="account.page"]').getByRole("status");
-  for (const response of cases) {
+  for (const [index, response] of cases.entries()) {
+    await email.fill(`learner-${index}@example.test`);
     await send.click();
-    await expect(send).toBeEnabled();
     await expect(notice).toHaveText(response.notice);
+    if (response.status === 500) {
+      await expect(send).toBeEnabled();
+      continue;
+    }
+    // Only the address that was just used has to wait.
+    await email.fill(`learner-${index}@example.test`);
+    await expect(
+      page.getByRole("button", { name: /^Gửi lại sau \d+ giây$/ }),
+    ).toBeDisabled();
   }
   expect(requests).toBe(cases.length);
 });

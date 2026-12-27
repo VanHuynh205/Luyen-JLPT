@@ -138,6 +138,39 @@ describe("webAudioAdapter", () => {
     adapter.dispose();
   });
 
+  it("plays only the newest of several quick taps, and nothing after stop", async () => {
+    const waiting: ((blob: Blob) => void)[] = [];
+    const store = makeStore({
+      getEntryBlob: vi.fn(
+        () => new Promise<Blob>((resolve) => waiting.push(resolve)),
+      ),
+    });
+    const createObjectURL = vi.fn((blob: Blob) => `blob:${blob.size}`);
+    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL: vi.fn() });
+    const audioEl = new FakeAudioElement();
+    const play = vi.spyOn(audioEl, "play");
+    const adapter = createWebAudioAdapter({
+      store,
+      createAudioElement: () => audioEl as unknown as HTMLAudioElement,
+    });
+    const tap = () => adapter.play({ packId: "audio-n4-vocab", entryKey: "k" });
+
+    const taps = [tap(), tap()];
+    waiting[1](new Blob(["22"]));
+    waiting[0](new Blob(["1"]));
+    await Promise.all(taps);
+    expect(play).toHaveBeenCalledOnce();
+    expect(audioEl.src).toBe("blob:2");
+
+    const late = tap();
+    adapter.stop();
+    waiting[2](new Blob(["333"]));
+    await late;
+    expect(play).toHaveBeenCalledOnce();
+    expect(createObjectURL).toHaveBeenCalledOnce();
+    adapter.dispose();
+  });
+
   it("falls back to Web Speech ja-JP and surfaces missing-ja-voice when no Japanese voice exists", async () => {
     const store = makeStore();
     const speak = vi.fn();
@@ -172,6 +205,17 @@ describe("webAudioAdapter", () => {
     const spoken = speak.mock.calls[0]?.[0] as FakeUtterance;
     expect(spoken.lang).toBe("ja-JP");
     expect(spoken.text).toBe("食べる");
+
+    // The browser reports the end of a cancelled word after the next one started.
+    let status: string | undefined;
+    adapter.subscribe((state) => {
+      status = state.status;
+    });
+    await adapter.play({ fallbackTextJa: "飲む" });
+    spoken.onerror?.();
+    spoken.onend?.();
+    expect(status).toBe("playing");
+    speak.mockClear();
 
     // Reject cloud-only Japanese voices (localService: false) without calling speak()
     const cloudSpeak = vi.fn();

@@ -102,6 +102,8 @@ type WireRow =
 type RemoteRow = WireRow & { server_updated_at: string };
 
 const MAX_PUSH_BATCH = 100;
+/** How the triggers begin their message when an account has no room for new rows. */
+const ACCOUNT_FULL = /^(Row limit|Active notebook( item)? limit) /;
 
 interface KindSyncMeta {
   hasLevel: boolean;
@@ -673,6 +675,13 @@ export function createSupabaseProgressRemote(
             .abortSignal(signal);
           if (!error) {
             recordAccepted(chunk);
+            continue;
+          }
+
+          // A full account has every new row refused. Halving would then time out
+          // before it settles a single row, and the next sync would start over.
+          if (chunk.length > 1 && ACCOUNT_FULL.test(error.message ?? "")) {
+            queue.unshift(...chunk.map((item) => [item]));
             continue;
           }
 

@@ -1,4 +1,5 @@
 import { notebookStore } from "@/adapters/local-store/notebooks";
+import { LoadMore } from "@/components/LoadMore";
 import { KanjiWritingSheetDialog } from "@/components/kanji-library/KanjiWritingSheetDialog";
 import { AnkiTransferDialog } from "@/components/notebook/AnkiTransferDialog";
 import { Badge } from "@/components/ui/badge";
@@ -63,9 +64,10 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+const ITEM_PAGE = 100;
 const ITEM_TYPE_LABELS: Record<NotebookItemType, string> = {
   vocab: "Từ vựng",
   kanji: "Kanji",
@@ -189,6 +191,7 @@ export default function NotebooksPage() {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
+  const [shown, setShown] = useState(ITEM_PAGE);
   const [typeFilter, setTypeFilter] = useState<"all" | NotebookItemType>("all");
 
   // Notebook create/edit dialog
@@ -246,6 +249,9 @@ export default function NotebooksPage() {
       );
     });
   }, [items, search, typeFilter]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new list starts from its first page
+  useEffect(() => setShown(ITEM_PAGE), [selectedId, search, typeFilter]);
 
   function openCreateNotebook() {
     setEditingNotebook(null);
@@ -708,7 +714,7 @@ export default function NotebooksPage() {
                 </Card>
               ) : (
                 <div className="space-y-2">
-                  {filteredItems.map((item) => (
+                  {filteredItems.slice(0, shown).map((item) => (
                     <Card key={item.id}>
                       <CardContent className="flex items-start justify-between gap-3 py-4">
                         <div className="min-w-0 flex-1 space-y-1">
@@ -759,6 +765,12 @@ export default function NotebooksPage() {
                       </CardContent>
                     </Card>
                   ))}
+                  <LoadMore
+                    shown={shown}
+                    total={filteredItems.length}
+                    onMore={() => setShown((n) => n + ITEM_PAGE)}
+                    ocid="notebooks.items.pagination_next"
+                  />
                 </div>
               )}
             </>

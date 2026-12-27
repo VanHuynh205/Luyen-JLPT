@@ -78,6 +78,7 @@ export function createWebAudioAdapter(
   let singlePlayLock = false;
   let mediaSession: MediaSessionController | null = null;
   let disposed = false;
+  let latestRun = 0;
 
   const emit = (patch: Partial<AudioPlaybackState>) => {
     state = { ...state, ...patch };
@@ -211,6 +212,7 @@ export function createWebAudioAdapter(
     tier: AudioPlaybackTier,
     rate: number,
   ): Promise<void> => {
+    const run = latestRun;
     const el = ensureAudioElement();
     el.src = src;
     el.playbackRate = rate;
@@ -218,7 +220,7 @@ export function createWebAudioAdapter(
       activeLoop?.enabled && activeLoop.startSec > 0 ? activeLoop.startSec : 0;
     try {
       await el.play();
-      if (disposed) return;
+      if (disposed || run !== latestRun) return;
       emit({
         status: "playing",
         tier,
@@ -228,7 +230,7 @@ export function createWebAudioAdapter(
         errorCode: undefined,
       });
     } catch (error) {
-      if (disposed) return;
+      if (disposed || run !== latestRun) return;
       const isNotAllowed =
         error instanceof Error && error.name === "NotAllowedError";
       emit({
@@ -266,12 +268,13 @@ export function createWebAudioAdapter(
     }
 
     cancelSpeech();
+    const run = latestRun;
     const utterance = new SpeechSynthesisUtterance(textJa);
     utterance.lang = "ja-JP";
     utterance.rate = rate;
     if (jaVoice) utterance.voice = jaVoice;
     utterance.onstart = () => {
-      if (!disposed) {
+      if (!disposed && run === latestRun) {
         emit({
           status: "playing",
           tier: "web-speech",
@@ -281,12 +284,12 @@ export function createWebAudioAdapter(
       }
     };
     utterance.onend = () => {
-      if (!disposed) {
+      if (!disposed && run === latestRun) {
         emit({ status: "ended", tier: "web-speech" });
       }
     };
     utterance.onerror = () => {
-      if (!disposed) {
+      if (!disposed && run === latestRun) {
         emit({
           status: "error",
           tier: "web-speech",
@@ -312,6 +315,8 @@ export function createWebAudioAdapter(
       activeLoop = options?.loop ?? null;
       singlePlayLock = options?.singlePlayLock === true;
 
+      // Tapping again while a file is still loading must not play both.
+      const run = ++latestRun;
       teardownAudio();
       emit({
         status: "loading",
@@ -328,7 +333,7 @@ export function createWebAudioAdapter(
         const blob = await store
           .getEntryBlob(source.packId, source.entryKey)
           .catch(() => null);
-        if (disposed) return;
+        if (disposed || run !== latestRun) return;
         if (blob) {
           const objectUrl = URL.createObjectURL(blob);
           activeObjectUrl = objectUrl;
@@ -352,7 +357,7 @@ export function createWebAudioAdapter(
           const signedUrl = await deps
             .signAudioUrl(source.packId, source.remoteObjectPath)
             .catch(() => null);
-          if (disposed) return;
+          if (disposed || run !== latestRun) return;
           if (signedUrl) {
             await playUrl(signedUrl, "signed-stream", rate);
             return;
@@ -362,7 +367,7 @@ export function createWebAudioAdapter(
             source.packId,
             source.remoteObjectPath,
           );
-          if (disposed) return;
+          if (disposed || run !== latestRun) return;
           if ("signedUrl" in signed) {
             await playUrl(signed.signedUrl, "signed-stream", rate);
             return;
@@ -403,12 +408,14 @@ export function createWebAudioAdapter(
 
     async resume() {
       if (!audio || state.status !== "paused") return;
+      const run = latestRun;
       try {
         await audio.play();
-        if (!disposed) {
+        if (!disposed && run === latestRun) {
           emit({ status: "playing", errorCode: undefined });
         }
       } catch (error) {
+        if (disposed || run !== latestRun) return;
         const isNotAllowed =
           error instanceof Error && error.name === "NotAllowedError";
         emit({
@@ -443,6 +450,7 @@ export function createWebAudioAdapter(
     },
 
     stop() {
+      latestRun += 1;
       teardownAudio();
       activeLoop = null;
       singlePlayLock = false;

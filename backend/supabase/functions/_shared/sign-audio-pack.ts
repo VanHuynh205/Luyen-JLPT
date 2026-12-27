@@ -3,6 +3,7 @@ import {
   type Config,
   corsHeadersFor,
   json,
+  readSmallJson,
   upstream,
 } from "./http.ts";
 
@@ -69,12 +70,7 @@ export async function signAudioPack(
 
   if (!token) return respond({ error: "unauthorized" }, 401);
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return respond({ error: "invalid_request" }, 400);
-  }
+  const body = await readSmallJson(request);
   const packId = (body as { packId?: unknown } | null)?.packId;
   const objectPath = (body as { objectPath?: unknown } | null)?.objectPath;
   if (

@@ -58,10 +58,13 @@ vi.mock("react", async (importOriginal) => {
   const realState = actual.useState;
   const realRef = actual.useRef;
   const realMemo = actual.useMemo;
+  const realDeferredValue = actual.useDeferredValue;
   const realEffect = actual.useEffect;
   const realSyncExternalStore = actual.useSyncExternalStore;
   return {
     ...actual,
+    useDeferredValue: <T,>(value: T) =>
+      hookHarness.active ? value : realDeferredValue(value),
     useState: <T,>(initial: T | (() => T)) => {
       if (!hookHarness.active) return realState(initial);
       const idx = hookHarness.cursor++;

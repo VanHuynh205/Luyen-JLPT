@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { buildMinnaKnowledgeGraph } from "@/core/content/knowledgeGraph";
 import type { ContentPack } from "@/core/content/types";
+import { MAX_LOOKUP_CHARS } from "@/core/dictionary/search";
 import {
   type UnifiedSearchIndex,
   type UnifiedSearchSource,
@@ -26,7 +27,14 @@ import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { BookMarked, Search, TableProperties, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 export const QUICK_LOOKUP_CLIPBOARD_SETTING_KEY = "quickLookupReadClipboard";
 const QUICK_LOOKUP_OPEN_EVENT = "quick-lookup:open";
@@ -247,10 +255,12 @@ export function QuickLookupPage({
     [pack],
   );
 
+  // Fast typing drops the searches in between instead of queueing them.
+  const deferredQuery = useDeferredValue(query);
   const hits = useMemo(() => {
-    if (!index || !query.trim()) return [];
-    return index.search(query, 16);
-  }, [index, query]);
+    if (!index || !deferredQuery.trim()) return [];
+    return index.search(deferredQuery, 16);
+  }, [index, deferredQuery]);
 
   const hasExtDict =
     matchedIndexState?.hasExtDict ??
@@ -303,6 +313,7 @@ export function QuickLookupPage({
               ref={inputRef}
               type="search"
               value={query}
+              maxLength={MAX_LOOKUP_CHARS}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Gõ Kanji, Kana, Romaji hoặc nghĩa tiếng Việt..."
               aria-label="Tra cứu nhanh từ vựng, kanji, ngữ pháp"
@@ -317,7 +328,7 @@ export function QuickLookupPage({
               : "Tra ngoại tuyến từ vựng, kanji và ngữ pháp Minna N4. Nhấn Esc để ẩn."}
           </p>
 
-          {!query.trim() ? (
+          {!deferredQuery.trim() ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
               Nhập từ tiếng Nhật hoặc tiếng Việt để tra nhanh.
             </p>
@@ -326,7 +337,7 @@ export function QuickLookupPage({
               data-ocid="quick_lookup.empty"
               className="py-10 text-center text-sm text-muted-foreground"
             >
-              Không tìm thấy kết quả phù hợp cho “{query.trim()}”.
+              Không tìm thấy kết quả phù hợp cho “{deferredQuery.trim()}”.
             </p>
           ) : (
             <ul

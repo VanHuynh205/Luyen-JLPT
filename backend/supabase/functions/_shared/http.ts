@@ -110,6 +110,35 @@ export function checkMethod(
   }
 }
 
+/** Reads a small JSON body. Anything longer, malformed or not UTF-8 gives undefined. */
+export async function readSmallJson(request: Request): Promise<unknown> {
+  const reader = request.body?.getReader();
+  if (!reader) return;
+  const buffer = new Uint8Array(4096);
+  let length = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (length + value.length > buffer.length) {
+        void reader.cancel().catch(() => {});
+        return;
+      }
+      buffer.set(value, length);
+      length += value.length;
+    }
+    return JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(
+        buffer.subarray(0, length),
+      ),
+    );
+  } catch {
+    return;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export function upstream(
   fetcher: typeof fetch,
   url: string,

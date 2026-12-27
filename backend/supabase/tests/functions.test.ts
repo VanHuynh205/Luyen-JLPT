@@ -444,6 +444,11 @@ Deno.test("sign-audio-pack rejects mismatched packId and objectPath pairs with 4
         packId: "audio-n4-vocab",
         objectPath: "n4/exams/exam-01.opus",
       },
+      {
+        packId: "audio-n4-vocab",
+        objectPath: "n4/vocab/a.opus",
+        padding: "x".repeat(8192),
+      },
     ]
   ) {
     const res = await signAudioPack(

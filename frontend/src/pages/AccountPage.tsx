@@ -59,6 +59,12 @@ import {
 import { type FormEvent, useEffect, useState } from "react";
 
 const ACCOUNT_GATE = getCorridorGateById("account");
+/** Supabase Auth refuses a second email to the same address within a minute. */
+const EMAIL_WAIT_SECONDS = 60;
+const addressKey = (email: string) => email.trim().toLowerCase();
+const isRateLimited = (error: { code?: string } | null) =>
+  error?.code === "over_email_send_rate_limit" ||
+  error?.code === "over_request_rate_limit";
 
 type Mode = "login" | "signup" | "reset";
 const modes: Record<Mode, string> = {
@@ -266,6 +272,18 @@ export default function AccountPage() {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [deletedOwner, setDeletedOwner] = useState<string | null>(null);
   const [changePassword, setChangePassword] = useState(false);
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState({ to: "", wait: 0 });
+  useEffect(() => {
+    if (sent.wait === 0) return;
+    const timer = setTimeout(
+      () => setSent({ to: sent.to, wait: sent.wait - 1 }),
+      1_000,
+    );
+    return () => clearTimeout(timer);
+  }, [sent]);
+  const emailWait =
+    mode !== "login" && addressKey(email) === sent.to ? sent.wait : 0;
   const callback = getAuthRedirectUrl(window.location.origin);
 
   async function run(
@@ -292,6 +310,12 @@ export default function AccountPage() {
     const form = event.currentTarget;
     const data = new FormData(form);
     const field = (name: string) => String(data.get(name) ?? "");
+    const startEmailWait = () =>
+      setSent({ to: addressKey(field("email")), wait: EMAIL_WAIT_SECONDS });
+    const holdEmail = () => {
+      startEmailWait();
+      setNotice("Có quá nhiều yêu cầu. Vui lòng thử lại sau.");
+    };
     void run(
       async () => {
         if (session) {
@@ -313,7 +337,12 @@ export default function AccountPage() {
               emailRedirectTo: callback,
             },
           });
+          if (isRateLimited(error)) {
+            holdEmail();
+            return;
+          }
           if (error) throw error;
+          startEmailWait();
           setNotice(
             isTauri()
               ? "Mở liên kết xác nhận trên thiết bị này rồi chọn mở bằng Luyện JLPT."
@@ -324,14 +353,12 @@ export default function AccountPage() {
             field("email").trim(),
             { redirectTo: callback },
           );
-          if (
-            error?.code === "over_email_send_rate_limit" ||
-            error?.code === "over_request_rate_limit"
-          ) {
-            setNotice("Có quá nhiều yêu cầu. Vui lòng thử lại sau.");
+          if (isRateLimited(error)) {
+            holdEmail();
             return;
           }
           if (error) throw error;
+          startEmailWait();
           setNotice(
             isTauri()
               ? "Nếu email có tài khoản, bạn sẽ nhận được thư đặt lại mật khẩu. Hãy mở liên kết trên thiết bị này."
@@ -339,6 +366,7 @@ export default function AccountPage() {
           );
         }
         form.reset();
+        setEmail("");
       },
       !session && mode === "login"
         ? LOGIN_ERROR
@@ -497,6 +525,7 @@ export default function AccountPage() {
                   setNotice("");
                   clearCallbackError();
                   setMode(option);
+                  setEmail("");
                 }}
               >
                 {modes[option]}
@@ -535,6 +564,8 @@ export default function AccountPage() {
                   name="email"
                   autoComplete="email"
                   maxLength={254}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
                 />
               </label>
             )}
@@ -572,12 +603,14 @@ export default function AccountPage() {
                 />
               </label>
             )}
-            <Button disabled={busy}>
-              {mode === "reset"
-                ? "Gửi liên kết"
-                : mode === "signup"
-                  ? "Tạo tài khoản"
-                  : "Vào tài khoản"}
+            <Button disabled={busy || emailWait > 0}>
+              {emailWait > 0
+                ? `Gửi lại sau ${emailWait} giây`
+                : mode === "reset"
+                  ? "Gửi liên kết"
+                  : mode === "signup"
+                    ? "Tạo tài khoản"
+                    : "Vào tài khoản"}
             </Button>
           </form>
           <Button

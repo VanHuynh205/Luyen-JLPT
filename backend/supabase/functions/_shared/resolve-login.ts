@@ -1,40 +1,25 @@
-import { checkMethod, type Config, json, upstream } from "./http.ts";
+import {
+  checkMethod,
+  type Config,
+  json,
+  readSmallJson,
+  upstream,
+} from "./http.ts";
 
 async function readCredentials(request: Request) {
-  const reader = request.body?.getReader();
-  if (!reader) return;
-  const buffer = new Uint8Array(4096);
-  let length = 0;
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (length + value.length > buffer.length) {
-        void reader.cancel().catch(() => {});
-        return;
-      }
-      buffer.set(value, length);
-      length += value.length;
-    }
-    const body = JSON.parse(
-      new TextDecoder("utf-8", { fatal: true }).decode(
-        buffer.subarray(0, length),
-      ),
-    ) as { username?: unknown; password?: unknown } | null;
-    if (
-      typeof body?.username !== "string" || typeof body?.password !== "string"
-    ) return;
-    const username = body.username.trim();
-    if (
-      !/^[A-Za-z0-9_]{3,32}$/.test(username) || !body.password ||
-      body.password.length > 1024
-    ) return;
-    return { username: username.toLowerCase(), password: body.password };
-  } catch {
-    return;
-  } finally {
-    reader.releaseLock();
-  }
+  const body = await readSmallJson(request) as
+    | { username?: unknown; password?: unknown }
+    | null
+    | undefined;
+  if (
+    typeof body?.username !== "string" || typeof body?.password !== "string"
+  ) return;
+  const username = body.username.trim();
+  if (
+    !/^[A-Za-z0-9_]{3,32}$/.test(username) || !body.password ||
+    body.password.length > 1024
+  ) return;
+  return { username: username.toLowerCase(), password: body.password };
 }
 
 export async function resolveLogin(
